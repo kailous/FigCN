@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>FigCN</AssemblyName>
+    <RootNamespace>FigCN</RootNamespace>
+    <ApplicationIcon>..\icon\icon.ico</ApplicationIcon>
+    <Version>2.0.0</Version>
+    <Product>FigCN(Beta)</Product>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="..\icon\icon.ico" Link="Resources\icon.ico" />
+    <None Include="..\icon\icon.ico" CopyToOutputDirectory="PreserveNewest" Link="icon.ico" />
+    <None Include="..\core\target\release\figcn-core.exe" Condition="Exists('..\core\target\release\figcn-core.exe')" CopyToOutputDirectory="PreserveNewest" Link="figcn-core.exe" />
+  </ItemGroup>
+</Project>

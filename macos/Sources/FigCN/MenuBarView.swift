@@ -1,0 +1,288 @@
+import AppKit
+import SwiftUI
+
+struct MenuBarView: View {
+    @ObservedObject var state: AppState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            headerSection
+
+            if state.hasLeftoverBackup {
+                alertBanner(
+                    text: "检测到上次异常退出未恢复系统代理",
+                    buttonTitle: "立即恢复",
+                    tint: .orange
+                ) {
+                    state.restoreSystemProxyManually()
+                }
+            }
+
+            if !state.caInstalled {
+                alertBanner(
+                    text: "根证书尚未受信任，Figma 将提示不安全连接",
+                    buttonTitle: "安装证书",
+                    tint: .red
+                ) {
+                    state.installCA()
+                }
+            }
+
+            if state.proxyHijacked {
+                alertBanner(
+                    text: "系统代理已被其他工具接管",
+                    buttonTitle: "重新接管",
+                    tint: .yellow
+                ) {
+                    state.reclaimSystemProxy()
+                }
+            }
+
+            if let banner = state.statusBanner {
+                Text(banner)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Divider()
+
+            upstreamSection
+
+            listenSection
+
+            Divider()
+
+            actionsSection
+
+            if state.showLogs {
+                logSection
+            }
+
+            Divider()
+
+            footerSection
+        }
+        .padding(14)
+        .frame(width: 340)
+    }
+
+    private var headerSection: some View {
+        HStack(spacing: 10) {
+            if let iconImage = Self.loadAppLogo() {
+                Image(nsImage: iconImage)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 32, height: 32)
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("FigCN")
+                    .font(.headline)
+                Text("Figma 汉化代理助手")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(statusColor)
+                    .frame(width: 8, height: 8)
+                Text(state.phase.label)
+                    .font(.caption.weight(.medium))
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Color.secondary.opacity(0.12), in: Capsule())
+        }
+    }
+
+    private static func loadAppLogo() -> NSImage? {
+        if let url = Bundle.main.url(forResource: "icon", withExtension: "icns"),
+           let img = NSImage(contentsOf: url) {
+            return img
+        }
+        return NSApplication.shared.applicationIconImage
+    }
+
+    private var statusColor: Color {
+        switch state.phase {
+        case .idle: return .secondary
+        case .starting, .stopping: return .orange
+        case .running: return state.proxyHijacked ? .yellow : .green
+        case .error: return .red
+        }
+    }
+
+    private var upstreamSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle("使用上游代理", isOn: Binding(
+                get: { state.config.upstreamEnabled },
+                set: { state.toggleUpstream($0) }
+            ))
+            .disabled(state.phase == .running || state.phase.isBusy)
+
+            HStack(spacing: 6) {
+                TextField("代理地址，如 127.0.0.1:7890", text: $state.config.upstream)
+                    .textFieldStyle(.roundedBorder)
+                    .disabled(!state.config.upstreamEnabled || state.phase == .running)
+                    .onChange(of: state.config.upstream) { _ in
+                        state.saveConfig()
+                    }
+
+                Button {
+                    state.detectUpstream()
+                } label: {
+                    if state.isDetectingUpstream {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Text("侦测")
+                    }
+                }
+                .disabled(!state.config.upstreamEnabled || state.isDetectingUpstream || state.phase == .running)
+            }
+        }
+    }
+
+    private var listenSection: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("监听地址").font(.caption).foregroundStyle(.secondary)
+                TextField("127.0.0.1", text: $state.config.listenHost)
+                    .textFieldStyle(.roundedBorder)
+                    .disabled(state.phase == .running || state.phase.isBusy)
+                    .onChange(of: state.config.listenHost) { _ in state.saveConfig() }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("端口").font(.caption).foregroundStyle(.secondary)
+                TextField("8080", value: $state.config.port, format: .number.grouping(.never))
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 80)
+                    .disabled(state.phase == .running || state.phase.isBusy)
+                    .onChange(of: state.config.port) { _ in state.saveConfig() }
+            }
+        }
+    }
+
+    private var actionsSection: some View {
+        VStack(spacing: 8) {
+            Button {
+                if state.phase == .running {
+                    state.stopProxy()
+                } else {
+                    state.startProxy()
+                }
+            } label: {
+                HStack {
+                    Image(systemName: state.phase == .running ? "stop.circle.fill" : "play.circle.fill")
+                    Text(state.phase == .running ? "停止代理并恢复网络" : "启动汉化代理")
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(state.phase == .running ? .red : .accentColor)
+            .disabled(state.phase.isBusy)
+
+            HStack(spacing: 8) {
+                Button {
+                    state.installCA()
+                } label: {
+                    Text(state.caInstalled ? "重装证书" : "安装证书")
+                        .frame(maxWidth: .infinity)
+                }
+
+                Button {
+                    state.updateLanguageCache()
+                } label: {
+                    Text("更新语言包")
+                        .frame(maxWidth: .infinity)
+                }
+            }
+
+            HStack(spacing: 8) {
+                Button {
+                    state.clearFigmaCache()
+                } label: {
+                    Text("清理 Figma 缓存")
+                        .frame(maxWidth: .infinity)
+                }
+
+                Button {
+                    state.restoreSystemProxyManually()
+                } label: {
+                    Text("恢复系统代理")
+                        .frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .controlSize(.regular)
+    }
+
+    private var logSection: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 3) {
+                    ForEach(Array(state.logs.enumerated()), id: \.offset) { idx, line in
+                        Text(line)
+                            .font(.system(size: 10.5, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                            .id(idx)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(6)
+            }
+            .frame(height: 130)
+            .background(Color(NSColor.textBackgroundColor).opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+            .onChange(of: state.logs.count) { count in
+                if count > 0 {
+                    proxy.scrollTo(count - 1, anchor: .bottom)
+                }
+            }
+        }
+    }
+
+    private var footerSection: some View {
+        HStack {
+            Button(state.showLogs ? "隐藏日志" : "查看日志") {
+                state.showLogs.toggle()
+            }
+            .buttonStyle(.plain)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+
+            Spacer()
+
+            Button("打开钥匙串") {
+                CertManager.openKeychainAccess()
+            }
+            .buttonStyle(.plain)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+
+            Text("·").foregroundStyle(.tertiary)
+
+            Button("退出") {
+                state.quitApp()
+            }
+            .buttonStyle(.plain)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+    }
+
+    private func alertBanner(text: String, buttonTitle: String, tint: Color, action: @escaping () -> Void) -> some View {
+        HStack(spacing: 8) {
+            Text(text)
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer()
+            Button(buttonTitle, action: action)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+        }
+        .padding(8)
+        .background(tint.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
+    }
+}

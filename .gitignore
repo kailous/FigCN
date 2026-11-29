@@ -1,18 +1,11 @@
-# Node.js / Electron
-node_modules/
-dist/
-out/
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-
-# Electron-builder 缓存
-build/
-release/
-*.asar
-*.asar.unpacked
+# Rust / Swift / .NET
+core/target/
+macos/.build/
+windows/bin/
+windows/obj/
+dist-swift/
+dist-win/
+vendor/
 
 # macOS
 .DS_Store
@@ -20,16 +13,6 @@ release/
 .LSOverride
 Icon?
 __MACOSX/
-
-# Python venv
-venv/
-venv_pack/
-ENV/
-env/
-.venv/
-*.pyc
-*.pyo
-__pycache__/
 
 # IDE / 编辑器
 .idea/
