@@ -24,153 +24,162 @@
   </header>
 
   <main class="container">
-    <section class="hero">
+    <section class="hero-center">
       <div>
-        <div class="badge">
-          <span class="badge-dot"></span>
-          v2.0 全新发布 · 支持 macOS 与 Windows
+        <div class="eyebrow">
+          <span class="eyebrow-dot"></span>
+          FigCN 2.0 · 支持 macOS 与 Windows
         </div>
-        <h1>不用改客户端，<br />让官方 Figma 时刻说中文</h1>
-        <p>
-          不修改 Figma 安装包、不装浏览器扩展。只要打开 FigCN，无论是网页版还是官方桌面客户端，都能无感切换为全中文，并随着 Figma 官方更新自动保持最新。
+        <h1>不用改客户端，<br />让官方 Figma 时刻说中文。</h1>
+        <p class="hero-sub">
+          不修改官方安装包，不装浏览器插件。无论是网页版还是桌面端，打开即享全中文工作区，官方每次升级，汉化始终同步保持最新。
         </p>
-        <div class="cta-row">
-          <a class="btn btn-primary" href="https://github.com/kailous/FigCN/releases/latest" target="_blank" rel="noopener">下载 macOS 版</a>
+        <div class="cta-group">
+          <a class="btn btn-white" href="https://github.com/kailous/FigCN/releases/latest" target="_blank" rel="noopener">下载 macOS 版</a>
           <a class="btn" href="https://github.com/kailous/FigCN/releases/latest" target="_blank" rel="noopener">下载 Windows 测试版</a>
-          <a class="btn" href="#usage">三步上手</a>
+          <a class="btn btn-ghost" href="#usage">三步上手 →</a>
         </div>
-        <div class="meta-stats">
-          <span>官方客户端 <strong>零修改</strong></span>
-          <span>网页 + 桌面端 <strong>全覆盖</strong></span>
-          <span>随官方升级 <strong>时刻最新</strong></span>
-        </div>
-      </div>
-
-      <div class="mockup-wrap">
-        <div class="popover-card">
-          <div class="pop-header">
-            <div class="pop-title">
-              <img src="./icon.svg" alt="FigCN" />
-              <div>
-                <h3>FigCN <small style="font-weight:400;color:#9ca3af;font-size:11px;">v2.0.0</small></h3>
-                <span>Figma 汉化代理助手</span>
-              </div>
-            </div>
-            <div class="pop-status" id="mockStatus"><i></i><span id="mockStatusText">运行中</span></div>
-          </div>
-          <div class="pop-divider"></div>
-          <button class="pop-btn-main" id="mockToggleBtn">停止代理并恢复网络</button>
-          <div class="pop-row">
-            <div class="pop-btn">重装证书</div>
-            <div class="pop-btn">更新语言包</div>
-          </div>
-          <div class="pop-row">
-            <div class="pop-btn">清理 Figma 缓存</div>
-            <div class="pop-btn">恢复系统代理</div>
-          </div>
-          <div class="pop-log open" id="mockLog">
-            [FigCN] 本地证书已就绪<br />
-            [FigCN] 后台已更新语言包: zh.json<br />
-            [FigCN] 汉化服务运行中
-          </div>
-          <div class="pop-footer">
-            <button id="mockLogBtn">隐藏日志</button>
-            <span>打开钥匙串 · 退出</span>
-          </div>
+        <div class="hero-metrics">
+          <span><strong>零修改</strong> 官方正版客户端</span>
+          <span><strong>全覆盖</strong> 网页与桌面端</span>
+          <span><strong>3.9 MB</strong> 轻巧常驻菜单栏</span>
         </div>
       </div>
     </section>
 
-    <section id="showcase" class="showcase">
-      <div class="section-head">
-        <h2>所见即所得的全中文工作区</h2>
-        <p>从菜单栏、图层面板、属性设置到变量与原型功能，全部自然中文化，不影响任何官方快捷键与云端协作。</p>
-      </div>
-      <div class="showcase-frame">
+    <section id="showcase" class="stage">
+      <div class="stage-frame">
         <img src="./preview.png" alt="FigCN 汉化后的 Figma 官方桌面客户端界面" />
       </div>
+      <p class="stage-caption">Figma 官方桌面客户端实拍 · 菜单、图层、变量与原型面板全中文化，快捷键与云端协作原封不动</p>
     </section>
 
     <section id="features">
-      <div class="section-head">
-        <h2>专为设计师打造的省心体验</h2>
-        <p>你只管专注做设计，剩下的交给 FigCN。</p>
+      <div class="section-intro">
+        <div class="section-kicker">Why FigCN</div>
+        <h2>忠于官方原版，只做恰到好处的中文呈现</h2>
+        <p>传统汉化补丁会在每次软件升级后失效；FigCN 让一切变得无感而持久。</p>
       </div>
-      <div class="grid-3">
-        <div class="card">
-          <span class="card-tag">官方原版</span>
-          <h3>不改客户端，使用更安心</h3>
-          <p>直接配合官方正版 Figma 客户端使用，不修改软件本体，正常登录、团队协作和云端同步完全不受影响。</p>
+
+      <div class="bento-top">
+        <div class="bento-card">
+          <div class="bento-label">01 · 原版无损</div>
+          <h3>不改客户端，更安心</h3>
+          <p>直接配合官方正版使用，不修改任何软件文件，正常登录、团队协作与云端同步毫无影响。</p>
         </div>
-        <div class="card">
-          <span class="card-tag">轻量常驻</span>
-          <h3>仅 4 MB，几乎零占用</h3>
-          <p>安静待在顶部菜单栏或系统托盘里，不卡顿、不弹窗、不耗电，随时随地一键开启或关闭。</p>
+        <div class="bento-card">
+          <div class="bento-label">02 · 时刻同步</div>
+          <h3>官方更新，汉化立刻跟上</h3>
+          <p>网页版与桌面端同步生效。Figma 推出新功能或小版本更新时，无需等待补丁或重装工具。</p>
         </div>
-        <div class="card">
-          <span class="card-tag">自动跟新</span>
-          <h3>Figma 更新，汉化同步跟上</h3>
-          <p>每次启动都会悄悄同步社区最新的中文翻译，Figma 推出新功能时无需重装汉化工具。</p>
+        <div class="bento-card">
+          <div class="bento-label">03 · 不扰日常</div>
+          <h3>只服务 Figma，不抢网络</h3>
+          <p>自动兼容你正在使用的代理工具，其余所有网页和软件保持原有网络通道，不拖慢任何访问。</p>
         </div>
-        <div class="card">
-          <span class="card-tag">不抢网络</span>
-          <h3>兼容常用代理工具</h3>
-          <p>自动识别 Clash、Surge、V2Ray 等常见工具，只处理 Figma 的界面语言，绝不影响你浏览其他网页。</p>
+      </div>
+
+      <div class="bento-bottom">
+        <div class="bento-card bento-highlight">
+          <div>
+            <div class="bento-label">04 · 轻量常驻</div>
+            <h3>安静待在菜单栏，用完即走</h3>
+            <p>告别臃肿的后台进程。FigCN 仅在开启时默默工作，关闭即自动还原系统网络；内置本地缓存，就算网络偶尔波动也能稳定显示中文。</p>
+          </div>
+          <div class="stat-row">
+            <div class="stat-item">
+              <strong>3.9 MB</strong>
+              <span>macOS 完整体积</span>
+            </div>
+            <div class="stat-item">
+              <strong>1 次授权</strong>
+              <span>后续启停免密码</span>
+            </div>
+            <div class="stat-item">
+              <strong>双端原生</strong>
+              <span>macOS &amp; Windows</span>
+            </div>
+          </div>
         </div>
-        <div class="card">
-          <span class="card-tag">离线可用</span>
-          <h3>本地缓存，稳定不掉线</h3>
-          <p>中文语言包会缓存在本地，哪怕遇到网络偶尔波动，打开 Figma 依然稳定显示中文。</p>
-        </div>
-        <div class="card">
-          <span class="card-tag">用完即走</span>
-          <h3>自动备份与还原网络</h3>
-          <p>关闭时自动把网络恢复原样；就算电脑意外断电，下次打开也能一键帮你恢复正常上网。</p>
+
+        <div class="bento-card">
+          <div class="popover-card">
+            <div class="pop-header">
+              <div class="pop-title">
+                <img src="./icon.svg" alt="FigCN" />
+                <div>
+                  <h4>FigCN <small style="font-weight:400;color:#8e939e;font-size:10.5px;">v2.0.0</small></h4>
+                  <span>Figma 汉化助手</span>
+                </div>
+              </div>
+              <div class="pop-status" id="mockStatus"><i></i><span id="mockStatusText">运行中</span></div>
+            </div>
+            <div class="pop-divider"></div>
+            <button class="pop-btn-main" id="mockToggleBtn">停止汉化并恢复网络</button>
+            <div class="pop-row">
+              <div class="pop-btn">重装证书</div>
+              <div class="pop-btn">更新语言包</div>
+            </div>
+            <div class="pop-row">
+              <div class="pop-btn">清理 Figma 缓存</div>
+              <div class="pop-btn">恢复系统代理</div>
+            </div>
+            <div class="pop-log open" id="mockLog">
+              [FigCN] 已就绪，正在汉化 Figma<br />
+              [FigCN] 中文语言包已自动同步最新
+            </div>
+            <div class="pop-footer">
+              <button id="mockLogBtn">隐藏日志</button>
+              <span>点击按钮可试玩状态切换</span>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
     <section id="usage">
-      <div class="section-head">
-        <h2>三步完成汉化</h2>
-        <p>首次配置仅需几十秒，之后只需一键启停。</p>
+      <div class="section-intro">
+        <div class="section-kicker">Quick Start</div>
+        <h2>三步开启全中文工作区</h2>
+        <p>首次配置不到一分钟，之后每天只需点一下启动。</p>
       </div>
-      <div class="steps">
-        <div class="card">
-          <div class="step-num">1</div>
-          <h3>安装配置证书</h3>
-          <p>打开 FigCN 面板点击「安装证书」，完成首次本地授权（仅需操作一次）。</p>
+      <div class="steps-line">
+        <div class="step-col">
+          <div class="step-index">01</div>
+          <h3>信任本地证书</h3>
+          <p>打开 FigCN 点一下「安装证书」完成首次授权，仅需操作这一次。</p>
         </div>
-        <div class="card">
-          <div class="step-num">2</div>
-          <h3>配置上游与启动</h3>
-          <p>若本机开了代理工具，勾选「使用上游代理」并点「侦测」；然后点击「启动汉化代理」。</p>
+        <div class="step-col">
+          <div class="step-index">02</div>
+          <h3>开启汉化助手</h3>
+          <p>若开着常用代理工具，勾选「使用上游代理」并点「侦测」，随后点击启动。</p>
         </div>
-        <div class="card">
-          <div class="step-num">3</div>
-          <h3>清理缓存并重启 Figma</h3>
-          <p>首次汉化前先完全退出 Figma，点击「清理 Figma 缓存」后再打开客户端即可看到中文界面。</p>
+        <div class="step-col">
+          <div class="step-index">03</div>
+          <h3>清缓存并打开 Figma</h3>
+          <p>先退出 Figma 点一下「清理 Figma 缓存」，重新打开即见全中文界面。</p>
         </div>
       </div>
     </section>
 
     <section id="faq">
-      <div class="section-head">
+      <div class="section-intro">
+        <div class="section-kicker">FAQ</div>
         <h2>常见问题</h2>
-        <p>更多细节可查阅仓库中的 <a href="https://github.com/kailous/FigCN/blob/main/docs/HELP.md" target="_blank" rel="noopener">完整帮助文档</a>。</p>
+        <p>还有疑问？查看 <a class="inline-link" href="https://github.com/kailous/FigCN/blob/main/docs/HELP.md" target="_blank" rel="noopener">完整使用帮助</a>。</p>
       </div>
-      <div class="faq-list">
+      <div class="faq-clean">
         <details>
           <summary>为什么打开 Figma 后还是英文？</summary>
-          <p>通常是 Figma 之前已经缓存了英文语言包。请先完全退出 Figma，在 FigCN 点击「清理 Figma 缓存」，再打开 Figma 即可。</p>
+          <p>通常是因为电脑里还留着之前的英文界面缓存。先完全退出 Figma（macOS 按 Cmd+Q），在 FigCN 里点一下「清理 Figma 缓存」，再重新打开即可。</p>
         </details>
         <details>
-          <summary>macOS 打开提示「无法验证开发者」怎么办？</summary>
-          <p>可在「系统设置 -&gt; 隐私与安全性」中点击允许运行，详细步骤请参考帮助文档。</p>
+          <summary>会和我电脑上正在用的代理工具冲突吗？</summary>
+          <p>不会。在 FigCN 里勾选「使用上游代理」并点「侦测」，它会自动配合你现有的代理工具一起工作，只处理 Figma 的中文界面，不影响任何其他网站。</p>
         </details>
         <details>
-          <summary>语言包来源是什么？</summary>
-          <p>默认同步社区维护的 <code>figma-zh-CN-localized/lang/zh.json</code>，并缓存在本地以保障加载速度与稳定性。</p>
+          <summary>macOS 首次打开提示「无法验证开发者」怎么办？</summary>
+          <p>这是个人开源的免费小工具，未购买商业签名。前往「系统设置 -&gt; 隐私与安全性」点击「仍要打开」即可正常使用。</p>
         </details>
       </div>
     </section>
