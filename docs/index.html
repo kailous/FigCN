@@ -3,12 +3,178 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigCN</title>
+  <title>FigCN — 原生轻量 Figma 汉化代理助手</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <div id="root"></div>
+  <header>
+    <div class="container nav">
+      <a href="#" class="brand">
+        <img src="./icon.svg" alt="FigCN Logo" />
+        <span>FigCN</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">核心特性</a>
+        <a href="#usage">快速上手</a>
+        <a href="#faq">常见问题</a>
+        <a href="https://github.com/kailous/FigCN" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <div class="badge">
+          <span class="badge-dot"></span>
+          v2.0 原生重构 · Rust + SwiftUI / WPF
+        </div>
+        <h1>轻到只有 3.9 MB 的<br />Figma 原生汉化助手</h1>
+        <p>
+          告别臃肿的 Electron 与 Python 运行时。FigCN 基于 Rust 极简内核，仅对 Figma 语言包做按需替换与本地缓存兜底，macOS 与 Windows 均为纯原生系统体验。
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/kailous/FigCN/releases/latest" target="_blank" rel="noopener">下载 macOS 版</a>
+          <a class="btn" href="https://github.com/kailous/FigCN/releases/latest" target="_blank" rel="noopener">下载 Windows 测试版</a>
+          <a class="btn" href="https://github.com/kailous/FigCN" target="_blank" rel="noopener">查看源码</a>
+        </div>
+        <div class="meta-stats">
+          <span>macOS 包体积 <strong>3.9 MB</strong></span>
+          <span>支持 <strong>macOS 13+ / Win 10·11</strong></span>
+          <span>其它网站流量 <strong>直连透传</strong></span>
+        </div>
+      </div>
+
+      <div class="mockup-wrap">
+        <div class="popover-card">
+          <div class="pop-header">
+            <div class="pop-title">
+              <img src="./icon.svg" alt="FigCN" />
+              <div>
+                <h3>FigCN</h3>
+                <span>Figma 汉化代理助手</span>
+              </div>
+            </div>
+            <div class="pop-status" id="mockStatus"><i></i><span id="mockStatusText">运行中</span></div>
+          </div>
+          <div class="pop-divider"></div>
+          <button class="pop-btn-main" id="mockToggleBtn">停止代理并恢复网络</button>
+          <div class="pop-row">
+            <div class="pop-btn">重装证书</div>
+            <div class="pop-btn">更新语言包</div>
+          </div>
+          <div class="pop-row">
+            <div class="pop-btn">清理 Figma 缓存</div>
+            <div class="pop-btn">恢复系统代理</div>
+          </div>
+          <div class="pop-log open" id="mockLog">
+            [FigCN] 本地证书已就绪<br />
+            [FigCN] 后台已更新语言包: zh.json<br />
+            [FigCN] 汉化服务运行中
+          </div>
+          <div class="pop-footer">
+            <button id="mockLogBtn">隐藏日志</button>
+            <span>打开钥匙串 · 退出</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="section-head">
+        <h2>为什么重构为原生架构</h2>
+        <p>把核心能力收拢到 2.8 MB 的跨平台 Rust 内核，把系统交互交还给原生桌面框架。</p>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <span class="card-tag">2.8 MB 内核</span>
+          <h3>按需路由</h3>
+          <p>仅处理 Figma 语言包请求，其他所有域名直接透传，不拖慢网页、不干扰日常访问。</p>
+        </div>
+        <div class="card">
+          <span class="card-tag">本地优先</span>
+          <h3>启动预热与缓存兜底</h3>
+          <p>启动后后台自动拉取并校验 <code>zh.json</code> 合法性，网络波动时仍能毫秒级返回中文语言包。</p>
+        </div>
+        <div class="card">
+          <span class="card-tag">防死循环</span>
+          <h3>上游代理与冲突检测</h3>
+          <p>支持 HTTP / HTTPS / SOCKS5 / SOCKS4 上游与端口探测，自动排除自身监听端口。</p>
+        </div>
+        <div class="card">
+          <span class="card-tag">macOS 原生</span>
+          <h3>SwiftUI + NSPopover</h3>
+          <p>标准菜单栏模板图标与原生毛玻璃 Popover；首次启动授权后，后续启停与恢复网络全程免密。</p>
+        </div>
+        <div class="card">
+          <span class="card-tag">Windows 原生</span>
+          <h3>C# WPF + WinINet</h3>
+          <p>直接调用 Windows 注册表与 WinINet 刷新设置，并一键完成本地配置。</p>
+        </div>
+        <div class="card">
+          <span class="card-tag">崩溃自愈</span>
+          <h3>备份与一键恢复</h3>
+          <p>切换前自动保存原始快照；若意外异常退出，下次打开即提示一键还原网络。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="usage">
+      <div class="section-head">
+        <h2>三步完成汉化</h2>
+        <p>首次配置仅需几十秒，之后只需一键启停。</p>
+      </div>
+      <div class="steps">
+        <div class="card">
+          <div class="step-num">1</div>
+          <h3>安装配置证书</h3>
+          <p>打开 FigCN 面板点击「安装证书」，完成首次本地授权（仅需操作一次）。</p>
+        </div>
+        <div class="card">
+          <div class="step-num">2</div>
+          <h3>配置上游与启动</h3>
+          <p>若本机开了代理工具，勾选「使用上游代理」并点「侦测」；然后点击「启动汉化代理」。</p>
+        </div>
+        <div class="card">
+          <div class="step-num">3</div>
+          <h3>清理缓存并重启 Figma</h3>
+          <p>首次汉化前先完全退出 Figma，点击「清理 Figma 缓存」后再打开客户端即可看到中文界面。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq">
+      <div class="section-head">
+        <h2>常见问题</h2>
+        <p>更多细节可查阅仓库中的 <a href="https://github.com/kailous/FigCN/blob/main/docs/HELP.md" target="_blank" rel="noopener">完整帮助文档</a>。</p>
+      </div>
+      <div class="faq-list">
+        <details>
+          <summary>为什么打开 Figma 后还是英文？</summary>
+          <p>通常是 Figma 之前已经缓存了英文语言包。请先完全退出 Figma，在 FigCN 点击「清理 Figma 缓存」，再打开 Figma 即可。</p>
+        </details>
+        <details>
+          <summary>macOS 打开提示「无法验证开发者」怎么办？</summary>
+          <p>可在「系统设置 -&gt; 隐私与安全性」中点击允许运行，详细步骤请参考帮助文档。</p>
+        </details>
+        <details>
+          <summary>语言包来源是什么？</summary>
+          <p>默认同步社区维护的 <code>figma-zh-CN-localized/lang/zh.json</code>，并缓存在本地以保障加载速度与稳定性。</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container">
+    <span>FigCN · 开源 Figma 汉化代理助手</span>
+    <span>
+      <a href="https://github.com/kailous/FigCN" target="_blank" rel="noopener">GitHub</a> ·
+      <a href="https://github.com/kailous/FigCN/blob/main/docs/HELP.md" target="_blank" rel="noopener">使用帮助</a> ·
+      <a href="https://github.com/kailous/FigCN/issues" target="_blank" rel="noopener">问题反馈</a>
+    </span>
+  </footer>
+
   <script src="./app.js"></script>
 </body>
 </html>
