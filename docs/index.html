@@ -37,7 +37,7 @@
         </p>
         <div class="cta-group">
           <a class="btn btn-white" href="https://github.com/kailous/FigCN/releases/latest" target="_blank" rel="noopener">下载 macOS 版</a>
-          <a class="btn" href="https://github.com/kailous/FigCN/releases/latest" target="_blank" rel="noopener">下载 Windows 测试版</a>
+          <a class="btn" id="winDownloadBtn" href="https://github.com/kailous/FigCN/releases/latest" target="_blank" rel="noopener">下载 Windows 测试版</a>
           <a class="btn btn-ghost" href="#usage">三步上手 →</a>
         </div>
         <div class="hero-metrics">
@@ -194,6 +194,22 @@
       <a href="https://github.com/kailous/FigCN/issues" target="_blank" rel="noopener">问题反馈</a>
     </span>
   </footer>
+
+  <div class="modal-backdrop" id="winModal" role="dialog" aria-modal="true" aria-labelledby="winModalTitle" hidden>
+    <div class="modal-card">
+      <button class="modal-close" id="winModalClose" aria-label="关闭弹窗">×</button>
+      <div class="modal-badge">Windows 测试版说明</div>
+      <h3 id="winModalTitle">Windows 版尚未完成实机测试</h3>
+      <p>
+        Windows 版本目前还在早期测试阶段，暂未在真机上完成全部兼容验证，可能会遇到证书、界面或网络代理方面的异常。
+        如果你在体验中遇到任何问题，欢迎前往 GitHub 提交反馈，非常感谢你的测试与支持！
+      </p>
+      <div class="modal-actions">
+        <a class="modal-btn modal-btn-ghost" href="https://github.com/kailous/FigCN/issues" target="_blank" rel="noopener">去反馈问题</a>
+        <a class="modal-btn modal-btn-primary" id="winModalConfirm" href="https://github.com/kailous/FigCN/releases/latest" target="_blank" rel="noopener">了解并继续下载</a>
+      </div>
+    </div>
+  </div>
 
   <script src="./app.js"></script>
 </body>

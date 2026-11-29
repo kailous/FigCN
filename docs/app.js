@@ -282,3 +282,43 @@ if (stageFrame && !prefersReducedMotion) {
 }
 
 updateScrollEffects();
+
+// Windows 测试版下载提示弹窗
+const winDownloadBtn = document.getElementById("winDownloadBtn");
+const winModal = document.getElementById("winModal");
+const winModalClose = document.getElementById("winModalClose");
+const winModalConfirm = document.getElementById("winModalConfirm");
+
+function openWinModal() {
+  if (!winModal) return;
+  winModal.hidden = false;
+  requestAnimationFrame(() => winModal.classList.add("open"));
+}
+
+function closeWinModal() {
+  if (!winModal) return;
+  winModal.classList.remove("open");
+  setTimeout(() => {
+    if (!winModal.classList.contains("open")) {
+      winModal.hidden = true;
+    }
+  }, 240);
+}
+
+winDownloadBtn?.addEventListener("click", (e) => {
+  e.preventDefault();
+  openWinModal();
+});
+
+winModalClose?.addEventListener("click", closeWinModal);
+winModalConfirm?.addEventListener("click", closeWinModal);
+
+winModal?.addEventListener("click", (e) => {
+  if (e.target === winModal) closeWinModal();
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && winModal && !winModal.hidden) {
+    closeWinModal();
+  }
+});
