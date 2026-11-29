@@ -1,8 +1,10 @@
 # FigCN
 
-Figma 汉化代理助手（Rust 极简内核 + macOS SwiftUI / Windows WPF 双端原生）
+**不用修改 Figma 客户端**，网页版与官方桌面客户端都能随官方更新自动保持最新中文界面（Rust 极简内核 + macOS SwiftUI / Windows WPF 双端原生）。
 
 ## 特性亮点
+
+- **零修改官方客户端，时刻保持最新**：不篡改客户端文件、不装浏览器插件，Figma 官方每次升级后无需等待汉化补丁或重装软件，网页与客户端同步自动生效。
 
 - **极简原生架构**：彻底移除 Electron 与 `mitmproxy`，macOS 版（SwiftUI + `NSPopover`）打包体积约 **3.9 MB**，Windows 版采用原生 C# WPF + .NET 8 托盘应用。
 - **选择性 TLS 拦截**：`figcn-core` 仅对 `www.figma.com` 解密并替换中文语言包，其余所有 HTTPS 流量直接 TCP 隧道透传，不影响其他网站与系统服务。
