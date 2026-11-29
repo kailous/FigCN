@@ -321,85 +321,92 @@ header::after {
   transform: translateY(0) scale(0.98);
 }
 
-@keyframes colorFlow {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
+@property --ring-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
 }
 
-/* 主下载按钮：悬停色彩流动 + 光晕 + 扫光 */
-.btn-white {
-  background: linear-gradient(
-    115deg,
-    #ffffff 0%,
-    #ffffff 32%,
-    #dbeafe 48%,
-    #e9d5ff 64%,
-    #d1fae5 80%,
-    #ffffff 100%
-  );
-  background-size: 280% 280%;
-  background-position: 0% 50%;
-  border-color: rgba(255, 255, 255, 0.9);
-  color: var(--accent-ink);
-  font-weight: 600;
-  box-shadow: 0 10px 30px rgba(255, 255, 255, 0.14);
+@keyframes ringSpin {
+  to {
+    --ring-angle: 360deg;
+  }
 }
 
-.btn-white::after {
+.cta-group .btn:not(.btn-ghost) {
+  overflow: visible;
+  isolation: isolate;
+}
+
+.cta-group .btn:not(.btn-ghost)::before {
   content: "";
   position: absolute;
-  top: 0;
-  left: -120%;
-  width: 55%;
-  height: 100%;
-  background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.8) 50%, transparent 80%);
-  transform: skewX(-18deg);
-  transition: left 0.65s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.btn-white:hover {
-  animation: colorFlow 2.8s ease infinite;
-  border-color: rgba(219, 234, 254, 0.95);
-  box-shadow:
-    0 12px 36px rgba(99, 134, 255, 0.32),
-    0 6px 24px rgba(168, 85, 247, 0.24),
-    0 0 0 1px rgba(255, 255, 255, 0.35);
-}
-
-.btn-white:hover::after {
-  left: 165%;
-}
-
-/* 次下载按钮：悬停流动渐变边框 + 柔光 */
-.cta-group .btn:not(.btn-white):not(.btn-ghost)::before {
-  content: "";
-  position: absolute;
-  inset: 0;
+  inset: -4px;
   border-radius: inherit;
-  padding: 1.5px;
-  background: linear-gradient(115deg, #6386ff, #a855f7, #34d399, #60a5fa, #6386ff);
-  background-size: 260% 260%;
+  background: conic-gradient(
+    from var(--ring-angle),
+    #67e8f9,
+    #3b82f6,
+    #8b5cf6,
+    #e879f9,
+    #60a5fa,
+    #67e8f9
+  );
+  filter: blur(14px);
+  opacity: 0;
+  z-index: -2;
+  pointer-events: none;
+  transition: opacity 0.32s ease;
+}
+
+.cta-group .btn:not(.btn-ghost)::after {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--ring-angle),
+    #67e8f9,
+    #3b82f6,
+    #8b5cf6,
+    #e879f9,
+    #60a5fa,
+    #67e8f9
+  );
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   mask-composite: exclude;
   opacity: 0;
-  transition: opacity 0.28s ease;
+  z-index: -1;
   pointer-events: none;
+  transition: opacity 0.32s ease;
 }
 
-.cta-group .btn:not(.btn-white):not(.btn-ghost):hover {
+.cta-group .btn:not(.btn-ghost):hover {
+  background: rgba(13, 16, 28, 0.92);
   border-color: transparent;
-  background: rgba(255, 255, 255, 0.065);
-  box-shadow:
-    0 10px 28px rgba(99, 134, 255, 0.18),
-    0 4px 18px rgba(168, 85, 247, 0.14);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
-.cta-group .btn:not(.btn-white):not(.btn-ghost):hover::before {
+.cta-group .btn:not(.btn-ghost):hover::before {
+  opacity: 0.78;
+  animation: ringSpin 2.6s linear infinite;
+}
+
+.cta-group .btn:not(.btn-ghost):hover::after {
   opacity: 1;
-  animation: colorFlow 2.6s linear infinite;
+  animation: ringSpin 2.6s linear infinite;
+}
+
+.btn-white {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  box-shadow: 0 10px 30px rgba(255, 255, 255, 0.14);
 }
 
 .btn-ghost {
