@@ -46,3 +46,7 @@ dotnet publish windows/FigCN.csproj -c Release -r win-x64 --self-contained false
 也可以直接在 GitHub 仓库的 **Actions -> Build Windows Beta (Native) -> Run workflow** 云端构建 Windows 测试版产物。
 
 更多使用说明与常见问题排查请查看 [使用帮助](docs/HELP.md)。
+
+## 致谢
+
+- 感谢 [@Zombie7921](https://github.com/Zombie7921/FigCN) 的重构探索，为新版常见代理工具端口识别与优雅退出处理提供了宝贵参考。
