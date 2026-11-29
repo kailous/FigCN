@@ -1,47 +1,48 @@
 # FigCN
 
-Figma 汉化代理助手（Electron + mitmproxy）
+Figma 汉化代理助手（Rust 极简内核 + macOS SwiftUI / Windows WPF 双端原生）
+
+## 特性亮点
+
+- **极简原生架构**：彻底移除 Electron 与 `mitmproxy`，macOS 版（SwiftUI + `NSPopover`）打包体积约 **3.9 MB**，Windows 版采用原生 C# WPF + .NET 8 托盘应用。
+- **选择性 TLS 拦截**：`figcn-core` 仅对 `www.figma.com` 解密并替换中文语言包，其余所有 HTTPS 流量直接 TCP 隧道透传，不影响其他网站与系统服务。
+- **本地缓存优先 + 启动预热**：代理启动时后台异步校验并更新 `~/.figcn/cache/zh.json`（含 JSON 合法性校验），命中时毫秒级响应；无缓存且拉取失败时回退 `HTTP 307` 重定向。
+- **上游代理与防回环保护**：支持 `http://`、`https://`、`socks5://`、`socks4://` 上游代理及常见端口探测，自动过滤自身监听端口并检测外部代理工具抢占。
+- **macOS 首次授权后免密**：内置白名单 `figcn-proxy-helper`，首次启动授权后，后续启停代理与恢复网络均无需再次输入密码。
+
+## 仓库结构
+
+```text
+FigCN/
+├── core/        # 跨平台 Rust 轻量代理内核 (figcn-core)
+├── macos/       # macOS 原生 SwiftUI 菜单栏应用 + ProxyHelper
+├── windows/     # Windows 原生 C# WPF (.NET 8) 托盘应用
+├── icon/        # 应用与菜单栏模板图标
+├── scripts/     # macOS 一键编译打包脚本 (build-macos-app.sh)
+└── docs/        # 使用帮助与排查指南 (HELP.md)
+```
 
 ## 构建指南
 
-### 1. 克隆项目
+### macOS 原生版
+
+前置依赖：Rust（`cargo`）与 Swift 工具链（macOS 13+）。
 
 ```bash
-git clone https://github.com/kailous/FigCN.git
-cd FigCN
+bash scripts/build-macos-app.sh
 ```
 
-### 2. 安装依赖
+输出产物位于 `dist-swift/FigCN.app`。
+
+### Windows 原生版
+
+前置依赖：Rust（`cargo`）与 .NET 8 SDK（Windows 10/11）。
 
 ```bash
-npm install
+cd core && cargo build --release && cd ..
+dotnet publish windows/FigCN.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o dist-win/FigCN-win-x64
 ```
 
-### 3. 准备 mitmproxy 二进制
+也可以直接在 GitHub 仓库的 **Actions -> Build Windows Beta (Native) -> Run workflow** 云端构建 Windows 测试版产物。
 
-macOS 版本已经包含 `vendor/mitmproxy.app`。如需构建 Windows 安装包，请：
-
-1. 从 [mitmproxy 官方网站](https://mitmproxy.org/downloads/) 下载对应版本的 `mitmproxy-*-windows.zip`；
-2. 解压后将内容放入 `vendor/mitmproxy-win64/`（保持 `mitmdump.exe` 位于该目录或其子目录中）。
-
-> 如果目录为空，构建出的 Windows 应用会回退到系统环境变量中的 `mitmdump.exe`。
-
-### 4. 构建命令
-
-| 目标平台 | 构建命令 | 输出说明 |
-| --- | --- | --- |
-| macOS (Apple Silicon) | `npm run dist:mac:arm64` | 生成 `arm64` 的 DMG/ZIP |
-| macOS (Intel) | `npm run dist:mac:intel` | 生成 `x64` 的 DMG/ZIP |
-| macOS (双架构) | `npm run dist:mac:all` | 顺序构建 `arm64` 与 `x64` |
-| Windows (x64) | `npm run dist:win` | 生成 NSIS 安装器与 ZIP |
-
-> **提示**：macOS 安装包需在 macOS 主机上构建；Windows 安装器建议在 Windows 环境执行，以便正确签名并包含系统特定依赖。
-
-### 5. 测试汉化
-
-```bash
-curl -s -x http://localhost:8080 -I "https://www.figma.com/webpack-artifacts/assets/figma_app__react_profile-5ddab8b1c1e0310c.min.en.json.br" \
-  | grep -qi '^server: GitHub.com' \
-  && echo "汉化成功\n如果界面没有生效，请尝试清理缓存。" \
-  || echo "汉化失败\n请检查是否启动代理，并正确地应用了系统代理设置。"
-```
+更多使用说明与常见问题排查请查看 [使用帮助](docs/HELP.md)。
