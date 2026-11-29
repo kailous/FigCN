@@ -224,20 +224,12 @@ header {
 
 .stage-frame {
   position: relative;
-  border-radius: 20px;
-  padding: 10px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%);
-  border: 1px solid var(--border);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 40px 100px -20px rgba(0, 0, 0, 0.75);
 }
 
 .stage-frame img {
   width: 100%;
   height: auto;
   display: block;
-  border-radius: 13px;
 }
 
 .stage-caption {
