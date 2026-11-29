@@ -43,8 +43,21 @@ pub async fn run_server(host: &str, port: u16, state: Arc<ProxyState>) -> Result
 
     println!("[FigCN] READY {addr}");
 
+    let shutdown = shutdown_signal();
+    tokio::pin!(shutdown);
+
     loop {
-        let (stream, _) = listener.accept().await?;
+        let stream = tokio::select! {
+            _ = &mut shutdown => {
+                println!("[FigCN] 收到退出信号，代理已停止。");
+                return Ok(());
+            }
+            accepted = listener.accept() => {
+                let (stream, _) = accepted?;
+                stream
+            }
+        };
+
         let state = Arc::clone(&state);
         tokio::spawn(async move {
             let io = TokioIo::new(stream);
@@ -65,6 +78,30 @@ pub async fn run_server(host: &str, port: u16, state: Arc<ProxyState>) -> Result
                 }
             }
         });
+    }
+}
+
+async fn shutdown_signal() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{signal, SignalKind};
+        let mut sigterm = signal(SignalKind::terminate()).ok();
+        let mut sighup = signal(SignalKind::hangup()).ok();
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = async {
+                if let Some(ref mut s) = sigterm { s.recv().await; }
+                else { std::future::pending::<()>().await; }
+            } => {}
+            _ = async {
+                if let Some(ref mut s) = sighup { s.recv().await; }
+                else { std::future::pending::<()>().await; }
+            } => {}
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = tokio::signal::ctrl_c().await;
     }
 }
 

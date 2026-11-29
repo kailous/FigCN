@@ -77,8 +77,13 @@ struct MenuBarView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text("FigCN")
-                    .font(.headline)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("FigCN")
+                        .font(.headline)
+                    Text("v\(state.appVersion)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
                 Text("Figma 汉化代理助手")
                     .font(.caption)
                     .foregroundStyle(.secondary)

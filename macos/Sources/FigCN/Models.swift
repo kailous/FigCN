@@ -35,6 +35,7 @@ struct AppConfig: Codable, Equatable {
 struct DetectResult: Codable {
     let upstream: String
     let source: String
+    let client_name: String?
     let skipped_self: Bool
     let error: String?
 }

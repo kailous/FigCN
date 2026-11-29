@@ -14,6 +14,10 @@ final class AppState: ObservableObject {
     @Published var statusBanner: String?
     @Published var showLogs: Bool = false
 
+    var appVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.0"
+    }
+
     private let coreManager = CoreProcessManager()
     private let proxyWatcher = SystemProxyWatcher()
     private var configSaveWorkItem: DispatchWorkItem?
@@ -138,7 +142,11 @@ final class AppState: ObservableObject {
                     if !res.upstream.isEmpty {
                         self.config.upstream = res.upstream
                         self.saveConfig()
-                        self.appendLog("[探测] 发现上游代理(\(res.source))：\(res.upstream)")
+                        if let name = res.client_name, !name.isEmpty {
+                            self.appendLog("[探测] 发现 \(name)（\(res.upstream)）")
+                        } else {
+                            self.appendLog("[探测] 发现上游代理(\(res.source))：\(res.upstream)")
+                        }
                     } else {
                         self.appendLog("[探测] 未发现可用上游代理（若使用 TUN 模式可直接启动）。")
                     }

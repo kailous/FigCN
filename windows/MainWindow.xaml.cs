@@ -19,6 +19,7 @@ public record AppConfig(
 public record DetectResult(
     string upstream,
     string source,
+    string? client_name,
     bool skipped_self,
     string? error
 );
@@ -41,6 +42,11 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+        if (ver != null)
+        {
+            VersionText.Text = $"v{ver.Major}.{ver.Minor}.{ver.Build}";
+        }
         LoadConfig();
         RefreshBanners();
     }
@@ -177,7 +183,8 @@ public partial class MainWindow : Window
             {
                 UpstreamInput.Text = res.upstream;
                 SaveConfig();
-                AppendLog($"[探测] 发现上游代理({res.source}): {res.upstream}");
+                var label = !string.IsNullOrWhiteSpace(res.client_name) ? res.client_name : res.source;
+                AppendLog($"[探测] 发现 {label} ({res.upstream})");
             }
             else
             {

@@ -30,6 +30,7 @@ pub enum UpstreamMode {
 pub struct DetectResult {
     pub upstream: String,
     pub source: String,
+    pub client_name: Option<String>,
     pub skipped_self: bool,
     pub error: Option<String>,
 }
@@ -257,6 +258,7 @@ pub async fn detect_upstream(self_host: &str, self_port: u16) -> DetectResult {
                     return DetectResult {
                         upstream: candidate,
                         source: "system".to_string(),
+                        client_name: None,
                         skipped_self,
                         error: None,
                     };
@@ -277,6 +279,7 @@ pub async fn detect_upstream(self_host: &str, self_port: u16) -> DetectResult {
                     return DetectResult {
                         upstream: candidate,
                         source: "system".to_string(),
+                        client_name: None,
                         skipped_self,
                         error: None,
                     };
@@ -285,17 +288,22 @@ pub async fn detect_upstream(self_host: &str, self_port: u16) -> DetectResult {
         }
     }
 
-    // 2. 并发探测常见本地代理端口（自动跳过自身监听端口）
-    let candidates: &[(&str, u16)] = &[
-        ("127.0.0.1", 7890),
-        ("127.0.0.1", 7897),
-        ("127.0.0.1", 8889),
-        ("127.0.0.1", 1080),
-        ("127.0.0.1", 8001),
+    // 2. 并发探测常见本地代理端口与工具名称（自动跳过自身监听端口）
+    let candidates: &[(&str, &str, u16)] = &[
+        ("Clash Verge Rev", "127.0.0.1", 7897),
+        ("Clash", "127.0.0.1", 7890),
+        ("Clash 混合", "127.0.0.1", 7891),
+        ("Surge", "127.0.0.1", 6152),
+        ("Quantumult X", "127.0.0.1", 7893),
+        ("Shadowsocks", "127.0.0.1", 1087),
+        ("V2RayN/V2RayU", "127.0.0.1", 10809),
+        ("HTTP 代理", "127.0.0.1", 8889),
+        ("SOCKS/HTTP 代理", "127.0.0.1", 1080),
+        ("本地代理", "127.0.0.1", 8001),
     ];
 
     let mut handles = Vec::new();
-    for &(h, p) in candidates {
+    for &(name, h, p) in candidates {
         if is_same_endpoint(h, p, self_host, self_port) {
             skipped_self = true;
             continue;
@@ -303,7 +311,7 @@ pub async fn detect_upstream(self_host: &str, self_port: u16) -> DetectResult {
         handles.push(tokio::spawn(async move {
             let ok = probe_http_proxy(h, p).await;
             if ok {
-                Some(format!("http://{h}:{p}"))
+                Some((name.to_string(), format!("http://{h}:{p}")))
             } else {
                 None
             }
@@ -311,10 +319,11 @@ pub async fn detect_upstream(self_host: &str, self_port: u16) -> DetectResult {
     }
 
     for h in handles {
-        if let Ok(Some(found)) = h.await {
+        if let Ok(Some((name, found))) = h.await {
             return DetectResult {
                 upstream: found,
                 source: "probe".to_string(),
+                client_name: Some(name),
                 skipped_self,
                 error: None,
             };
@@ -324,6 +333,7 @@ pub async fn detect_upstream(self_host: &str, self_port: u16) -> DetectResult {
     DetectResult {
         upstream: String::new(),
         source: "none".to_string(),
+        client_name: None,
         skipped_self,
         error: None,
     }

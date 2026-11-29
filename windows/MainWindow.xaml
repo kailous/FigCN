@@ -41,7 +41,10 @@
             </Grid.ColumnDefinitions>
             <Image Grid.Column="0" Source="pack://application:,,,/Resources/icon.ico" Width="32" Height="32" Margin="0,0,10,0" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <TextBlock Text="FigCN" FontSize="15" FontWeight="SemiBold" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="FigCN" FontSize="15" FontWeight="SemiBold" />
+                    <TextBlock x:Name="VersionText" Text="v2.0.0" FontSize="11" Foreground="#888888" Margin="6,0,0,1" VerticalAlignment="Bottom" />
+                </StackPanel>
                 <TextBlock Text="Figma 汉化代理助手" FontSize="11.5" Foreground="#A0A0A0" />
             </StackPanel>
             <Border Grid.Column="2" CornerRadius="10" Background="#2E2E2E" Padding="10,4" VerticalAlignment="Center">
