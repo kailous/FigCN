@@ -409,6 +409,33 @@ header::after {
   box-shadow: 0 10px 30px rgba(255, 255, 255, 0.14);
 }
 
+.btn-ver {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.72);
+  letter-spacing: 0.01em;
+  transition: background 0.25s ease, color 0.25s ease;
+}
+
+.btn-white .btn-ver {
+  background: rgba(9, 9, 11, 0.09);
+  color: rgba(9, 9, 11, 0.72);
+}
+
+.cta-group .btn:not(.btn-ghost):hover .btn-ver {
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.modal-btn-primary .btn-ver {
+  margin-left: 6px;
+  background: rgba(9, 9, 11, 0.09);
+  color: rgba(9, 9, 11, 0.72);
+}
+
 .btn-ghost {
   background: transparent;
   border-color: transparent;
