@@ -62,6 +62,129 @@ document.querySelectorAll(".pop-btn").forEach((btn) => {
   });
 });
 
+// KV 背景粒子动效（高分屏适配 + 鼠标轻交互）
+const kvCanvas = document.getElementById("kvParticles");
+if (kvCanvas && !prefersReducedMotion) {
+  const ctx = kvCanvas.getContext("2d");
+  const heroSection = kvCanvas.closest(".hero-center");
+  const palette = [
+    "255, 255, 255",
+    "130, 165, 255",
+    "168, 85, 247",
+    "52, 211, 153",
+  ];
+  let particles = [];
+  let width = 0;
+  let height = 0;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let pointer = { x: -9999, y: -9999, active: false };
+  let rafId = 0;
+
+  function initParticles() {
+    const rect = kvCanvas.getBoundingClientRect();
+    width = Math.max(rect.width, 320);
+    height = Math.max(rect.height, 360);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    kvCanvas.width = Math.floor(width * dpr);
+    kvCanvas.height = Math.floor(height * dpr);
+    ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const count = width < 640 ? 34 : 64;
+    particles = Array.from({ length: count }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      vx: (Math.random() - 0.5) * 0.28,
+      vy: -0.14 - Math.random() * 0.32,
+      radius: 0.9 + Math.random() * 1.9,
+      alpha: 0.18 + Math.random() * 0.45,
+      phase: Math.random() * Math.PI * 2,
+      twinkle: 0.012 + Math.random() * 0.02,
+      color: palette[Math.floor(Math.random() * palette.length)],
+    }));
+  }
+
+  function renderParticles() {
+    if (!ctx) return;
+    ctx.clearRect(0, 0, width, height);
+
+    for (let i = 0; i < particles.length; i += 1) {
+      const p = particles[i];
+      p.phase += p.twinkle;
+      p.x += p.vx;
+      p.y += p.vy;
+
+      if (pointer.active) {
+        const dx = p.x - pointer.x;
+        const dy = p.y - pointer.y;
+        const distSq = dx * dx + dy * dy;
+        const maxDist = 140;
+        if (distSq > 1 && distSq < maxDist * maxDist) {
+          const dist = Math.sqrt(distSq);
+          const force = ((maxDist - dist) / maxDist) * 0.35;
+          p.x += (dx / dist) * force;
+          p.y += (dy / dist) * force;
+        }
+      }
+
+      if (p.y < -12) {
+        p.y = height + 12;
+        p.x = Math.random() * width;
+      }
+      if (p.x < -12) p.x = width + 12;
+      if (p.x > width + 12) p.x = -12;
+
+      const currentAlpha = Math.max(0.08, p.alpha + Math.sin(p.phase) * 0.16);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${p.color}, ${currentAlpha.toFixed(3)})`;
+      ctx.fill();
+
+      // 靠近的粒子之间绘出极淡星尘连线
+      for (let j = i + 1; j < particles.length; j += 1) {
+        const q = particles[j];
+        const dx = p.x - q.x;
+        const dy = p.y - q.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < 10000) {
+          const lineAlpha = (1 - Math.sqrt(d2) / 100) * 0.085;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(q.x, q.y);
+          ctx.strokeStyle = `rgba(180, 200, 255, ${lineAlpha.toFixed(3)})`;
+          ctx.lineWidth = 0.7;
+          ctx.stroke();
+        }
+      }
+    }
+
+    if (!document.hidden) {
+      rafId = window.requestAnimationFrame(renderParticles);
+    }
+  }
+
+  heroSection?.addEventListener("mousemove", (e) => {
+    const rect = kvCanvas.getBoundingClientRect();
+    pointer.x = e.clientX - rect.left;
+    pointer.y = e.clientY - rect.top;
+    pointer.active = true;
+  });
+
+  heroSection?.addEventListener("mouseleave", () => {
+    pointer.active = false;
+  });
+
+  window.addEventListener("resize", initParticles);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(renderParticles);
+    }
+  });
+
+  initParticles();
+  rafId = window.requestAnimationFrame(renderParticles);
+}
+
 // Bento 卡片鼠标聚光灯追踪
 document.querySelectorAll(".bento-card").forEach((card) => {
   card.addEventListener("mousemove", (e) => {
@@ -77,7 +200,7 @@ const revealTargets = document.querySelectorAll(
 );
 
 if (!prefersReducedMotion && "IntersectionObserver" in window) {
-  revealTargets.forEach((el, idx) => {
+  revealTargets.forEach((el) => {
     el.classList.add("reveal-ready");
     const siblings = el.parentElement ? Array.from(el.parentElement.children) : [];
     const localIndex = Math.max(0, siblings.indexOf(el));
