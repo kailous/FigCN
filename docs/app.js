@@ -62,18 +62,11 @@ document.querySelectorAll(".pop-btn").forEach((btn) => {
   });
 });
 
-// KV 体积紫光双弧穹顶 + 极细星尘微粒（参考深空极光弧图）
+// KV 渐变色流动极光背景（纯流光渐变，无粒子/无圆点）
 const kvCanvas = document.getElementById("kvParticles");
 if (kvCanvas && !prefersReducedMotion) {
   const ctx = kvCanvas.getContext("2d");
   const heroSection = kvCanvas.closest(".hero-center");
-  const motePalette = [
-    "255, 245, 255",
-    "233, 213, 255",
-    "192, 132, 252",
-    "168, 85, 247",
-  ];
-  let motes = [];
   let width = 0;
   let height = 0;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -81,47 +74,24 @@ if (kvCanvas && !prefersReducedMotion) {
   let time = 0;
   let rafId = 0;
 
-  function spawnMote(randomY = false) {
-    const spread = width * 0.72;
-    const x = width * 0.5 + (Math.random() - 0.5) * spread;
-    const normX = (x - width * 0.5) / (spread * 0.5);
-    const arcY = height * 0.76 + normX * normX * height * 0.14;
-    return {
-      x,
-      y: randomY ? height * (0.28 + Math.random() * 0.62) : arcY + (Math.random() - 0.5) * 40,
-      vx: (Math.random() - 0.5) * 0.14,
-      vy: -0.18 - Math.random() * 0.34,
-      radius: 0.55 + Math.random() * 1.15,
-      alpha: 0.16 + Math.random() * 0.52,
-      phase: Math.random() * Math.PI * 2,
-      twinkle: 0.015 + Math.random() * 0.025,
-      color: motePalette[Math.floor(Math.random() * motePalette.length)],
-    };
-  }
-
-  function initParticles() {
+  function initFlowCanvas() {
     const rect = kvCanvas.getBoundingClientRect();
     width = Math.max(rect.width, 320);
-    height = Math.max(rect.height, 400);
+    height = Math.max(rect.height, 420);
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     kvCanvas.width = Math.floor(width * dpr);
     kvCanvas.height = Math.floor(height * dpr);
     ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    const count = width < 640 ? 36 : 72;
-    motes = Array.from({ length: count }, () => spawnMote(true));
   }
 
-  function drawVolumetricArc(cx, cy, rx, ry, innerColor, midColor, outerColor) {
+  function drawFlowBlob(cx, cy, rx, ry, angle, stops) {
     if (!ctx) return;
     ctx.save();
     ctx.translate(cx, cy);
+    ctx.rotate(angle);
     ctx.scale(1, ry / rx);
-    const grad = ctx.createRadialGradient(0, 0, rx * 0.18, 0, 0, rx);
-    grad.addColorStop(0, innerColor);
-    grad.addColorStop(0.45, midColor);
-    grad.addColorStop(0.78, outerColor);
-    grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+    stops.forEach(([offset, color]) => grad.addColorStop(offset, color));
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.arc(0, 0, rx, 0, Math.PI * 2);
@@ -129,78 +99,79 @@ if (kvCanvas && !prefersReducedMotion) {
     ctx.restore();
   }
 
-  function renderParticles() {
+  function renderFlowGradient() {
     if (!ctx) return;
-    time += 0.012;
-    pointer.x += (pointer.targetX - pointer.x) * 0.04;
-    pointer.y += (pointer.targetY - pointer.y) * 0.04;
+    time += 0.0085;
+    pointer.x += (pointer.targetX - pointer.x) * 0.045;
+    pointer.y += (pointer.targetY - pointer.y) * 0.045;
 
     ctx.clearRect(0, 0, width, height);
     ctx.globalCompositeOperation = "lighter";
 
-    const shiftX = (pointer.x - 0.5) * 34;
-    const shiftY = (pointer.y - 0.5) * 18;
-    const breath = Math.sin(time) * 0.06;
+    const mx = (pointer.x - 0.5) * 70;
+    const my = (pointer.y - 0.5) * 36;
 
-    // 底层宽阔深紫氛围光穹
-    drawVolumetricArc(
-      width * 0.5 + shiftX * 0.4,
-      height * 0.88 + shiftY * 0.3,
-      width * 0.44,
-      height * (0.42 + breath * 0.25),
-      "rgba(124, 58, 237, 0.34)",
-      "rgba(109, 40, 217, 0.18)",
-      "rgba(76, 29, 149, 0.04)"
+    // 1. 流动电光蓝-青色光团
+    drawFlowBlob(
+      width * (0.34 + Math.sin(time * 0.9) * 0.14) + mx * 0.6,
+      height * (0.58 + Math.cos(time * 0.7) * 0.1) + my * 0.5,
+      width * 0.34,
+      height * 0.28,
+      Math.sin(time * 0.4) * 0.3,
+      [
+        [0, "rgba(56, 189, 248, 0.34)"],
+        [0.45, "rgba(59, 130, 246, 0.20)"],
+        [1, "rgba(0, 0, 0, 0)"],
+      ]
     );
 
-    // 上层主发光紫白弧带
-    drawVolumetricArc(
-      width * 0.5 + shiftX * 0.75,
-      height * 0.76 + Math.sin(time * 0.8) * 6 + shiftY * 0.45,
+    // 2. 流动深紫-亮紫核心光弧
+    drawFlowBlob(
+      width * (0.52 + Math.cos(time * 0.75) * 0.15) + mx * 0.8,
+      height * (0.64 + Math.sin(time * 0.85) * 0.09) + my * 0.6,
+      width * 0.38,
+      height * 0.26,
+      Math.cos(time * 0.35) * 0.25,
+      [
+        [0, "rgba(216, 180, 254, 0.36)"],
+        [0.4, "rgba(139, 92, 246, 0.26)"],
+        [0.75, "rgba(109, 40, 217, 0.10)"],
+        [1, "rgba(0, 0, 0, 0)"],
+      ]
+    );
+
+    // 3. 流动粉紫-洋红光带
+    drawFlowBlob(
+      width * (0.66 + Math.sin(time * 0.65 + 2.1) * 0.14) - mx * 0.5,
+      height * (0.56 + Math.cos(time * 0.9 + 1.2) * 0.11) - my * 0.4,
       width * 0.31,
-      height * (0.21 + breath * 0.15),
-      "rgba(248, 236, 255, 0.38)",
-      "rgba(168, 85, 247, 0.26)",
-      "rgba(124, 58, 237, 0.03)"
+      height * 0.25,
+      -Math.sin(time * 0.45) * 0.3,
+      [
+        [0, "rgba(232, 121, 249, 0.28)"],
+        [0.48, "rgba(168, 85, 247, 0.18)"],
+        [1, "rgba(0, 0, 0, 0)"],
+      ]
     );
 
-    // 下层次级回响紫光弧带（呼应参考图双弧层次）
-    drawVolumetricArc(
-      width * 0.5 - shiftX * 0.5,
-      height * 0.89 + Math.cos(time * 0.7) * 5 + shiftY * 0.35,
-      width * 0.27,
-      height * 0.17,
-      "rgba(233, 213, 255, 0.26)",
-      "rgba(147, 51, 234, 0.20)",
-      "rgba(88, 28, 135, 0.02)"
+    // 4. 跟随鼠标的柔和流光高光
+    drawFlowBlob(
+      width * pointer.x,
+      height * pointer.y,
+      width * 0.22,
+      height * 0.20,
+      0,
+      [
+        [0, "rgba(196, 181, 253, 0.14)"],
+        [0.55, "rgba(96, 165, 250, 0.07)"],
+        [1, "rgba(0, 0, 0, 0)"],
+      ]
     );
-
-    // 从紫光穹顶缓缓升起、渐隐的极细微光星尘（无连线）
-    for (let i = 0; i < motes.length; i += 1) {
-      const m = motes[i];
-      m.phase += m.twinkle;
-      m.x += m.vx + Math.sin(time + m.phase) * 0.08;
-      m.y += m.vy;
-
-      const heightProgress = Math.max(0, Math.min(1, (m.y - height * 0.15) / (height * 0.75)));
-      const fadeEnvelope = Math.sin(heightProgress * Math.PI);
-      const currentAlpha = Math.max(0, (m.alpha + Math.sin(m.phase) * 0.18) * fadeEnvelope);
-
-      if (m.y < height * 0.12 || currentAlpha <= 0.01) {
-        motes[i] = spawnMote(false);
-        continue;
-      }
-
-      ctx.beginPath();
-      ctx.arc(m.x + shiftX * 0.25, m.y + shiftY * 0.2, m.radius, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${m.color}, ${currentAlpha.toFixed(3)})`;
-      ctx.fill();
-    }
 
     ctx.globalCompositeOperation = "source-over";
 
     if (!document.hidden) {
-      rafId = window.requestAnimationFrame(renderParticles);
+      rafId = window.requestAnimationFrame(renderFlowGradient);
     }
   }
 
@@ -215,16 +186,16 @@ if (kvCanvas && !prefersReducedMotion) {
     pointer.targetY = 0.5;
   });
 
-  window.addEventListener("resize", initParticles);
+  window.addEventListener("resize", initFlowCanvas);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
       window.cancelAnimationFrame(rafId);
-      rafId = window.requestAnimationFrame(renderParticles);
+      rafId = window.requestAnimationFrame(renderFlowGradient);
     }
   });
 
-  initParticles();
-  rafId = window.requestAnimationFrame(renderParticles);
+  initFlowCanvas();
+  rafId = window.requestAnimationFrame(renderFlowGradient);
 }
 
 // Bento 卡片鼠标聚光灯追踪

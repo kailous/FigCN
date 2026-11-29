@@ -34,51 +34,21 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* 顶部呼吸极光背景 */
+/* 顶部深空渐变底光（移除所有点阵与粒子） */
 body::before {
   content: "";
   position: fixed;
-  top: -220px;
+  top: -240px;
   left: 50%;
-  width: 1280px;
-  height: 680px;
+  width: 1320px;
+  height: 700px;
   transform: translateX(-50%);
   background:
-    radial-gradient(ellipse 62% 55% at 45% 38%, rgba(99, 134, 255, 0.17), transparent 70%),
-    radial-gradient(ellipse 48% 45% at 72% 48%, rgba(168, 85, 247, 0.11), transparent 68%),
-    radial-gradient(ellipse 40% 40% at 24% 52%, rgba(52, 211, 153, 0.06), transparent 70%);
-  filter: blur(40px);
+    radial-gradient(ellipse 62% 55% at 45% 40%, rgba(124, 58, 237, 0.14), transparent 70%),
+    radial-gradient(ellipse 50% 45% at 68% 48%, rgba(56, 189, 248, 0.1), transparent 68%);
+  filter: blur(48px);
   pointer-events: none;
   z-index: -2;
-  animation: auroraDrift 16s ease-in-out infinite alternate;
-}
-
-/* 极淡点阵纹理（随径向渐隐） */
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.085) 1px, transparent 1px);
-  background-size: 28px 28px;
-  -webkit-mask-image: radial-gradient(ellipse 75% 55% at 50% 18%, rgba(0, 0, 0, 0.55) 0%, transparent 78%);
-  mask-image: radial-gradient(ellipse 75% 55% at 50% 18%, rgba(0, 0, 0, 0.55) 0%, transparent 78%);
-  pointer-events: none;
-  z-index: -1;
-}
-
-@keyframes auroraDrift {
-  0% {
-    transform: translateX(-50%) translateY(0) scale(1);
-    opacity: 0.92;
-  }
-  50% {
-    transform: translateX(-48%) translateY(18px) scale(1.04);
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(-52%) translateY(-10px) scale(0.98);
-    opacity: 0.9;
-  }
 }
 
 a {
@@ -181,15 +151,16 @@ header::after {
 
 .kv-particles {
   position: absolute;
-  top: -80px;
+  top: -90px;
   left: 50%;
-  width: min(1280px, 100vw);
-  height: calc(100% + 160px);
+  width: min(1360px, 100vw);
+  height: calc(100% + 190px);
   transform: translateX(-50%);
   pointer-events: none;
   z-index: 0;
-  -webkit-mask-image: radial-gradient(ellipse 76% 72% at 50% 62%, rgba(0, 0, 0, 1) 35%, transparent 88%);
-  mask-image: radial-gradient(ellipse 76% 72% at 50% 62%, rgba(0, 0, 0, 1) 35%, transparent 88%);
+  filter: blur(24px) saturate(1.18);
+  -webkit-mask-image: radial-gradient(ellipse 78% 72% at 50% 56%, rgba(0, 0, 0, 1) 32%, transparent 86%);
+  mask-image: radial-gradient(ellipse 78% 72% at 50% 56%, rgba(0, 0, 0, 1) 32%, transparent 86%);
 }
 
 .eyebrow,
