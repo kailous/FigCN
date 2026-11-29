@@ -358,6 +358,25 @@ h1 {
   color: var(--text);
 }
 
+.showcase {
+  padding: 16px 0 40px;
+}
+
+.showcase-frame {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 12px;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+}
+
+.showcase-frame img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 12px;
+}
+
 section {
   padding: 56px 0;
 }

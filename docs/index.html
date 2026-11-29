@@ -28,11 +28,11 @@
       <div>
         <div class="badge">
           <span class="badge-dot"></span>
-          v2.0 原生重构 · Rust + SwiftUI / WPF
+          v2.0 全新发布 · 支持 macOS 与 Windows
         </div>
-        <h1>轻到只有 3.9 MB 的<br />Figma 原生汉化助手</h1>
+        <h1>让 Figma 官方客户端<br />原生说中文</h1>
         <p>
-          告别臃肿的 Electron 与 Python 运行时。FigCN 基于 Rust 极简内核，仅对 Figma 语言包做按需替换与本地缓存兜底，macOS 与 Windows 均为纯原生系统体验。
+          无需改动官方客户端，也不用安装浏览器扩展。打开 FigCN，你的 Figma 网页版与桌面端即刻呈现全中文界面，并始终跟随官方版本保持最新。
         </p>
         <div class="cta-row">
           <a class="btn btn-primary" href="https://github.com/kailous/FigCN/releases/latest" target="_blank" rel="noopener">下载 macOS 版</a>
@@ -81,41 +81,51 @@
       </div>
     </section>
 
+    <section id="showcase" class="showcase">
+      <div class="section-head">
+        <h2>所见即所得的全中文工作区</h2>
+        <p>从菜单栏、图层面板、属性设置到变量与原型功能，全部自然中文化，不影响任何官方快捷键与云端协作。</p>
+      </div>
+      <div class="showcase-frame">
+        <img src="./preview.png" alt="FigCN 汉化后的 Figma 官方桌面客户端界面" />
+      </div>
+    </section>
+
     <section id="features">
       <div class="section-head">
-        <h2>为什么重构为原生架构</h2>
-        <p>把核心能力收拢到 2.8 MB 的跨平台 Rust 内核，把系统交互交还给原生桌面框架。</p>
+        <h2>专为设计师打造的省心体验</h2>
+        <p>你只管专注做设计，剩下的交给 FigCN。</p>
       </div>
       <div class="grid-3">
         <div class="card">
-          <span class="card-tag">2.8 MB 内核</span>
-          <h3>按需路由</h3>
-          <p>仅处理 Figma 语言包请求，其他所有域名直接透传，不拖慢网页、不干扰日常访问。</p>
+          <span class="card-tag">官方原版</span>
+          <h3>不改客户端，使用更安心</h3>
+          <p>直接配合官方正版 Figma 客户端使用，不修改软件本体，正常登录、团队协作和云端同步完全不受影响。</p>
         </div>
         <div class="card">
-          <span class="card-tag">本地优先</span>
-          <h3>启动预热与缓存兜底</h3>
-          <p>启动后后台自动拉取并校验 <code>zh.json</code> 合法性，网络波动时仍能毫秒级返回中文语言包。</p>
+          <span class="card-tag">轻量常驻</span>
+          <h3>仅 4 MB，几乎零占用</h3>
+          <p>安静待在顶部菜单栏或系统托盘里，不卡顿、不弹窗、不耗电，随时随地一键开启或关闭。</p>
         </div>
         <div class="card">
-          <span class="card-tag">防死循环</span>
-          <h3>上游代理与冲突检测</h3>
-          <p>支持 HTTP / HTTPS / SOCKS5 / SOCKS4 上游与 Clash / Surge / V2Ray / Quantumult X 等 10 种端口自动识别，自动排除自身监听端口。</p>
+          <span class="card-tag">自动跟新</span>
+          <h3>Figma 更新，汉化同步跟上</h3>
+          <p>每次启动都会悄悄同步社区最新的中文翻译，Figma 推出新功能时无需重装汉化工具。</p>
         </div>
         <div class="card">
-          <span class="card-tag">macOS 原生</span>
-          <h3>SwiftUI + NSPopover</h3>
-          <p>标准菜单栏模板图标与原生毛玻璃 Popover；首次启动授权后，后续启停与恢复网络全程免密。</p>
+          <span class="card-tag">不抢网络</span>
+          <h3>兼容常用代理工具</h3>
+          <p>自动识别 Clash、Surge、V2Ray 等常见工具，只处理 Figma 的界面语言，绝不影响你浏览其他网页。</p>
         </div>
         <div class="card">
-          <span class="card-tag">Windows 原生</span>
-          <h3>C# WPF + WinINet</h3>
-          <p>直接调用 Windows 注册表与 WinINet 刷新设置，并一键完成本地配置。</p>
+          <span class="card-tag">离线可用</span>
+          <h3>本地缓存，稳定不掉线</h3>
+          <p>中文语言包会缓存在本地，哪怕遇到网络偶尔波动，打开 Figma 依然稳定显示中文。</p>
         </div>
         <div class="card">
-          <span class="card-tag">崩溃自愈</span>
-          <h3>备份与一键恢复</h3>
-          <p>切换前自动保存原始快照；若意外异常退出，下次打开即提示一键还原网络。</p>
+          <span class="card-tag">用完即走</span>
+          <h3>自动备份与还原网络</h3>
+          <p>关闭时自动把网络恢复原样；就算电脑意外断电，下次打开也能一键帮你恢复正常上网。</p>
         </div>
       </div>
     </section>
