@@ -181,15 +181,15 @@ header::after {
 
 .kv-particles {
   position: absolute;
-  top: -72px;
+  top: -80px;
   left: 50%;
-  width: min(1160px, 100vw);
-  height: calc(100% + 120px);
+  width: min(1280px, 100vw);
+  height: calc(100% + 160px);
   transform: translateX(-50%);
   pointer-events: none;
   z-index: 0;
-  -webkit-mask-image: radial-gradient(ellipse 68% 64% at 50% 45%, rgba(0, 0, 0, 1) 25%, transparent 82%);
-  mask-image: radial-gradient(ellipse 68% 64% at 50% 45%, rgba(0, 0, 0, 1) 25%, transparent 82%);
+  -webkit-mask-image: radial-gradient(ellipse 76% 72% at 50% 62%, rgba(0, 0, 0, 1) 35%, transparent 88%);
+  mask-image: radial-gradient(ellipse 76% 72% at 50% 62%, rgba(0, 0, 0, 1) 35%, transparent 88%);
 }
 
 .eyebrow,

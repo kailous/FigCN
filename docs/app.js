@@ -62,100 +62,142 @@ document.querySelectorAll(".pop-btn").forEach((btn) => {
   });
 });
 
-// KV 背景粒子动效（高分屏适配 + 鼠标轻交互）
+// KV 体积紫光双弧穹顶 + 极细星尘微粒（参考深空极光弧图）
 const kvCanvas = document.getElementById("kvParticles");
 if (kvCanvas && !prefersReducedMotion) {
   const ctx = kvCanvas.getContext("2d");
   const heroSection = kvCanvas.closest(".hero-center");
-  const palette = [
-    "255, 255, 255",
-    "130, 165, 255",
+  const motePalette = [
+    "255, 245, 255",
+    "233, 213, 255",
+    "192, 132, 252",
     "168, 85, 247",
-    "52, 211, 153",
   ];
-  let particles = [];
+  let motes = [];
   let width = 0;
   let height = 0;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
-  let pointer = { x: -9999, y: -9999, active: false };
+  let pointer = { x: 0.5, y: 0.5, targetX: 0.5, targetY: 0.5 };
+  let time = 0;
   let rafId = 0;
+
+  function spawnMote(randomY = false) {
+    const spread = width * 0.72;
+    const x = width * 0.5 + (Math.random() - 0.5) * spread;
+    const normX = (x - width * 0.5) / (spread * 0.5);
+    const arcY = height * 0.76 + normX * normX * height * 0.14;
+    return {
+      x,
+      y: randomY ? height * (0.28 + Math.random() * 0.62) : arcY + (Math.random() - 0.5) * 40,
+      vx: (Math.random() - 0.5) * 0.14,
+      vy: -0.18 - Math.random() * 0.34,
+      radius: 0.55 + Math.random() * 1.15,
+      alpha: 0.16 + Math.random() * 0.52,
+      phase: Math.random() * Math.PI * 2,
+      twinkle: 0.015 + Math.random() * 0.025,
+      color: motePalette[Math.floor(Math.random() * motePalette.length)],
+    };
+  }
 
   function initParticles() {
     const rect = kvCanvas.getBoundingClientRect();
     width = Math.max(rect.width, 320);
-    height = Math.max(rect.height, 360);
+    height = Math.max(rect.height, 400);
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     kvCanvas.width = Math.floor(width * dpr);
     kvCanvas.height = Math.floor(height * dpr);
     ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const count = width < 640 ? 34 : 64;
-    particles = Array.from({ length: count }, () => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      vx: (Math.random() - 0.5) * 0.28,
-      vy: -0.14 - Math.random() * 0.32,
-      radius: 0.9 + Math.random() * 1.9,
-      alpha: 0.18 + Math.random() * 0.45,
-      phase: Math.random() * Math.PI * 2,
-      twinkle: 0.012 + Math.random() * 0.02,
-      color: palette[Math.floor(Math.random() * palette.length)],
-    }));
+    const count = width < 640 ? 36 : 72;
+    motes = Array.from({ length: count }, () => spawnMote(true));
+  }
+
+  function drawVolumetricArc(cx, cy, rx, ry, innerColor, midColor, outerColor) {
+    if (!ctx) return;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1, ry / rx);
+    const grad = ctx.createRadialGradient(0, 0, rx * 0.18, 0, 0, rx);
+    grad.addColorStop(0, innerColor);
+    grad.addColorStop(0.45, midColor);
+    grad.addColorStop(0.78, outerColor);
+    grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   function renderParticles() {
     if (!ctx) return;
+    time += 0.012;
+    pointer.x += (pointer.targetX - pointer.x) * 0.04;
+    pointer.y += (pointer.targetY - pointer.y) * 0.04;
+
     ctx.clearRect(0, 0, width, height);
+    ctx.globalCompositeOperation = "lighter";
 
-    for (let i = 0; i < particles.length; i += 1) {
-      const p = particles[i];
-      p.phase += p.twinkle;
-      p.x += p.vx;
-      p.y += p.vy;
+    const shiftX = (pointer.x - 0.5) * 34;
+    const shiftY = (pointer.y - 0.5) * 18;
+    const breath = Math.sin(time) * 0.06;
 
-      if (pointer.active) {
-        const dx = p.x - pointer.x;
-        const dy = p.y - pointer.y;
-        const distSq = dx * dx + dy * dy;
-        const maxDist = 140;
-        if (distSq > 1 && distSq < maxDist * maxDist) {
-          const dist = Math.sqrt(distSq);
-          const force = ((maxDist - dist) / maxDist) * 0.35;
-          p.x += (dx / dist) * force;
-          p.y += (dy / dist) * force;
-        }
+    // 底层宽阔深紫氛围光穹
+    drawVolumetricArc(
+      width * 0.5 + shiftX * 0.4,
+      height * 0.88 + shiftY * 0.3,
+      width * 0.44,
+      height * (0.42 + breath * 0.25),
+      "rgba(124, 58, 237, 0.34)",
+      "rgba(109, 40, 217, 0.18)",
+      "rgba(76, 29, 149, 0.04)"
+    );
+
+    // 上层主发光紫白弧带
+    drawVolumetricArc(
+      width * 0.5 + shiftX * 0.75,
+      height * 0.76 + Math.sin(time * 0.8) * 6 + shiftY * 0.45,
+      width * 0.31,
+      height * (0.21 + breath * 0.15),
+      "rgba(248, 236, 255, 0.38)",
+      "rgba(168, 85, 247, 0.26)",
+      "rgba(124, 58, 237, 0.03)"
+    );
+
+    // 下层次级回响紫光弧带（呼应参考图双弧层次）
+    drawVolumetricArc(
+      width * 0.5 - shiftX * 0.5,
+      height * 0.89 + Math.cos(time * 0.7) * 5 + shiftY * 0.35,
+      width * 0.27,
+      height * 0.17,
+      "rgba(233, 213, 255, 0.26)",
+      "rgba(147, 51, 234, 0.20)",
+      "rgba(88, 28, 135, 0.02)"
+    );
+
+    // 从紫光穹顶缓缓升起、渐隐的极细微光星尘（无连线）
+    for (let i = 0; i < motes.length; i += 1) {
+      const m = motes[i];
+      m.phase += m.twinkle;
+      m.x += m.vx + Math.sin(time + m.phase) * 0.08;
+      m.y += m.vy;
+
+      const heightProgress = Math.max(0, Math.min(1, (m.y - height * 0.15) / (height * 0.75)));
+      const fadeEnvelope = Math.sin(heightProgress * Math.PI);
+      const currentAlpha = Math.max(0, (m.alpha + Math.sin(m.phase) * 0.18) * fadeEnvelope);
+
+      if (m.y < height * 0.12 || currentAlpha <= 0.01) {
+        motes[i] = spawnMote(false);
+        continue;
       }
 
-      if (p.y < -12) {
-        p.y = height + 12;
-        p.x = Math.random() * width;
-      }
-      if (p.x < -12) p.x = width + 12;
-      if (p.x > width + 12) p.x = -12;
-
-      const currentAlpha = Math.max(0.08, p.alpha + Math.sin(p.phase) * 0.16);
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${p.color}, ${currentAlpha.toFixed(3)})`;
+      ctx.arc(m.x + shiftX * 0.25, m.y + shiftY * 0.2, m.radius, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${m.color}, ${currentAlpha.toFixed(3)})`;
       ctx.fill();
-
-      // 靠近的粒子之间绘出极淡星尘连线
-      for (let j = i + 1; j < particles.length; j += 1) {
-        const q = particles[j];
-        const dx = p.x - q.x;
-        const dy = p.y - q.y;
-        const d2 = dx * dx + dy * dy;
-        if (d2 < 10000) {
-          const lineAlpha = (1 - Math.sqrt(d2) / 100) * 0.085;
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.lineTo(q.x, q.y);
-          ctx.strokeStyle = `rgba(180, 200, 255, ${lineAlpha.toFixed(3)})`;
-          ctx.lineWidth = 0.7;
-          ctx.stroke();
-        }
-      }
     }
+
+    ctx.globalCompositeOperation = "source-over";
 
     if (!document.hidden) {
       rafId = window.requestAnimationFrame(renderParticles);
@@ -164,13 +206,13 @@ if (kvCanvas && !prefersReducedMotion) {
 
   heroSection?.addEventListener("mousemove", (e) => {
     const rect = kvCanvas.getBoundingClientRect();
-    pointer.x = e.clientX - rect.left;
-    pointer.y = e.clientY - rect.top;
-    pointer.active = true;
+    pointer.targetX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    pointer.targetY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
   });
 
   heroSection?.addEventListener("mouseleave", () => {
-    pointer.active = false;
+    pointer.targetX = 0.5;
+    pointer.targetY = 0.5;
   });
 
   window.addEventListener("resize", initParticles);
