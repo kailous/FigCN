@@ -1,5 +1,16 @@
 import Foundation
 
+enum FeedbackTone: Equatable {
+    case success
+    case info
+    case error
+}
+
+struct ActionFeedback: Equatable {
+    let tone: FeedbackTone
+    let message: String
+}
+
 enum ProxyPhase: Equatable {
     case idle
     case starting

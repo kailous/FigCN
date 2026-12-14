@@ -43,7 +43,7 @@
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="FigCN" FontSize="15" FontWeight="SemiBold" />
-                    <TextBlock x:Name="VersionText" Text="v2.0.2" FontSize="11" Foreground="#888888" Margin="6,0,0,1" VerticalAlignment="Bottom" />
+                    <TextBlock x:Name="VersionText" Text="v2.0.3" FontSize="11" Foreground="#888888" Margin="6,0,0,1" VerticalAlignment="Bottom" />
                 </StackPanel>
                 <TextBlock Text="Figma 汉化代理助手" FontSize="11.5" Foreground="#A0A0A0" />
             </StackPanel>
@@ -131,7 +131,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Button x:Name="InstallCAButton" Grid.Column="0" Content="安装证书" Click="OnInstallCAClick" Margin="0,0,4,0" />
-            <Button Grid.Column="1" Content="更新语言包" Click="OnUpdateCacheClick" Margin="4,0,0,0" />
+            <Button x:Name="UpdateCacheButton" Grid.Column="1" Content="更新语言包" Click="OnUpdateCacheClick" Margin="4,0,0,0" />
         </Grid>
 
         <Grid Margin="0,0,0,10">
@@ -139,9 +139,23 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Button Grid.Column="0" Content="清理 Figma 缓存" Click="OnClearCacheClick" Margin="0,0,4,0" />
-            <Button Grid.Column="1" Content="恢复系统代理" Click="OnRestoreProxyClick" Margin="4,0,0,0" />
+            <Button x:Name="ClearCacheButton" Grid.Column="0" Content="清理 Figma 缓存" Click="OnClearCacheClick" Margin="0,0,4,0" />
+            <Button x:Name="RestoreProxyButton" Grid.Column="1" Content="恢复系统代理" Click="OnRestoreProxyClick" Margin="4,0,0,0" />
         </Grid>
+
+        <!-- 操作结果反馈条 -->
+        <Border x:Name="FeedbackBanner" Visibility="Collapsed" Background="#1D3A29" BorderBrush="#2E6B47" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="FeedbackIcon" Grid.Column="0" Text="✓" FontWeight="Bold" Foreground="#2ECC71" Margin="0,0,6,0" VerticalAlignment="Center" />
+                <TextBlock x:Name="FeedbackText" Grid.Column="1" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Button Grid.Column="2" Content="×" Click="OnDismissFeedbackClick" Background="Transparent" BorderThickness="0" Foreground="#A0A0A0" Padding="4,0" Margin="6,0,0,0" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
 
         <!-- 日志区 -->
         <TextBox x:Name="LogBox"

@@ -11,16 +11,21 @@ final class AppState: ObservableObject {
     @Published var proxyHijacked: Bool = false
     @Published var hasLeftoverBackup: Bool = false
     @Published var isDetectingUpstream: Bool = false
+    @Published var isInstallingCA: Bool = false
+    @Published var isUpdatingLanguageCache: Bool = false
+    @Published var isRestoringProxy: Bool = false
+    @Published var actionFeedback: ActionFeedback?
     @Published var statusBanner: String?
     @Published var showLogs: Bool = false
 
     var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.2"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.3"
     }
 
     private let coreManager = CoreProcessManager()
     private let proxyWatcher = SystemProxyWatcher()
     private var configSaveWorkItem: DispatchWorkItem?
+    private var feedbackDismissWorkItem: DispatchWorkItem?
     private var hijackDebounceWorkItem: DispatchWorkItem?
     private var workspaceObserver: NSObjectProtocol?
     private var hijackMutedForCurrentSession = false
@@ -49,6 +54,25 @@ final class AppState: ObservableObject {
         if logs.count > 300 {
             logs.removeFirst(logs.count - 300)
         }
+    }
+
+    func showFeedback(_ tone: FeedbackTone, _ message: String, autoDismissAfter seconds: TimeInterval? = nil) {
+        feedbackDismissWorkItem?.cancel()
+        actionFeedback = ActionFeedback(tone: tone, message: message)
+        let duration = seconds ?? (tone == .error ? 6.0 : 4.0)
+        let item = DispatchWorkItem { [weak self] in
+            Task { @MainActor in
+                self?.actionFeedback = nil
+            }
+        }
+        feedbackDismissWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
+    }
+
+    func dismissFeedback() {
+        feedbackDismissWorkItem?.cancel()
+        feedbackDismissWorkItem = nil
+        actionFeedback = nil
     }
 
     func loadConfig() {
@@ -242,11 +266,14 @@ final class AppState: ObservableObject {
                         self.saveConfig()
                         if let name = res.client_name, !name.isEmpty {
                             self.appendLog("[探测] 发现 \(name)（\(res.upstream)）")
+                            self.showFeedback(.success, "已侦测到 \(name)（\(res.upstream)）")
                         } else {
                             self.appendLog("[探测] 发现上游代理(\(res.source))：\(res.upstream)")
+                            self.showFeedback(.success, "已侦测到上游代理：\(res.upstream)")
                         }
                     } else {
                         self.appendLog("[探测] 未发现可用上游代理（若使用 TUN 模式可直接启动）。")
+                        self.showFeedback(.info, "未侦测到可用上游代理（TUN 模式可直接启动）")
                     }
                     if res.skipped_self {
                         self.appendLog("[探测] 已自动忽略指向自身监听端口的残留系统代理。")
@@ -256,6 +283,7 @@ final class AppState: ObservableObject {
                 await MainActor.run {
                     self.isDetectingUpstream = false
                     self.appendLog("[探测] 失败：\(error.localizedDescription)")
+                    self.showFeedback(.error, "侦测上游失败：\(error.localizedDescription)")
                 }
             }
         }
@@ -352,10 +380,12 @@ final class AppState: ObservableObject {
                 await MainActor.run {
                     self.clearHijackState(logRecovery: false)
                     self.appendLog("[系统代理] 已重新接管系统代理。")
+                    self.showFeedback(.success, "已重新接管系统代理")
                 }
             } catch {
                 await MainActor.run {
                     self.appendLog("[系统代理] 重新接管失败：\(error.localizedDescription)")
+                    self.showFeedback(.error, "重新接管失败：\(error.localizedDescription)")
                 }
             }
         }
@@ -394,39 +424,56 @@ final class AppState: ObservableObject {
     }
 
     func restoreSystemProxyManually() {
+        guard !isRestoringProxy else { return }
+        guard SystemProxyManager.hasBackupFile else {
+            appendLog("[系统代理] 当前没有可恢复的系统代理备份。")
+            showFeedback(.info, "当前没有可恢复的系统代理备份")
+            return
+        }
+        isRestoringProxy = true
         Task.detached {
             do {
                 try SystemProxyManager.restoreSystemProxy()
                 await MainActor.run {
+                    self.isRestoringProxy = false
                     self.hasLeftoverBackup = false
                     self.clearHijackState(logRecovery: false)
                     self.statusBanner = nil
                     self.appendLog("[系统代理] 已手动恢复备份的系统代理。")
+                    self.showFeedback(.success, "已恢复此前备份的系统代理")
                 }
             } catch {
                 await MainActor.run {
-                    self.statusBanner = "恢复系统代理失败：\(error.localizedDescription)"
+                    self.isRestoringProxy = false
+                    self.statusBanner = nil
                     self.appendLog("[系统代理] 恢复失败：\(error.localizedDescription)")
+                    self.showFeedback(.error, "恢复系统代理失败：\(error.localizedDescription)")
                 }
             }
         }
     }
 
     func installCA() {
+        guard !isInstallingCA else { return }
+        isInstallingCA = true
         appendLog("[证书] 正在准备并安装 FigCN 根证书…")
         Task.detached {
             do {
                 let certPath = try CoreProcessManager.runOneShot(["init-ca"])
                 let msg = try CertManager.installCA(certPath: certPath)
                 await MainActor.run {
+                    self.isInstallingCA = false
                     self.caInstalled = true
                     self.statusBanner = nil
                     self.appendLog("[证书] \(msg)")
+                    self.showFeedback(.success, "根证书已安装并受系统信任")
                 }
             } catch {
                 await MainActor.run {
-                    self.statusBanner = "证书安装失败，请检查钥匙串访问：\(error.localizedDescription)"
+                    self.isInstallingCA = false
+                    self.statusBanner = nil
                     self.appendLog("[证书] 安装失败：\(error.localizedDescription)")
+                    self.showFeedback(.error, "证书安装失败：\(error.localizedDescription)")
                 }
             }
         }
@@ -436,12 +483,20 @@ final class AppState: ObservableObject {
         let res = FigmaCacheManager.clearCache()
         if res.failedMessages.isEmpty {
             appendLog("[缓存] 已清理 \(res.clearedCount) 个 Figma 缓存目录。")
+            if res.clearedCount > 0 {
+                showFeedback(.success, "已清理 \(res.clearedCount) 个 Figma 缓存目录，重启 Figma 后生效")
+            } else {
+                showFeedback(.info, "未发现需要清理的 Figma 缓存")
+            }
         } else {
             appendLog("[缓存] 部分清理失败：\(res.failedMessages.joined(separator: "; "))")
+            showFeedback(.error, "部分缓存清理失败，请先完全退出 Figma 后重试")
         }
     }
 
     func updateLanguageCache() {
+        guard !isUpdatingLanguageCache else { return }
+        isUpdatingLanguageCache = true
         let upstream = config.upstreamEnabled ? config.upstream.trimmingCharacters(in: .whitespacesAndNewlines) : ""
         appendLog("[语言包] 正在拉取最新中文语言包到本地缓存…")
         Task.detached {
@@ -452,14 +507,18 @@ final class AppState: ObservableObject {
                 }
                 let out = try CoreProcessManager.runOneShot(args)
                 await MainActor.run {
+                    self.isUpdatingLanguageCache = false
                     for line in out.split(separator: "\n") {
                         self.appendLog(String(line))
                     }
                     self.appendLog("[语言包] 本地缓存更新完成。")
+                    self.showFeedback(.success, "中文语言包已更新至最新缓存")
                 }
             } catch {
                 await MainActor.run {
+                    self.isUpdatingLanguageCache = false
                     self.appendLog("[语言包] 更新失败：\(error.localizedDescription)")
+                    self.showFeedback(.error, "语言包更新失败：\(error.localizedDescription)")
                 }
             }
         }

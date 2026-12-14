@@ -39,8 +39,16 @@ public partial class MainWindow : Window
     private static readonly TimeSpan HijackNotifyCooldown = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan FigmaReminderCooldown = TimeSpan.FromMinutes(15);
 
+    private enum FeedbackTone
+    {
+        Success,
+        Info,
+        Error
+    }
+
     private readonly CoreProcessManager _core = new();
     private readonly DispatcherTimer _proxyWatchTimer;
+    private readonly DispatcherTimer _feedbackTimer;
     private AppConfig _config = new();
     private bool _isLoadingConfig = true;
     private bool _isRunning;
@@ -70,6 +78,12 @@ public partial class MainWindow : Window
             Interval = TimeSpan.FromSeconds(3)
         };
         _proxyWatchTimer.Tick += (_, _) => EvaluateProxyOwnership();
+        _feedbackTimer = new DispatcherTimer();
+        _feedbackTimer.Tick += (_, _) =>
+        {
+            _feedbackTimer.Stop();
+            FeedbackBanner.Visibility = Visibility.Collapsed;
+        };
         LoadConfig();
         RefreshBanners();
     }
@@ -236,10 +250,12 @@ public partial class MainWindow : Window
             SystemProxyManager.SetSystemProxy(_config.ListenHost, _config.Port);
             ClearHijackState(logRecovery: false);
             AppendLog("[系统代理] 已重新接管系统代理。");
+            ShowFeedback(FeedbackTone.Success, "已重新接管系统代理");
         }
         catch (Exception ex)
         {
             AppendLog($"[系统代理] 重新接管失败: {ex.Message}");
+            ShowFeedback(FeedbackTone.Error, $"重新接管失败：{ex.Message}");
         }
     }
 
@@ -268,6 +284,36 @@ public partial class MainWindow : Window
     {
         StatusText.Text = text;
         StatusDot.Fill = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hexColor));
+    }
+
+    private void ShowFeedback(FeedbackTone tone, string message)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            _feedbackTimer.Stop();
+            var (icon, iconColor, bgColor, borderColor, seconds) = tone switch
+            {
+                FeedbackTone.Success => ("✓", "#2ECC71", "#1D3A29", "#2E6B47", 4.0),
+                FeedbackTone.Info => ("ℹ", "#5DADE2", "#1B2E3E", "#2C5675", 4.0),
+                _ => ("✕", "#E74C3C", "#3F1E1E", "#7A3030", 6.0)
+            };
+
+            FeedbackIcon.Text = icon;
+            FeedbackIcon.Foreground = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(iconColor));
+            FeedbackBanner.Background = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(bgColor));
+            FeedbackBanner.BorderBrush = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(borderColor));
+            FeedbackText.Text = message;
+            FeedbackBanner.Visibility = Visibility.Visible;
+
+            _feedbackTimer.Interval = TimeSpan.FromSeconds(seconds);
+            _feedbackTimer.Start();
+        });
+    }
+
+    private void OnDismissFeedbackClick(object sender, RoutedEventArgs e)
+    {
+        _feedbackTimer.Stop();
+        FeedbackBanner.Visibility = Visibility.Collapsed;
     }
 
     private void AppendLog(string line)
@@ -327,15 +373,18 @@ public partial class MainWindow : Window
                 SaveConfig();
                 var label = !string.IsNullOrWhiteSpace(res.client_name) ? res.client_name : res.source;
                 AppendLog($"[探测] 发现 {label} ({res.upstream})");
+                ShowFeedback(FeedbackTone.Success, $"已侦测到 {label}（{res.upstream}）");
             }
             else
             {
                 AppendLog("[探测] 未发现可用上游代理。");
+                ShowFeedback(FeedbackTone.Info, "未侦测到可用上游代理");
             }
         }
         catch (Exception ex)
         {
             AppendLog($"[探测] 失败: {ex.Message}");
+            ShowFeedback(FeedbackTone.Error, $"侦测上游失败：{ex.Message}");
         }
         finally
         {
@@ -461,6 +510,8 @@ public partial class MainWindow : Window
 
     private async void OnInstallCAClick(object sender, RoutedEventArgs e)
     {
+        InstallCAButton.IsEnabled = false;
+        InstallCAButton.Content = "安装中…";
         AppendLog("[证书] 正在准备并安装 FigCN 根证书...");
         try
         {
@@ -468,16 +519,24 @@ public partial class MainWindow : Window
             var msg = CertAndCacheManager.InstallCA(certPath);
             AppendLog($"[证书] {msg}");
             RefreshBanners();
+            ShowFeedback(FeedbackTone.Success, "根证书已安装并受系统信任");
         }
         catch (Exception ex)
         {
             AppendLog($"[证书] 安装失败: {ex.Message}");
-            System.Windows.MessageBox.Show($"证书安装失败：\n{ex.Message}", "FigCN");
+            ShowFeedback(FeedbackTone.Error, $"证书安装失败：{ex.Message}");
+        }
+        finally
+        {
+            InstallCAButton.IsEnabled = true;
+            RefreshBanners();
         }
     }
 
     private async void OnUpdateCacheClick(object sender, RoutedEventArgs e)
     {
+        UpdateCacheButton.IsEnabled = false;
+        UpdateCacheButton.Content = "更新中…";
         AppendLog("[语言包] 正在拉取最新中文语言包到本地缓存...");
         try
         {
@@ -490,35 +549,64 @@ public partial class MainWindow : Window
                 AppendLog(line.Trim());
             }
             AppendLog("[语言包] 更新完成。");
+            ShowFeedback(FeedbackTone.Success, "中文语言包已更新至最新缓存");
         }
         catch (Exception ex)
         {
             AppendLog($"[语言包] 更新失败: {ex.Message}");
+            ShowFeedback(FeedbackTone.Error, $"语言包更新失败：{ex.Message}");
+        }
+        finally
+        {
+            UpdateCacheButton.IsEnabled = true;
+            UpdateCacheButton.Content = "更新语言包";
         }
     }
 
     private void OnClearCacheClick(object sender, RoutedEventArgs e)
     {
         var (cleared, errors) = CertAndCacheManager.ClearFigmaCache();
-        AppendLog(errors.Count == 0
-            ? $"[缓存] 已清理 {cleared} 个 Figma 缓存目录。"
-            : $"[缓存] 部分清理失败: {string.Join("; ", errors)}");
+        if (errors.Count == 0)
+        {
+            AppendLog($"[缓存] 已清理 {cleared} 个 Figma 缓存目录。");
+            if (cleared > 0)
+            {
+                ShowFeedback(FeedbackTone.Success, $"已清理 {cleared} 个 Figma 缓存目录，重启 Figma 后生效");
+            }
+            else
+            {
+                ShowFeedback(FeedbackTone.Info, "未发现需要清理的 Figma 缓存");
+            }
+        }
+        else
+        {
+            AppendLog($"[缓存] 部分清理失败: {string.Join("; ", errors)}");
+            ShowFeedback(FeedbackTone.Error, "部分缓存清理失败，请先完全退出 Figma 后重试");
+        }
     }
 
     private void OnRestoreProxyClick(object sender, RoutedEventArgs e) => RestoreSystemProxy();
 
     private void RestoreSystemProxy()
     {
+        if (!SystemProxyManager.HasBackupFile)
+        {
+            AppendLog("[系统代理] 当前没有可恢复的系统代理备份。");
+            ShowFeedback(FeedbackTone.Info, "当前没有可恢复的系统代理备份");
+            return;
+        }
         try
         {
             SystemProxyManager.RestoreSystemProxy();
             ClearHijackState(logRecovery: false);
             AppendLog("[系统代理] 已手动恢复备份的系统代理。");
             RefreshBanners();
+            ShowFeedback(FeedbackTone.Success, "已恢复此前备份的系统代理");
         }
         catch (Exception ex)
         {
             AppendLog($"[系统代理] 恢复失败: {ex.Message}");
+            ShowFeedback(FeedbackTone.Error, $"恢复系统代理失败：{ex.Message}");
         }
     }
 

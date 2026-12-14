@@ -55,6 +55,10 @@ struct MenuBarView: View {
 
             actionsSection
 
+            if let feedback = state.actionFeedback {
+                feedbackBanner(feedback)
+            }
+
             if state.showLogs {
                 logSection
             }
@@ -192,16 +196,28 @@ struct MenuBarView: View {
                 Button {
                     state.installCA()
                 } label: {
-                    Text(state.caInstalled ? "重装证书" : "安装证书")
-                        .frame(maxWidth: .infinity)
+                    HStack(spacing: 5) {
+                        if state.isInstallingCA {
+                            ProgressView().controlSize(.small)
+                        }
+                        Text(state.isInstallingCA ? "安装中…" : (state.caInstalled ? "重装证书" : "安装证书"))
+                    }
+                    .frame(maxWidth: .infinity)
                 }
+                .disabled(state.isInstallingCA)
 
                 Button {
                     state.updateLanguageCache()
                 } label: {
-                    Text("更新语言包")
-                        .frame(maxWidth: .infinity)
+                    HStack(spacing: 5) {
+                        if state.isUpdatingLanguageCache {
+                            ProgressView().controlSize(.small)
+                        }
+                        Text(state.isUpdatingLanguageCache ? "更新中…" : "更新语言包")
+                    }
+                    .frame(maxWidth: .infinity)
                 }
+                .disabled(state.isUpdatingLanguageCache)
             }
 
             HStack(spacing: 8) {
@@ -215,9 +231,15 @@ struct MenuBarView: View {
                 Button {
                     state.restoreSystemProxyManually()
                 } label: {
-                    Text("恢复系统代理")
-                        .frame(maxWidth: .infinity)
+                    HStack(spacing: 5) {
+                        if state.isRestoringProxy {
+                            ProgressView().controlSize(.small)
+                        }
+                        Text(state.isRestoringProxy ? "恢复中…" : "恢复系统代理")
+                    }
+                    .frame(maxWidth: .infinity)
                 }
+                .disabled(state.isRestoringProxy)
             }
         }
         .controlSize(.regular)
@@ -275,6 +297,43 @@ struct MenuBarView: View {
             .font(.caption)
             .foregroundStyle(.secondary)
         }
+    }
+
+    private func feedbackBanner(_ feedback: ActionFeedback) -> some View {
+        let iconName: String
+        let tint: Color
+        switch feedback.tone {
+        case .success:
+            iconName = "checkmark.circle.fill"
+            tint = .green
+        case .info:
+            iconName = "info.circle.fill"
+            tint = .blue
+        case .error:
+            iconName = "exclamationmark.triangle.fill"
+            tint = .red
+        }
+
+        return HStack(alignment: .center, spacing: 6) {
+            Image(systemName: iconName)
+                .foregroundStyle(tint)
+                .font(.caption)
+            Text(feedback.message)
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button {
+                state.dismissFeedback()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 7)
+        .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
     }
 
     private func alertBanner(text: String, buttonTitle: String, tint: Color, action: @escaping () -> Void) -> some View {
