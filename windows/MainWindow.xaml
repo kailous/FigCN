@@ -43,7 +43,7 @@
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="FigCN" FontSize="15" FontWeight="SemiBold" />
-                    <TextBlock x:Name="VersionText" Text="v2.0.0" FontSize="11" Foreground="#888888" Margin="6,0,0,1" VerticalAlignment="Bottom" />
+                    <TextBlock x:Name="VersionText" Text="v2.0.2" FontSize="11" Foreground="#888888" Margin="6,0,0,1" VerticalAlignment="Bottom" />
                 </StackPanel>
                 <TextBlock Text="Figma 汉化代理助手" FontSize="11.5" Foreground="#A0A0A0" />
             </StackPanel>
@@ -75,6 +75,19 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="根证书尚未受信任，Figma 将提示不安全连接" FontSize="11.5" VerticalAlignment="Center" TextWrapping="Wrap" />
                 <Button Grid.Column="1" Content="安装证书" Click="OnInstallCAClick" Padding="8,3" Margin="8,0,0,0" />
+            </Grid>
+        </Border>
+
+        <Border x:Name="HijackBanner" Visibility="Collapsed" Background="#3D3414" CornerRadius="6" Padding="8" Margin="0,0,0,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="系统代理已被其他工具接管" FontSize="11.5" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Button Grid.Column="1" Content="重新接管" Click="OnReclaimProxyClick" Padding="8,3" Margin="8,0,0,0" />
+                <Button Grid.Column="2" Content="忽略" Click="OnIgnoreHijackClick" Padding="8,3" Margin="4,0,0,0" />
             </Grid>
         </Border>
 

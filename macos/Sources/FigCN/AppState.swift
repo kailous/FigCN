@@ -15,12 +15,20 @@ final class AppState: ObservableObject {
     @Published var showLogs: Bool = false
 
     var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.0"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.2"
     }
 
     private let coreManager = CoreProcessManager()
     private let proxyWatcher = SystemProxyWatcher()
     private var configSaveWorkItem: DispatchWorkItem?
+    private var hijackDebounceWorkItem: DispatchWorkItem?
+    private var workspaceObserver: NSObjectProtocol?
+    private var hijackMutedForCurrentSession = false
+    private var lastHijackNotificationDate: Date?
+
+    private static let hijackDebounceInterval: TimeInterval = 2.5
+    private static let hijackNotifyCooldown: TimeInterval = 60
+    private static let figmaReminderCooldown: TimeInterval = 15 * 60
 
     private var configFileURL: URL {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -31,6 +39,7 @@ final class AppState: ObservableObject {
         loadConfig()
         checkLeftoverBackupOnLaunch()
         startProxyWatcher()
+        startFigmaActivationWatcher()
     }
 
     func appendLog(_ line: String) {
@@ -84,20 +93,109 @@ final class AppState: ObservableObject {
         }
     }
 
+    private func startFigmaActivationWatcher() {
+        workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else {
+                return
+            }
+            let bundleId = app.bundleIdentifier?.lowercased() ?? ""
+            let appName = app.localizedName?.lowercased() ?? ""
+            guard bundleId.contains("figma") || appName == "figma" else { return }
+            Task { @MainActor in
+                self?.handleFigmaActivated()
+            }
+        }
+    }
+
+    private func handleFigmaActivated() {
+        guard phase == .running, proxyHijacked, !hijackMutedForCurrentSession else { return }
+        // 再次确认代理确实仍未指向 FigCN
+        let snap = SystemProxyManager.getCurrentProxy()
+        if snap.isPointingTo(host: config.listenHost, port: config.port) {
+            clearHijackState(logRecovery: true)
+            return
+        }
+        let now = Date()
+        if let last = lastHijackNotificationDate,
+           now.timeIntervalSince(last) < Self.figmaReminderCooldown {
+            return
+        }
+        lastHijackNotificationDate = now
+        ProxyNotificationManager.shared.sendProxyHijackedNotification(isReminder: true)
+    }
+
     private func evaluateProxyOwnership() {
         guard phase == .running else {
-            proxyHijacked = false
+            clearHijackState(logRecovery: false)
             return
         }
         let snap = SystemProxyManager.getCurrentProxy()
         let stillOurs = snap.isPointingTo(host: config.listenHost, port: config.port)
-        if !stillOurs && !proxyHijacked {
-            proxyHijacked = true
-            appendLog("[警告] 系统代理已被其他工具（如 Clash/Surge）改写，FigCN 汉化可能暂时失效。")
-        } else if stillOurs && proxyHijacked {
-            proxyHijacked = false
+        if stillOurs {
+            hijackDebounceWorkItem?.cancel()
+            hijackDebounceWorkItem = nil
+            if proxyHijacked {
+                clearHijackState(logRecovery: true)
+            }
+            return
+        }
+
+        // 已经处于被接管状态时，不重复触发通知
+        if proxyHijacked {
+            return
+        }
+
+        // 防抖：等待 2.5 秒再次确认，避免其他代理工具连续改写时误报或连弹
+        hijackDebounceWorkItem?.cancel()
+        let workItem = DispatchWorkItem { [weak self] in
+            Task { @MainActor in
+                self?.confirmProxyHijacked()
+            }
+        }
+        hijackDebounceWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.hijackDebounceInterval, execute: workItem)
+    }
+
+    private func confirmProxyHijacked() {
+        hijackDebounceWorkItem = nil
+        guard phase == .running, !proxyHijacked else { return }
+        let snap = SystemProxyManager.getCurrentProxy()
+        guard !snap.isPointingTo(host: config.listenHost, port: config.port) else { return }
+
+        proxyHijacked = true
+        appendLog("[警告] 系统代理已被其他工具（如 Clash/Surge）改写，FigCN 汉化可能暂时失效。")
+
+        guard !hijackMutedForCurrentSession else { return }
+        let now = Date()
+        if let last = lastHijackNotificationDate,
+           now.timeIntervalSince(last) < Self.hijackNotifyCooldown {
+            return
+        }
+        lastHijackNotificationDate = now
+        ProxyNotificationManager.shared.sendProxyHijackedNotification(isReminder: false)
+    }
+
+    private func clearHijackState(logRecovery: Bool) {
+        hijackDebounceWorkItem?.cancel()
+        hijackDebounceWorkItem = nil
+        let wasHijacked = proxyHijacked
+        proxyHijacked = false
+        hijackMutedForCurrentSession = false
+        ProxyNotificationManager.shared.clearProxyHijackedNotification()
+        if logRecovery && wasHijacked {
             appendLog("[系统代理] 已重新指向 FigCN (\(config.listenHost):\(config.port))。")
         }
+    }
+
+    func ignoreCurrentHijack() {
+        guard proxyHijacked else { return }
+        hijackMutedForCurrentSession = true
+        ProxyNotificationManager.shared.clearProxyHijackedNotification()
+        appendLog("[系统代理] 已忽略本次被接管提醒。")
     }
 
     func toggleUpstream(_ enabled: Bool) {
@@ -211,7 +309,7 @@ final class AppState: ObservableObject {
                         guard let self else { return }
                         if self.phase == .running || self.phase == .starting {
                             self.phase = code == 0 ? .idle : .error("内核退出(\(code))")
-                            self.proxyHijacked = false
+                            self.clearHijackState(logRecovery: false)
                             self.appendLog("[内核] 已退出，状态码: \(code)")
                         }
                     }
@@ -232,7 +330,7 @@ final class AppState: ObservableObject {
                 await MainActor.run {
                     self.phase = .running
                     self.hasLeftoverBackup = false
-                    self.proxyHijacked = false
+                    self.clearHijackState(logRecovery: false)
                     self.appendLog("[系统代理] 设置完成，FigCN 已开始工作。")
                 }
             } catch {
@@ -252,7 +350,7 @@ final class AppState: ObservableObject {
             do {
                 try SystemProxyManager.setSystemProxy(host: host, port: port)
                 await MainActor.run {
-                    self.proxyHijacked = false
+                    self.clearHijackState(logRecovery: false)
                     self.appendLog("[系统代理] 已重新接管系统代理。")
                 }
             } catch {
@@ -268,7 +366,7 @@ final class AppState: ObservableObject {
         phase = .stopping
         appendLog("[停止] 正在停止代理内核…")
         coreManager.stop()
-        proxyHijacked = false
+        clearHijackState(logRecovery: false)
 
         Task.detached {
             if SystemProxyManager.hasBackupFile {
@@ -301,7 +399,7 @@ final class AppState: ObservableObject {
                 try SystemProxyManager.restoreSystemProxy()
                 await MainActor.run {
                     self.hasLeftoverBackup = false
-                    self.proxyHijacked = false
+                    self.clearHijackState(logRecovery: false)
                     self.statusBanner = nil
                     self.appendLog("[系统代理] 已手动恢复备份的系统代理。")
                 }

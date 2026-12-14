@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 @main
@@ -10,6 +11,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var popover: NSPopover!
     private var hostingController: NSHostingController<MenuBarView>!
+    private var hijackCancellable: AnyCancellable?
+    private var normalTrayIcon: NSImage?
+    private var hijackedTrayIcon: NSImage?
 
     static func main() {
         let app = NSApplication.shared
@@ -29,11 +33,78 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.animates = true
         popover.contentViewController = hostingController
 
+        normalTrayIcon = Self.loadTrayIcon()
+        hijackedTrayIcon = Self.makeHijackedTrayIcon(base: normalTrayIcon)
+
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            button.image = Self.loadTrayIcon()
+            button.image = normalTrayIcon
+            button.toolTip = "FigCN — Figma 汉化代理助手"
             button.action = #selector(togglePopover(_:))
             button.target = self
+        }
+
+        hijackCancellable = state.$proxyHijacked
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] hijacked in
+                self?.updateStatusItemAppearance(hijacked: hijacked)
+            }
+
+        let notifier = ProxyNotificationManager.shared
+        notifier.onReclaim = { [weak self] in
+            self?.state.reclaimSystemProxy()
+        }
+        notifier.onIgnore = { [weak self] in
+            self?.state.ignoreCurrentHijack()
+        }
+        notifier.onOpen = { [weak self] in
+            self?.showPopover()
+        }
+        notifier.configure()
+    }
+
+    private func updateStatusItemAppearance(hijacked: Bool) {
+        guard let button = statusItem.button else { return }
+        if hijacked {
+            button.image = hijackedTrayIcon ?? normalTrayIcon
+            button.toolTip = "FigCN — 系统代理已被其他工具接管"
+        } else {
+            button.image = normalTrayIcon
+            button.toolTip = "FigCN — Figma 汉化代理助手"
+        }
+    }
+
+    private static func makeHijackedTrayIcon(base: NSImage?) -> NSImage? {
+        guard let base else { return nil }
+        let size = NSSize(width: 18, height: 18)
+        let img = NSImage(size: size, flipped: false) { rect in
+            NSGraphicsContext.saveGraphicsState()
+            base.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1.0)
+            NSColor.labelColor.set()
+            rect.fill(using: .sourceAtop)
+            NSGraphicsContext.restoreGraphicsState()
+
+            let dotSize: CGFloat = 6.5
+            let dotRect = NSRect(
+                x: rect.width - dotSize - 0.5,
+                y: rect.height - dotSize - 0.5,
+                width: dotSize,
+                height: dotSize
+            )
+            NSColor.systemOrange.setFill()
+            NSBezierPath(ovalIn: dotRect).fill()
+            return true
+        }
+        img.isTemplate = false
+        return img
+    }
+
+    private func showPopover() {
+        guard let button = statusItem.button else { return }
+        if !popover.isShown {
+            NSApp.activate(ignoringOtherApps: true)
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
     }
 

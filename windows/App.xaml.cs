@@ -44,6 +44,7 @@ public partial class App : System.Windows.Application
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("启动代理", null, (_, _) => _mainWindow?.TriggerStartFromTray());
         menu.Items.Add("停止代理", null, (_, _) => _mainWindow?.TriggerStopFromTray());
+        menu.Items.Add("重新接管代理", null, (_, _) => _mainWindow?.TriggerReclaimFromTray());
         menu.Items.Add("恢复系统代理", null, (_, _) => _mainWindow?.TriggerRestoreFromTray());
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("退出", null, (_, _) => QuitApplication());
@@ -56,6 +57,7 @@ public partial class App : System.Windows.Application
             ContextMenuStrip = menu
         };
         _trayIcon.DoubleClick += (_, _) => ShowMainWindow();
+        _trayIcon.BalloonTipClicked += (_, _) => ShowMainWindow();
         _trayIcon.MouseClick += (_, args) =>
         {
             if (args.Button == Forms.MouseButtons.Left)
@@ -63,6 +65,22 @@ public partial class App : System.Windows.Application
                 ToggleMainWindow();
             }
         };
+    }
+
+    public void UpdateTrayHijackedState(bool hijacked)
+    {
+        if (_trayIcon == null) return;
+        _trayIcon.Text = hijacked ? "FigCN - 系统代理已被接管" : "FigCN (Beta)";
+    }
+
+    public void ShowProxyHijackedNotification(bool isReminder)
+    {
+        if (_trayIcon == null) return;
+        var title = isReminder ? "FigCN 系统代理仍处于被接管状态" : "FigCN 系统代理已被其他工具接管";
+        var body = isReminder
+            ? "检测到你正在使用 Figma，当前系统代理未指向 FigCN，点击打开控制面板重新接管。"
+            : "系统代理已被其他工具修改，FigCN 汉化可能暂时失效。点击打开控制面板一键重新接管。";
+        _trayIcon.ShowBalloonTip(6000, title, body, Forms.ToolTipIcon.Warning);
     }
 
     private void ShowMainWindow()

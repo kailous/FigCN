@@ -1,10 +1,13 @@
 using System;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Threading;
 using FigCN.Services;
 
 namespace FigCN;
@@ -26,12 +29,27 @@ public record DetectResult(
 
 public partial class MainWindow : Window
 {
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+    private static readonly TimeSpan HijackDebounceInterval = TimeSpan.FromSeconds(2.5);
+    private static readonly TimeSpan HijackNotifyCooldown = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan FigmaReminderCooldown = TimeSpan.FromMinutes(15);
+
     private readonly CoreProcessManager _core = new();
+    private readonly DispatcherTimer _proxyWatchTimer;
     private AppConfig _config = new();
     private bool _isLoadingConfig = true;
     private bool _isRunning;
     private bool _isBusy;
     private bool _isShuttingDown;
+    private bool _proxyHijacked;
+    private bool _hijackMutedForCurrentSession;
+    private DateTime? _hijackPendingSince;
+    private DateTime? _lastHijackNotifyAt;
 
     private static string ConfigPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -47,6 +65,11 @@ public partial class MainWindow : Window
         {
             VersionText.Text = $"v{ver.Major}.{ver.Minor}.{ver.Build}";
         }
+        _proxyWatchTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(3)
+        };
+        _proxyWatchTimer.Tick += (_, _) => EvaluateProxyOwnership();
         LoadConfig();
         RefreshBanners();
     }
@@ -108,6 +131,125 @@ public partial class MainWindow : Window
         CertBanner.Visibility = trusted ? Visibility.Collapsed : Visibility.Visible;
         InstallCAButton.Content = trusted ? "重装证书" : "安装证书";
         BackupBanner.Visibility = SystemProxyManager.HasBackupFile && !_isRunning ? Visibility.Visible : Visibility.Collapsed;
+        HijackBanner.Visibility = _isRunning && _proxyHijacked ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void EvaluateProxyOwnership()
+    {
+        if (!_isRunning)
+        {
+            ClearHijackState(logRecovery: false);
+            return;
+        }
+
+        var stillOurs = SystemProxyManager.IsSystemProxyPointingTo(_config.ListenHost, _config.Port);
+        var now = DateTime.UtcNow;
+
+        if (stillOurs)
+        {
+            _hijackPendingSince = null;
+            if (_proxyHijacked)
+            {
+                ClearHijackState(logRecovery: true);
+            }
+            return;
+        }
+
+        if (!_proxyHijacked)
+        {
+            if (!_hijackPendingSince.HasValue)
+            {
+                _hijackPendingSince = now;
+                return;
+            }
+            if (now - _hijackPendingSince.Value < HijackDebounceInterval)
+            {
+                return;
+            }
+
+            _hijackPendingSince = null;
+            _proxyHijacked = true;
+            SetStatus("运行中（代理被接管）", "#F1C40F");
+            RefreshBanners();
+            ((App)System.Windows.Application.Current).UpdateTrayHijackedState(true);
+            AppendLog("[警告] 系统代理已被其他工具改写，FigCN 汉化可能暂时失效。");
+
+            if (!_hijackMutedForCurrentSession &&
+                (!_lastHijackNotifyAt.HasValue || now - _lastHijackNotifyAt.Value >= HijackNotifyCooldown))
+            {
+                _lastHijackNotifyAt = now;
+                ((App)System.Windows.Application.Current).ShowProxyHijackedNotification(isReminder: false);
+            }
+            return;
+        }
+
+        // 已处于被接管状态：仅当 Figma 在前台且距上次提醒超过 15 分钟时再次提醒
+        if (!_hijackMutedForCurrentSession &&
+            (!_lastHijackNotifyAt.HasValue || now - _lastHijackNotifyAt.Value >= FigmaReminderCooldown) &&
+            IsFigmaForeground())
+        {
+            _lastHijackNotifyAt = now;
+            ((App)System.Windows.Application.Current).ShowProxyHijackedNotification(isReminder: true);
+        }
+    }
+
+    private static bool IsFigmaForeground()
+    {
+        try
+        {
+            var hwnd = GetForegroundWindow();
+            if (hwnd == IntPtr.Zero) return false;
+            _ = GetWindowThreadProcessId(hwnd, out var pid);
+            if (pid == 0) return false;
+            using var proc = Process.GetProcessById((int)pid);
+            return proc.ProcessName.Contains("figma", StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private void ClearHijackState(bool logRecovery)
+    {
+        _hijackPendingSince = null;
+        var wasHijacked = _proxyHijacked;
+        _proxyHijacked = false;
+        _hijackMutedForCurrentSession = false;
+        ((App)System.Windows.Application.Current).UpdateTrayHijackedState(false);
+        if (_isRunning && wasHijacked)
+        {
+            SetStatus("运行中", "#2ECC71");
+        }
+        RefreshBanners();
+        if (logRecovery && wasHijacked)
+        {
+            AppendLog($"[系统代理] 已重新指向 FigCN ({_config.ListenHost}:{_config.Port})。");
+        }
+    }
+
+    private void ReclaimSystemProxy()
+    {
+        if (!_isRunning) return;
+        try
+        {
+            SystemProxyManager.SetSystemProxy(_config.ListenHost, _config.Port);
+            ClearHijackState(logRecovery: false);
+            AppendLog("[系统代理] 已重新接管系统代理。");
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"[系统代理] 重新接管失败: {ex.Message}");
+        }
+    }
+
+    private void OnReclaimProxyClick(object sender, RoutedEventArgs e) => ReclaimSystemProxy();
+
+    private void OnIgnoreHijackClick(object sender, RoutedEventArgs e)
+    {
+        if (!_proxyHijacked) return;
+        _hijackMutedForCurrentSession = true;
+        AppendLog("[系统代理] 已忽略本次被接管提醒。");
     }
 
     private void UpdateInputEnabledState()
@@ -209,6 +351,7 @@ public partial class MainWindow : Window
 
     public void TriggerStartFromTray() => Dispatcher.Invoke(() => { if (!_isRunning && !_isBusy) StartProxy(); });
     public void TriggerStopFromTray() => Dispatcher.Invoke(() => { if (_isRunning && !_isBusy) StopProxy(); });
+    public void TriggerReclaimFromTray() => Dispatcher.Invoke(() => { if (_isRunning && !_isBusy) ReclaimSystemProxy(); });
     public void TriggerRestoreFromTray() => Dispatcher.Invoke(RestoreSystemProxy);
 
     private void StartProxy()
@@ -237,6 +380,8 @@ public partial class MainWindow : Window
                         SystemProxyManager.SetSystemProxy(host, port);
                         _isBusy = false;
                         _isRunning = true;
+                        ClearHijackState(logRecovery: false);
+                        _proxyWatchTimer.Start();
                         SetStatus("运行中", "#2ECC71");
                         PrimaryButton.Content = "停止代理并恢复网络";
                         PrimaryButton.Background = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#C0392B"));
@@ -259,8 +404,10 @@ public partial class MainWindow : Window
                 {
                     if (_isRunning || _isBusy)
                     {
+                        _proxyWatchTimer.Stop();
                         _isRunning = false;
                         _isBusy = false;
+                        ClearHijackState(logRecovery: false);
                         SetStatus(code == 0 ? "未启动" : $"异常({code})", code == 0 ? "#888888" : "#E74C3C");
                         PrimaryButton.Content = "启动汉化代理";
                         PrimaryButton.Background = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#0A66C2"));
@@ -283,10 +430,12 @@ public partial class MainWindow : Window
     private void StopProxy()
     {
         _isBusy = true;
+        _proxyWatchTimer.Stop();
         UpdateInputEnabledState();
         SetStatus("停止中…", "#E59400");
         _core.Stop();
         _isRunning = false;
+        ClearHijackState(logRecovery: false);
 
         if (SystemProxyManager.HasBackupFile)
         {
@@ -363,6 +512,7 @@ public partial class MainWindow : Window
         try
         {
             SystemProxyManager.RestoreSystemProxy();
+            ClearHijackState(logRecovery: false);
             AppendLog("[系统代理] 已手动恢复备份的系统代理。");
             RefreshBanners();
         }
@@ -387,6 +537,7 @@ public partial class MainWindow : Window
     public void ShutdownCleanup()
     {
         _isShuttingDown = true;
+        _proxyWatchTimer.Stop();
         if (_isRunning)
         {
             _core.Stop();
