@@ -434,6 +434,41 @@ header::after {
   font-weight: 500;
 }
 
+.metric-downloads {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.metric-downloads[hidden] {
+  display: none;
+}
+
+.metric-downloads strong {
+  font-variant-numeric: tabular-nums;
+  color: #f3f4f6;
+}
+
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+  animation: livePulse 2.4s ease-in-out infinite;
+}
+
+@keyframes livePulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
 /* 产品大图舞台（无边框，仅背后柔和光晕 + 3D 视差） */
 .stage {
   padding: 12px 0 88px;

@@ -335,3 +335,107 @@ document.addEventListener("keydown", (e) => {
     closeWinModal();
   }
 });
+
+// GitHub Releases 累计下载总数实时统计
+(function initDownloadCounter() {
+  const metricEl = document.getElementById("downloadMetric");
+  const countEl = document.getElementById("totalDownloads");
+  if (!metricEl || !countEl) return;
+
+  const REPO_API = "https://api.github.com/repos/kailous/FigCN/releases?per_page=100";
+  const CACHE_KEY = "figcn_dl_stats_v1";
+  const CACHE_TTL_MS = 2 * 60 * 1000;
+  let currentDisplayed = 0;
+
+  function formatNumber(n) {
+    return Number(n).toLocaleString("zh-CN");
+  }
+
+  function readCache() {
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (typeof parsed?.count === "number" && parsed.count >= 0) {
+        return parsed;
+      }
+    } catch {}
+    return null;
+  }
+
+  function writeCache(count) {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ count, ts: Date.now() }));
+    } catch {}
+  }
+
+  function renderCount(target, animate) {
+    metricEl.hidden = false;
+    if (!animate || prefersReducedMotion || target === currentDisplayed) {
+      currentDisplayed = target;
+      countEl.textContent = formatNumber(target);
+      return;
+    }
+
+    const start = currentDisplayed;
+    const diff = target - start;
+    const duration = 680;
+    const startTime = performance.now();
+
+    function step(now) {
+      const progress = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const value = Math.round(start + diff * eased);
+      countEl.textContent = formatNumber(value);
+      if (progress < 1) {
+        requestAnimationFrame(step);
+      } else {
+        currentDisplayed = target;
+      }
+    }
+    requestAnimationFrame(step);
+  }
+
+  async function fetchTotalDownloads() {
+    try {
+      const res = await fetch(REPO_API, {
+        headers: { Accept: "application/vnd.github+json" },
+      });
+      if (!res.ok) return;
+      const releases = await res.json();
+      if (!Array.isArray(releases)) return;
+
+      let total = 0;
+      for (const rel of releases) {
+        if (!Array.isArray(rel.assets)) continue;
+        for (const asset of rel.assets) {
+          total += Number(asset.download_count) || 0;
+        }
+      }
+
+      writeCache(total);
+      renderCount(total, true);
+    } catch {
+      // 网络受限或触发速率限制时静默保留缓存值或保持隐藏
+    }
+  }
+
+  const cached = readCache();
+  if (cached) {
+    renderCount(cached.count, false);
+  }
+  if (!cached || Date.now() - cached.ts > CACHE_TTL_MS) {
+    fetchTotalDownloads();
+  }
+
+  // 用户点击下载时立即 +1 反馈
+  function bumpOnDownload() {
+    if (metricEl.hidden) return;
+    const next = currentDisplayed + 1;
+    writeCache(next);
+    renderCount(next, false);
+  }
+
+  document.getElementById("macDownloadBtn")?.addEventListener("click", bumpOnDownload);
+  winModalConfirm?.addEventListener("click", bumpOnDownload);
+})();
