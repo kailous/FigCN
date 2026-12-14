@@ -180,8 +180,13 @@
           <p>不会。在 FigCN 里勾选「使用上游代理」并点「侦测」，它会自动配合你现有的代理工具一起工作，只处理 Figma 的中文界面，不影响任何其他网站。</p>
         </details>
         <details>
-          <summary>macOS 首次打开提示「无法验证开发者」怎么办？</summary>
-          <p>这是个人开源的免费小工具，未购买商业签名。前往「系统设置 -&gt; 隐私与安全性」点击「仍要打开」即可正常使用。</p>
+          <summary>macOS 首次打开提示「已损坏，无法打开」或「无法验证开发者」怎么办？</summary>
+          <p>这是个人开源的免费小工具，未购买 Apple 商业签名，macOS 会为浏览器下载的应用添加隔离标记。将 <code>FigCN.app</code> 拖入「应用程序」文件夹后，打开终端执行下方命令即可正常打开：</p>
+          <div class="cmd-box">
+            <code>xattr -cr /Applications/FigCN.app</code>
+            <button type="button" class="cmd-copy-btn" data-copy="xattr -cr /Applications/FigCN.app">复制命令</button>
+          </div>
+          <p>如果解压后还在「下载」目录里运行，可将路径替换为 <code>~/Downloads/FigCN.app</code>；若仅提示「无法验证开发者」，也可前往「系统设置 -&gt; 隐私与安全性」点击「仍要打开」。</p>
         </details>
       </div>
     </section>

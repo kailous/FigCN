@@ -439,3 +439,23 @@ document.addEventListener("keydown", (e) => {
   document.getElementById("macDownloadBtn")?.addEventListener("click", bumpOnDownload);
   winModalConfirm?.addEventListener("click", bumpOnDownload);
 })();
+
+// FAQ 命令一键复制
+document.querySelectorAll(".cmd-copy-btn").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const text = btn.getAttribute("data-copy") || "";
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      const original = btn.textContent;
+      btn.textContent = "已复制 ✓";
+      btn.classList.add("copied");
+      setTimeout(() => {
+        btn.textContent = original;
+        btn.classList.remove("copied");
+      }, 2000);
+    } catch {
+      btn.textContent = "请手动复制";
+    }
+  });
+});
