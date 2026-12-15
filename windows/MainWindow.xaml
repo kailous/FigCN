@@ -43,7 +43,7 @@
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="FigCN" FontSize="15" FontWeight="SemiBold" />
-                    <TextBlock x:Name="VersionText" Text="v2.0.3" FontSize="11" Foreground="#888888" Margin="6,0,0,1" VerticalAlignment="Bottom" />
+                    <TextBlock x:Name="VersionText" Text="v3.0.0" FontSize="11" Foreground="#888888" Margin="6,0,0,1" VerticalAlignment="Bottom" />
                 </StackPanel>
                 <TextBlock Text="Figma 汉化代理助手" FontSize="11.5" Foreground="#A0A0A0" />
             </StackPanel>
@@ -103,6 +103,25 @@
             <TextBox x:Name="UpstreamInput" Grid.Column="0" TextChanged="OnConfigInputChanged" />
             <Button x:Name="DetectButton" Grid.Column="1" Content="侦测" Click="OnDetectClick" Margin="6,0,0,0" MinWidth="56" />
         </Grid>
+
+        <!-- Figma 智能加速（自动择优） -->
+        <Grid Margin="0,0,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <CheckBox x:Name="FastDirectCheck" Grid.Column="0" Content="Figma 智能加速（自动择优）" VerticalAlignment="Center" Checked="OnFastDirectToggleChanged" Unchecked="OnFastDirectToggleChanged" />
+            <Button x:Name="SpeedtestButton" Grid.Column="1" Content="测速" Click="OnSpeedtestClick" Margin="6,0,0,0" MinWidth="56" />
+        </Grid>
+        <TextBlock x:Name="FastDirectHint" Visibility="Collapsed" FontSize="11" Foreground="#A0A0A0" Margin="0,0,0,10" TextWrapping="Wrap" />
+
+        <!-- 增强功能（规则远程热更新） -->
+        <TextBlock Text="增强功能（规则远程热更新）" FontSize="11" Foreground="#A0A0A0" Margin="0,0,0,4" />
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+            <CheckBox x:Name="EnhancePluginSearchCheck" Content="中文搜插件" Margin="0,0,12,0" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
+            <CheckBox x:Name="EnhanceFontPickerCheck" Content="中文字体" Margin="0,0,12,0" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
+            <CheckBox x:Name="EnhanceUi3ToolbarCheck" Content="UI3 快捷栏" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
+        </StackPanel>
 
         <!-- 监听地址与端口 -->
         <Grid Margin="0,0,0,12">

@@ -112,12 +112,43 @@ impl UpstreamMode {
         }
     }
 
+    pub fn is_direct(&self) -> bool {
+        matches!(self, Self::Direct)
+    }
+
     pub async fn connect(&self, target_host: &str, target_port: u16) -> Result<TcpStream> {
+        self.connect_with_dns(target_host, target_port, None).await
+    }
+
+    pub async fn connect_with_dns(
+        &self,
+        target_host: &str,
+        target_port: u16,
+        fast_dns: Option<&crate::netopt::FastDnsMap>,
+    ) -> Result<TcpStream> {
+        if let Some(dns) = fast_dns {
+            if let crate::netopt::RouteDecision::PreferDirect(ips) = dns.decide(target_host).await {
+                for ip in ips {
+                    let addr = SocketAddr::new(ip, target_port);
+                    if let Ok(Ok(stream)) = tokio::time::timeout(
+                        Duration::from_millis(2500),
+                        TcpStream::connect(addr),
+                    )
+                    .await
+                    {
+                        let _ = stream.set_nodelay(true);
+                        return Ok(stream);
+                    }
+                }
+            }
+        }
+
         match self {
             UpstreamMode::Direct => {
                 let stream = TcpStream::connect((target_host, target_port))
                     .await
                     .with_context(|| format!("直连 {}:{} 失败", target_host, target_port))?;
+                let _ = stream.set_nodelay(true);
                 Ok(stream)
             }
             UpstreamMode::Http {

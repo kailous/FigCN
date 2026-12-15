@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -16,7 +18,11 @@ public record AppConfig(
     string ListenHost = "127.0.0.1",
     int Port = 8080,
     bool UpstreamEnabled = false,
-    string Upstream = ""
+    string Upstream = "",
+    bool FastDirectEnabled = true,
+    bool EnhancePluginSearch = true,
+    bool EnhanceFontPicker = false,
+    bool EnhanceUi3Toolbar = false
 );
 
 public record DetectResult(
@@ -25,6 +31,35 @@ public record DetectResult(
     string? client_name,
     bool skipped_self,
     string? error
+);
+
+public record DomainSpeedEntry(
+    string best_ip,
+    long? direct_latency_ms,
+    long? upstream_latency_ms,
+    long latency_ms,
+    string? route,
+    List<string> candidates,
+    int tested_count
+);
+
+public record FastIpCacheFile(
+    ulong updated_at,
+    string? upstream,
+    Dictionary<string, DomainSpeedEntry> domains
+);
+
+public record SpeedtestSummary(
+    bool ok,
+    string cache_path,
+    ulong updated_at,
+    string? upstream,
+    Dictionary<string, DomainSpeedEntry> domains,
+    int optimized_count,
+    int direct_count,
+    int upstream_count,
+    int total_domains,
+    long elapsed_ms
 );
 
 public partial class MainWindow : Window
@@ -53,7 +88,9 @@ public partial class MainWindow : Window
     private bool _isLoadingConfig = true;
     private bool _isRunning;
     private bool _isBusy;
+    private bool _isTestingSpeed;
     private bool _isShuttingDown;
+    private string? _lastSpeedtestLabel;
     private bool _proxyHijacked;
     private bool _hijackMutedForCurrentSession;
     private DateTime? _hijackPendingSince;
@@ -85,6 +122,8 @@ public partial class MainWindow : Window
             FeedbackBanner.Visibility = Visibility.Collapsed;
         };
         LoadConfig();
+        LoadCachedSpeedSummary();
+        UpdateFastDirectHint();
         RefreshBanners();
     }
 
@@ -116,8 +155,72 @@ public partial class MainWindow : Window
         PortInput.Text = _config.Port.ToString();
         UpstreamCheck.IsChecked = _config.UpstreamEnabled;
         UpstreamInput.Text = _config.Upstream;
+        FastDirectCheck.IsChecked = _config.FastDirectEnabled;
+        EnhancePluginSearchCheck.IsChecked = _config.EnhancePluginSearch;
+        EnhanceFontPickerCheck.IsChecked = _config.EnhanceFontPicker;
+        EnhanceUi3ToolbarCheck.IsChecked = _config.EnhanceUi3Toolbar;
         UpdateInputEnabledState();
         _isLoadingConfig = false;
+    }
+
+    private void LoadCachedSpeedSummary()
+    {
+        try
+        {
+            var path = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                ".figcn",
+                "cache",
+                "fast-ips.json"
+            );
+            if (!File.Exists(path)) return;
+            var cache = JsonSerializer.Deserialize<FastIpCacheFile>(File.ReadAllText(path));
+            if (cache?.domains is { Count: > 0 })
+            {
+                _lastSpeedtestLabel = FormatSpeedSummary(cache.domains, !string.IsNullOrWhiteSpace(cache.upstream));
+            }
+        }
+        catch { }
+    }
+
+    private static string? FormatSpeedSummary(Dictionary<string, DomainSpeedEntry> domains, bool hasUpstream)
+    {
+        if (domains.Count == 0) return null;
+        if (hasUpstream)
+        {
+            var directCnt = domains.Values.Count(v => (v.route ?? "direct") == "direct");
+            var upCnt = domains.Values.Count(v => v.route == "upstream");
+            if (domains.TryGetValue("www.figma.com", out var m))
+            {
+                var tag = m.route == "upstream" ? "代理" : "直连";
+                return $"直连 {directCnt} · 代理 {upCnt}（主站{tag} {m.latency_ms}ms）";
+            }
+            return $"直连 {directCnt} · 代理 {upCnt}（共 {domains.Count} 域名）";
+        }
+        if (domains.TryGetValue("www.figma.com", out var main))
+        {
+            return $"www.figma.com {main.latency_ms}ms · 共 {domains.Count} 域名";
+        }
+        var fastest = domains.OrderBy(kv => kv.Value.latency_ms).First();
+        return $"{fastest.Key} {fastest.Value.latency_ms}ms · 共 {domains.Count} 域名";
+    }
+
+    private void UpdateFastDirectHint()
+    {
+        if (!string.IsNullOrEmpty(_lastSpeedtestLabel))
+        {
+            FastDirectHint.Text = $"当前择优：{_lastSpeedtestLabel}";
+            FastDirectHint.Visibility = Visibility.Visible;
+        }
+        else if (UpstreamCheck.IsChecked == true && FastDirectCheck.IsChecked == true)
+        {
+            FastDirectHint.Text = "对比直连与上游代理速度，按域名自动选更快路径";
+            FastDirectHint.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            FastDirectHint.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void SaveConfig()
@@ -129,7 +232,11 @@ public partial class MainWindow : Window
             ListenHost: host,
             Port: port,
             UpstreamEnabled: UpstreamCheck.IsChecked == true,
-            Upstream: UpstreamInput.Text.Trim()
+            Upstream: UpstreamInput.Text.Trim(),
+            FastDirectEnabled: FastDirectCheck.IsChecked == true,
+            EnhancePluginSearch: EnhancePluginSearchCheck.IsChecked == true,
+            EnhanceFontPicker: EnhanceFontPickerCheck.IsChecked == true,
+            EnhanceUi3Toolbar: EnhanceUi3ToolbarCheck.IsChecked == true
         );
         try
         {
@@ -275,9 +382,15 @@ public partial class MainWindow : Window
         UpstreamCheck.IsEnabled = !locked;
         UpstreamInput.IsEnabled = upOn && !locked;
         DetectButton.IsEnabled = upOn && !locked;
+        FastDirectCheck.IsEnabled = !locked;
+        SpeedtestButton.IsEnabled = !_isTestingSpeed;
+        EnhancePluginSearchCheck.IsEnabled = !locked;
+        EnhanceFontPickerCheck.IsEnabled = !locked;
+        EnhanceUi3ToolbarCheck.IsEnabled = !locked;
         HostInput.IsEnabled = !locked;
         PortInput.IsEnabled = !locked;
         PrimaryButton.IsEnabled = !_isBusy;
+        UpdateFastDirectHint();
     }
 
     private void SetStatus(string text, string hexColor)
@@ -326,6 +439,91 @@ public partial class MainWindow : Window
     }
 
     private void OnConfigInputChanged(object sender, RoutedEventArgs e) => SaveConfig();
+
+    private void OnFastDirectToggleChanged(object sender, RoutedEventArgs e)
+    {
+        if (_isLoadingConfig) return;
+        SaveConfig();
+        UpdateFastDirectHint();
+    }
+
+    private async void OnSpeedtestClick(object sender, RoutedEventArgs e) => await RunSpeedtestAsync();
+
+    private async Task RunSpeedtestAsync()
+    {
+        if (_isTestingSpeed) return;
+        _isTestingSpeed = true;
+        SpeedtestButton.Content = "测速中…";
+        UpdateInputEnabledState();
+        var upstream = UpstreamCheck.IsChecked == true ? UpstreamInput.Text.Trim() : "";
+        AppendLog(string.IsNullOrEmpty(upstream)
+            ? "[智能加速] 正在测速优选 Figma 直连节点 IP..."
+            : $"[智能加速] 正在对比直连与上游代理（{upstream}）速度...");
+
+        try
+        {
+            var args = string.IsNullOrEmpty(upstream)
+                ? new[] { "speedtest", "--json" }
+                : new[] { "speedtest", "--upstream", upstream, "--json" };
+            var json = await CoreProcessManager.RunOneShotAsync(args);
+            var summary = JsonSerializer.Deserialize<SpeedtestSummary>(json);
+            if (summary != null)
+            {
+                foreach (var kv in summary.domains.OrderBy(k => k.Key))
+                {
+                    if (kv.Value.upstream_latency_ms.HasValue)
+                    {
+                        var tag = kv.Value.route == "upstream" ? "选代理" : "选直连";
+                        var dStr = kv.Value.direct_latency_ms.HasValue ? $"{kv.Value.direct_latency_ms}ms" : "不可达";
+                        var ipPart = string.IsNullOrEmpty(kv.Value.best_ip) ? "" : $" · {kv.Value.best_ip}";
+                        AppendLog($"[智能加速] {kv.Key} -> {tag}（直连 {dStr} vs 代理 {kv.Value.upstream_latency_ms}ms{ipPart}）");
+                    }
+                    else
+                    {
+                        AppendLog($"[智能加速] {kv.Key} -> {kv.Value.best_ip} ({kv.Value.latency_ms}ms)");
+                    }
+                }
+                if (summary.optimized_count > 0)
+                {
+                    var hasUp = !string.IsNullOrWhiteSpace(summary.upstream);
+                    _lastSpeedtestLabel = FormatSpeedSummary(summary.domains, hasUp);
+                    var tip = _isRunning ? "（已热生效）" : "";
+                    if (hasUp)
+                    {
+                        ShowFeedback(
+                            FeedbackTone.Success,
+                            $"双路择优完成：{summary.direct_count} 域名直连 · {summary.upstream_count} 域名走代理{tip}"
+                        );
+                    }
+                    else
+                    {
+                        var mainMs = summary.domains.TryGetValue("www.figma.com", out var m)
+                            ? $"www.figma.com {m.latency_ms}ms，"
+                            : "";
+                        ShowFeedback(
+                            FeedbackTone.Success,
+                            $"测速完成：{mainMs}已优选 {summary.optimized_count}/{summary.total_domains} 个域名{tip}"
+                        );
+                    }
+                }
+                else
+                {
+                    ShowFeedback(FeedbackTone.Error, "未测出可用节点，请检查网络或上游代理配置");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"[智能加速] 测速失败: {ex.Message}");
+            ShowFeedback(FeedbackTone.Error, $"测速失败：{ex.Message}");
+        }
+        finally
+        {
+            _isTestingSpeed = false;
+            SpeedtestButton.Content = "测速";
+            UpdateInputEnabledState();
+        }
+    }
 
     private void OnUpstreamToggleChanged(object sender, RoutedEventArgs e)
     {
@@ -413,6 +611,7 @@ public partial class MainWindow : Window
         var host = _config.ListenHost;
         var port = _config.Port;
         var upstream = _config.UpstreamEnabled ? _config.Upstream : null;
+        var fastDirect = _config.FastDirectEnabled;
         AppendLog($"[启动] 正在启动 figcn-core ({host}:{port})...");
 
         try
@@ -421,6 +620,10 @@ public partial class MainWindow : Window
                 host,
                 port,
                 upstream,
+                fastDirect,
+                _config.EnhancePluginSearch,
+                _config.EnhanceFontPicker,
+                _config.EnhanceUi3Toolbar,
                 onLog: AppendLog,
                 onReady: () => Dispatcher.Invoke(() =>
                 {

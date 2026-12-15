@@ -1,5 +1,7 @@
 mod ca;
+mod enhance;
 mod lang;
+mod netopt;
 mod proxy;
 mod upstream;
 
@@ -29,6 +31,18 @@ enum Commands {
         ca_dir: Option<PathBuf>,
         #[arg(long)]
         cache_dir: Option<PathBuf>,
+        /// 启用 Figma 智能加速（直连优选 IP；若配置了上游代理则对比双路自动择优）
+        #[arg(long, default_value_t = false)]
+        fast_direct: bool,
+        /// 启用中文搜插件（代理层关键词映射，零 JS 注入）
+        #[arg(long, default_value_t = false)]
+        enhance_plugin_search: bool,
+        /// 启用中文字体选择器增强（中文名显示、中文搜索与字体收藏）
+        #[arg(long, default_value_t = false)]
+        enhance_font_picker: bool,
+        /// 启用 UI3 悬浮快捷操作栏（基于官方快捷键派发）
+        #[arg(long, default_value_t = false)]
+        enhance_ui3_toolbar: bool,
     },
     /// 初始化并输出本地根证书路径
     InitCa {
@@ -48,6 +62,15 @@ enum Commands {
         upstream: Option<String>,
         #[arg(long)]
         cache_dir: Option<PathBuf>,
+    },
+    /// 测速并优选 Figma 节点（配置 --upstream 时同步对比直连与上游代理速度）
+    Speedtest {
+        #[arg(long)]
+        upstream: Option<String>,
+        #[arg(long)]
+        cache_dir: Option<PathBuf>,
+        #[arg(long, default_value_t = false)]
+        json: bool,
     },
 }
 
@@ -71,6 +94,10 @@ async fn main() -> Result<()> {
             upstream,
             ca_dir,
             cache_dir,
+            fast_direct,
+            enhance_plugin_search,
+            enhance_font_picker,
+            enhance_ui3_toolbar,
         } => {
             let ca_path = ca_dir.unwrap_or_else(|| base.join("ca"));
             let cache_path = cache_dir.unwrap_or_else(|| base.join("cache"));
@@ -83,15 +110,45 @@ async fn main() -> Result<()> {
             let tls_connector = proxy::build_tls_connector();
             let ca = Arc::new(ca::CaAuthority::load_or_create(&ca_path)?);
             let rules = Arc::new(lang::RuleEngine::new(
-                cache_path,
+                cache_path.clone(),
+                Arc::clone(&upstream_mode),
+                tls_connector.clone(),
+            )?);
+            let enhance_flags = enhance::EnhanceFlags {
+                plugin_search: enhance_plugin_search,
+                font_picker: enhance_font_picker,
+                ui3_toolbar: enhance_ui3_toolbar,
+            };
+            let enhance_engine = Arc::new(enhance::EnhanceEngine::new(
+                enhance_flags,
+                &base,
+                cache_path.clone(),
                 Arc::clone(&upstream_mode),
                 tls_connector.clone(),
             )?);
 
+            let fast_dns = Arc::new(if fast_direct {
+                netopt::FastDnsMap::new(
+                    &cache_path,
+                    true,
+                    upstream.clone(),
+                    Arc::clone(&upstream_mode),
+                    tls_connector.clone(),
+                )?
+            } else {
+                netopt::FastDnsMap::disabled(
+                    &cache_path,
+                    Arc::clone(&upstream_mode),
+                    tls_connector.clone(),
+                )
+            });
+
             let state = Arc::new(proxy::ProxyState {
                 ca,
                 rules,
+                enhance: enhance_engine,
                 upstream: upstream_mode,
+                fast_dns,
                 tls_connector,
             });
 
@@ -103,7 +160,17 @@ async fn main() -> Result<()> {
                 "[FigCN] 缓存目录: {}",
                 state.rules.cache_dir().display()
             );
+            if enhance_flags.any_enabled() {
+                println!(
+                    "[FigCN] 增强模块: 中文搜插件={} | 中文字体={} | UI3快捷栏={}",
+                    enhance_flags.plugin_search,
+                    enhance_flags.font_picker,
+                    enhance_flags.ui3_toolbar
+                );
+            }
             state.rules.spawn_startup_preload();
+            state.enhance.spawn_startup_preload();
+            state.fast_dns.spawn_background_tasks();
             proxy::run_server(&host, port, state).await?;
         }
         Commands::InitCa { ca_dir } => {
@@ -128,12 +195,92 @@ async fn main() -> Result<()> {
                 "127.0.0.1",
                 0,
             )?);
+            let tls = proxy::build_tls_connector();
             let engine = lang::RuleEngine::new(
-                cache_path,
-                upstream_mode,
-                proxy::build_tls_connector(),
+                cache_path.clone(),
+                Arc::clone(&upstream_mode),
+                tls.clone(),
             )?;
             engine.update_all().await?;
+
+            // 同步尝试更新远程增强规则（非致命，远程尚未发布时自动保留内置/本地缓存）
+            if let Ok(enh) = enhance::EnhanceEngine::new(
+                enhance::EnhanceFlags::default(),
+                &base,
+                cache_path,
+                upstream_mode,
+                tls,
+            ) {
+                if let Ok(kb) = enh.update_remote_rules().await {
+                    println!("[FigCN] 已同步远程增强规则配置 ({kb} KB)");
+                }
+            }
+        }
+        Commands::Speedtest {
+            upstream,
+            cache_dir,
+            json,
+        } => {
+            let cache_path = cache_dir.unwrap_or_else(|| base.join("cache"));
+            let upstream_mode = Arc::new(upstream::UpstreamMode::parse(
+                upstream.as_deref(),
+                "127.0.0.1",
+                0,
+            )?);
+            let tls_connector = proxy::build_tls_connector();
+            let summary = netopt::run_speedtest(
+                &cache_path,
+                upstream,
+                upstream_mode,
+                tls_connector,
+                !json,
+            )
+            .await?;
+            if json {
+                println!("{}", serde_json::to_string(&summary)?);
+            } else {
+                if summary.upstream.is_some() {
+                    println!(
+                        "[FigCN] 双路测速完成：{} 域名选直连 · {} 域名选代理（共 {}/{}，耗时 {}ms）",
+                        summary.direct_count,
+                        summary.upstream_count,
+                        summary.optimized_count,
+                        summary.total_domains,
+                        summary.elapsed_ms
+                    );
+                } else {
+                    println!(
+                        "[FigCN] 测速完成：优选 {}/{} 个域名（耗时 {}ms）",
+                        summary.optimized_count, summary.total_domains, summary.elapsed_ms
+                    );
+                }
+                for (domain, entry) in &summary.domains {
+                    let route_str = match entry.route {
+                        netopt::RouteChoice::Direct => "直连",
+                        netopt::RouteChoice::Upstream => "代理",
+                    };
+                    if let Some(up_ms) = entry.upstream_latency_ms {
+                        let d_str = entry
+                            .direct_latency_ms
+                            .map(|m| format!("{m}ms"))
+                            .unwrap_or_else(|| "不可达".to_string());
+                        println!(
+                            "  - {:<24} -> [{}] 直连 {} vs 代理 {}ms ({})",
+                            domain,
+                            route_str,
+                            d_str,
+                            up_ms,
+                            if entry.best_ip.is_empty() { "-" } else { &entry.best_ip }
+                        );
+                    } else {
+                        println!(
+                            "  - {:<24} -> {:<15} ({}ms, 候选 {} 个)",
+                            domain, entry.best_ip, entry.latency_ms, entry.tested_count
+                        );
+                    }
+                }
+                println!("[FigCN] 已写入缓存: {}", summary.cache_path);
+            }
         }
     }
 

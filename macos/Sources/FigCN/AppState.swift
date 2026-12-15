@@ -14,12 +14,14 @@ final class AppState: ObservableObject {
     @Published var isInstallingCA: Bool = false
     @Published var isUpdatingLanguageCache: Bool = false
     @Published var isRestoringProxy: Bool = false
+    @Published var isTestingSpeed: Bool = false
+    @Published var lastSpeedtestLabel: String?
     @Published var actionFeedback: ActionFeedback?
     @Published var statusBanner: String?
     @Published var showLogs: Bool = false
 
     var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.3"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.0.0"
     }
 
     private let coreManager = CoreProcessManager()
@@ -42,9 +44,41 @@ final class AppState: ObservableObject {
 
     init() {
         loadConfig()
+        loadCachedSpeedSummary()
         checkLeftoverBackupOnLaunch()
         startProxyWatcher()
         startFigmaActivationWatcher()
+    }
+
+    private func loadCachedSpeedSummary() {
+        let url = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".figcn/cache/fast-ips.json")
+        guard let data = try? Data(contentsOf: url),
+              let cache = try? JSONDecoder().decode(FastIpCacheFile.self, from: data),
+              !cache.domains.isEmpty else {
+            return
+        }
+        lastSpeedtestLabel = Self.formatSpeedSummary(cache.domains, hasUpstream: cache.upstream != nil)
+    }
+
+    private static func formatSpeedSummary(_ domains: [String: DomainSpeedEntry], hasUpstream: Bool) -> String? {
+        guard !domains.isEmpty else { return nil }
+        if hasUpstream {
+            let directCnt = domains.values.filter { ($0.route ?? "direct") == "direct" }.count
+            let upCnt = domains.values.filter { $0.route == "upstream" }.count
+            if let main = domains["www.figma.com"] {
+                let tag = main.route == "upstream" ? "代理" : "直连"
+                return "直连 \(directCnt) · 代理 \(upCnt)（主站\(tag) \(main.latency_ms)ms）"
+            }
+            return "直连 \(directCnt) · 代理 \(upCnt)（共 \(domains.count) 域名）"
+        }
+        if let main = domains["www.figma.com"] {
+            return "www.figma.com \(main.latency_ms)ms · 共 \(domains.count) 域名"
+        }
+        if let first = domains.sorted(by: { $0.value.latency_ms < $1.value.latency_ms }).first {
+            return "\(first.key) \(first.value.latency_ms)ms · 共 \(domains.count) 域名"
+        }
+        return nil
     }
 
     func appendLog(_ line: String) {
@@ -320,6 +354,10 @@ final class AppState: ObservableObject {
                 host: host,
                 port: port,
                 upstream: upstream.isEmpty ? nil : upstream,
+                fastDirect: config.fastDirectEnabled,
+                enhancePluginSearch: config.enhancePluginSearch,
+                enhanceFontPicker: config.enhanceFontPicker,
+                enhanceUi3Toolbar: config.enhanceUi3Toolbar,
                 onLog: { [weak self] line in
                     Task { @MainActor in
                         self?.appendLog(line)
@@ -491,6 +529,67 @@ final class AppState: ObservableObject {
         } else {
             appendLog("[缓存] 部分清理失败：\(res.failedMessages.joined(separator: "; "))")
             showFeedback(.error, "部分缓存清理失败，请先完全退出 Figma 后重试")
+        }
+    }
+
+    func runSpeedtest() {
+        guard !isTestingSpeed else { return }
+        isTestingSpeed = true
+        let upstream = config.upstreamEnabled ? config.upstream.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        if upstream.isEmpty {
+            appendLog("[智能加速] 正在测速优选 Figma 直连节点 IP…")
+        } else {
+            appendLog("[智能加速] 正在对比直连与上游代理（\(upstream)）速度…")
+        }
+
+        Task.detached {
+            do {
+                var args = ["speedtest", "--json"]
+                if !upstream.isEmpty {
+                    args += ["--upstream", upstream]
+                }
+                let raw = try CoreProcessManager.runOneShot(args)
+                guard let data = raw.data(using: .utf8) else { return }
+                let summary = try JSONDecoder().decode(SpeedtestSummary.self, from: data)
+                await MainActor.run {
+                    self.isTestingSpeed = false
+                    for (domain, entry) in summary.domains.sorted(by: { $0.key < $1.key }) {
+                        if let upMs = entry.upstream_latency_ms {
+                            let tag = entry.route == "upstream" ? "选代理" : "选直连"
+                            let dStr = entry.direct_latency_ms.map { "\($0)ms" } ?? "不可达"
+                            let ipPart = entry.best_ip.isEmpty ? "" : " · \(entry.best_ip)"
+                            self.appendLog("[智能加速] \(domain) -> \(tag)（直连 \(dStr) vs 代理 \(upMs)ms\(ipPart)）")
+                        } else {
+                            self.appendLog("[智能加速] \(domain) -> \(entry.best_ip) (\(entry.latency_ms)ms)")
+                        }
+                    }
+                    if summary.optimized_count > 0 {
+                        let hasUp = summary.upstream != nil
+                        self.lastSpeedtestLabel = Self.formatSpeedSummary(summary.domains, hasUpstream: hasUp)
+                        let tip = self.phase == .running ? "（已热生效）" : ""
+                        if hasUp {
+                            self.showFeedback(
+                                .success,
+                                "双路择优完成：\(summary.direct_count) 域名直连 · \(summary.upstream_count) 域名走代理\(tip)"
+                            )
+                        } else {
+                            let mainMs = summary.domains["www.figma.com"].map { "www.figma.com \($0.latency_ms)ms，" } ?? ""
+                            self.showFeedback(
+                                .success,
+                                "测速完成：\(mainMs)已优选 \(summary.optimized_count)/\(summary.total_domains) 个域名\(tip)"
+                            )
+                        }
+                    } else {
+                        self.showFeedback(.error, "未测出可用节点，请检查网络或上游代理配置")
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    self.isTestingSpeed = false
+                    self.appendLog("[智能加速] 测速失败：\(error.localizedDescription)")
+                    self.showFeedback(.error, "测速失败：\(error.localizedDescription)")
+                }
+            }
         }
     }
 

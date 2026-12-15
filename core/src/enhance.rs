@@ -1,0 +1,359 @@
+use crate::upstream::UpstreamMode;
+use anyhow::{bail, Context, Result};
+use bytes::Bytes;
+use http_body_util::{BodyExt, Empty};
+use hyper::client::conn::http1;
+use hyper::Request;
+use hyper_util::rt::TokioIo;
+use regex::Regex;
+use rustls::pki_types::ServerName;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::fs;
+use std::path::PathBuf;
+use std::sync::Arc;
+use tokio::sync::RwLock;
+use tokio_rustls::TlsConnector;
+
+pub const ENHANCE_RULES_HOST: &str = "figcn.rainforest.org.cn";
+pub const ENHANCE_RULES_PATH: &str = "/enhance-rules.json";
+const RULES_CACHE_FILE: &str = "enhance-rules.json";
+const RULES_LOCAL_OVERRIDE_FILE: &str = "enhance-rules.local.json";
+const STATE_FILE: &str = "enhance-state.json";
+const DEFAULT_RULES_JSON: &str = include_str!("../../docs/enhance-rules.json");
+const ENHANCE_JS: &str = include_str!("enhance.js");
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+pub struct EnhanceFlags {
+    pub plugin_search: bool,
+    pub font_picker: bool,
+    pub ui3_toolbar: bool,
+}
+
+impl EnhanceFlags {
+    pub fn any_enabled(&self) -> bool {
+        self.plugin_search || self.font_picker || self.ui3_toolbar
+    }
+
+    pub fn needs_html_injection(&self) -> bool {
+        self.font_picker || self.ui3_toolbar
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct PluginSearchConfig {
+    #[serde(default)]
+    api_path_patterns: Vec<String>,
+    #[serde(default)]
+    query_params: Vec<String>,
+    #[serde(default)]
+    keywords: HashMap<String, String>,
+}
+
+struct CompiledSearchRules {
+    path_regexes: Vec<Regex>,
+    query_params: Vec<String>,
+    /// 按中文关键词长度降序排列，保证优先匹配更具体的词组
+    keywords_sorted: Vec<(String, String)>,
+}
+
+struct LoadedRules {
+    raw_value: serde_json::Value,
+    search: CompiledSearchRules,
+}
+
+pub struct EnhanceEngine {
+    flags: EnhanceFlags,
+    cache_dir: PathBuf,
+    state_path: PathBuf,
+    upstream: Arc<UpstreamMode>,
+    tls_connector: TlsConnector,
+    loaded: RwLock<LoadedRules>,
+}
+
+impl EnhanceEngine {
+    pub fn new(
+        flags: EnhanceFlags,
+        base_dir: &std::path::Path,
+        cache_dir: PathBuf,
+        upstream: Arc<UpstreamMode>,
+        tls_connector: TlsConnector,
+    ) -> Result<Self> {
+        fs::create_dir_all(&cache_dir).context("创建增强规则缓存目录失败")?;
+        let state_path = base_dir.join(STATE_FILE);
+
+        let initial_raw = Self::load_initial_raw(&cache_dir);
+        let loaded = Self::compile_rules(&initial_raw)
+            .or_else(|_| Self::compile_rules(DEFAULT_RULES_JSON))?;
+
+        Ok(Self {
+            flags,
+            cache_dir,
+            state_path,
+            upstream,
+            tls_connector,
+            loaded: RwLock::new(loaded),
+        })
+    }
+
+    pub fn flags(&self) -> EnhanceFlags {
+        self.flags
+    }
+
+    pub fn enhance_js_bytes(&self) -> Bytes {
+        Bytes::from_static(ENHANCE_JS.as_bytes())
+    }
+
+    /// 返回给前端注入脚本的完整 JSON（包含开关状态 + 远程/本地解耦的 DOM 规则与字体词典）
+    pub async fn rules_payload_json(&self) -> Bytes {
+        let guard = self.loaded.read().await;
+        let payload = serde_json::json!({
+            "flags": self.flags,
+            "rules": guard.raw_value,
+        });
+        Bytes::from(serde_json::to_vec(&payload).unwrap_or_else(|_| b"{}".to_vec()))
+    }
+
+    pub fn read_user_state(&self) -> Bytes {
+        if let Ok(data) = fs::read(&self.state_path) {
+            if serde_json::from_slice::<serde_json::Value>(&data).is_ok() {
+                return Bytes::from(data);
+            }
+        }
+        Bytes::from_static(b"{}")
+    }
+
+    pub fn write_user_state(&self, data: &[u8]) -> Result<()> {
+        if data.len() > 64 * 1024 {
+            bail!("状态数据过大");
+        }
+        let parsed: serde_json::Value =
+            serde_json::from_slice(data).context("状态数据不是合法 JSON")?;
+        let pretty = serde_json::to_vec_pretty(&parsed)?;
+        if let Some(parent) = self.state_path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(&self.state_path, pretty)?;
+        Ok(())
+    }
+
+    /// 代理层纯 HTTP 改写：将 Figma 插件/社区搜索接口中的中文关键词转换为英文关键词（零 JS 注入）
+    pub async fn rewrite_plugin_search_uri(&self, path_and_query: &str) -> Option<String> {
+        if !self.flags.plugin_search {
+            return None;
+        }
+        let (path, query) = path_and_query.split_once('?')?;
+        let guard = self.loaded.read().await;
+        let search = &guard.search;
+
+        if !search.path_regexes.iter().any(|re| re.is_match(path)) {
+            return None;
+        }
+
+        let mut changed = false;
+        let mut pairs: Vec<(String, String)> = Vec::new();
+        for (k, v) in url::form_urlencoded::parse(query.as_bytes()) {
+            let key = k.into_owned();
+            let val = v.into_owned();
+            if search.query_params.iter().any(|p| p.eq_ignore_ascii_case(&key))
+                && contains_cjk(&val)
+            {
+                if let Some(translated) = translate_chinese_query(&val, &search.keywords_sorted) {
+                    println!("[FigCN] 中文搜插件改写: \"{val}\" -> \"{translated}\"");
+                    pairs.push((key, translated));
+                    changed = true;
+                    continue;
+                }
+            }
+            pairs.push((key, val));
+        }
+
+        if !changed {
+            return None;
+        }
+
+        let mut serializer = url::form_urlencoded::Serializer::new(String::new());
+        for (k, v) in pairs {
+            serializer.append_pair(&k, &v);
+        }
+        let new_query = serializer.finish();
+        Some(format!("{path}?{new_query}"))
+    }
+
+    /// 启动时后台异步拉取远程规则配置（若存在本地 override 文件则优先使用本地配置）
+    pub fn spawn_startup_preload(self: &Arc<Self>) {
+        if !self.flags.any_enabled() {
+            return;
+        }
+        let local_override = self.cache_dir.join(RULES_LOCAL_OVERRIDE_FILE);
+        if local_override.exists() {
+            println!(
+                "[FigCN] 增强规则：使用本地覆盖配置 {}",
+                local_override.display()
+            );
+            return;
+        }
+
+        let engine = Arc::clone(self);
+        tokio::spawn(async move {
+            match engine.update_remote_rules().await {
+                Ok(kb) => {
+                    println!("[FigCN] 后台已更新增强规则配置 ({kb} KB)");
+                }
+                Err(e) => {
+                    println!("[FigCN] 增强规则远程更新跳过({e})，继续使用本地/内置规则");
+                }
+            }
+        });
+    }
+
+    pub async fn update_remote_rules(&self) -> Result<usize> {
+        let bytes = self.fetch_remote_rules().await?;
+        let text = std::str::from_utf8(&bytes).context("远程增强规则不是合法 UTF-8")?;
+        let compiled = Self::compile_rules(text)?;
+        let cache_path = self.cache_dir.join(RULES_CACHE_FILE);
+        fs::write(&cache_path, &bytes)
+            .with_context(|| format!("写入增强规则缓存失败: {}", cache_path.display()))?;
+        *self.loaded.write().await = compiled;
+        Ok((bytes.len() / 1024).max(1))
+    }
+
+    fn load_initial_raw(cache_dir: &std::path::Path) -> String {
+        let local_override = cache_dir.join(RULES_LOCAL_OVERRIDE_FILE);
+        if let Ok(text) = fs::read_to_string(&local_override) {
+            if Self::compile_rules(&text).is_ok() {
+                return text;
+            }
+        }
+        let cached = cache_dir.join(RULES_CACHE_FILE);
+        if let Ok(text) = fs::read_to_string(&cached) {
+            if Self::compile_rules(&text).is_ok() {
+                return text;
+            }
+        }
+        DEFAULT_RULES_JSON.to_string()
+    }
+
+    fn compile_rules(raw: &str) -> Result<LoadedRules> {
+        let val: serde_json::Value =
+            serde_json::from_str(raw).context("增强规则 JSON 解析失败")?;
+        if val.get("schema_version").is_none() {
+            bail!("增强规则缺少 schema_version 字段");
+        }
+        let ps_cfg: PluginSearchConfig = val
+            .get("plugin_search")
+            .cloned()
+            .and_then(|v| serde_json::from_value(v).ok())
+            .unwrap_or(PluginSearchConfig {
+                api_path_patterns: Vec::new(),
+                query_params: Vec::new(),
+                keywords: HashMap::new(),
+            });
+
+        let mut path_regexes = Vec::new();
+        for pat in ps_cfg.api_path_patterns {
+            if let Ok(re) = Regex::new(&pat) {
+                path_regexes.push(re);
+            }
+        }
+
+        let mut keywords_sorted: Vec<(String, String)> = ps_cfg.keywords.into_iter().collect();
+        keywords_sorted.sort_by(|a, b| b.0.chars().count().cmp(&a.0.chars().count()));
+
+        Ok(LoadedRules {
+            raw_value: val,
+            search: CompiledSearchRules {
+                path_regexes,
+                query_params: ps_cfg.query_params,
+                keywords_sorted,
+            },
+        })
+    }
+
+    async fn fetch_remote_rules(&self) -> Result<Bytes> {
+        let mut host = ENHANCE_RULES_HOST.to_string();
+        let mut path = ENHANCE_RULES_PATH.to_string();
+
+        for _ in 0..3 {
+            let tcp = self.upstream.connect(&host, 443).await?;
+            let server_name = ServerName::try_from(host.clone())?;
+            let tls = self.tls_connector.connect(server_name, tcp).await?;
+
+            let (mut sender, conn) = http1::Builder::new().handshake(TokioIo::new(tls)).await?;
+            tokio::spawn(async move {
+                let _ = conn.await;
+            });
+
+            let req = Request::builder()
+                .method("GET")
+                .uri(&path)
+                .header("Host", &host)
+                .header("User-Agent", "FigCN-Core/0.1")
+                .header("Accept", "application/json")
+                .header("Connection", "close")
+                .body(Empty::<Bytes>::new())?;
+
+            let resp = sender.send_request(req).await?;
+            let status = resp.status();
+
+            if status.is_redirection() {
+                if let Some(loc) = resp.headers().get("location").and_then(|v| v.to_str().ok()) {
+                    if let Ok(parsed) = url::Url::parse(loc) {
+                        if let Some(h) = parsed.host_str() {
+                            host = h.to_string();
+                        }
+                        path = if let Some(q) = parsed.query() {
+                            format!("{}?{}", parsed.path(), q)
+                        } else {
+                            parsed.path().to_string()
+                        };
+                        continue;
+                    } else if loc.starts_with('/') {
+                        path = loc.to_string();
+                        continue;
+                    }
+                }
+            }
+
+            if !status.is_success() {
+                bail!("https://{host}{path} 返回 {status}");
+            }
+            let collected = resp.into_body().collect().await?;
+            return Ok(collected.to_bytes());
+        }
+
+        bail!("https://{host}{path} 重定向次数过多");
+    }
+}
+
+fn contains_cjk(s: &str) -> bool {
+    s.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c))
+}
+
+fn translate_chinese_query(input: &str, keywords_sorted: &[(String, String)]) -> Option<String> {
+    let trimmed = input.trim();
+    // 1. 精确匹配优先
+    for (zh, en) in keywords_sorted {
+        if trimmed == zh {
+            return Some(en.clone());
+        }
+    }
+    // 2. 子串替换（按关键词长度降序）
+    let mut out = trimmed.to_string();
+    let mut matched = false;
+    for (zh, en) in keywords_sorted {
+        if out.contains(zh.as_str()) {
+            out = out.replace(zh.as_str(), &format!(" {en} "));
+            matched = true;
+        }
+    }
+    if !matched {
+        return None;
+    }
+    let normalized = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    if normalized.is_empty() {
+        None
+    } else {
+        Some(normalized)
+    }
+}

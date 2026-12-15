@@ -27,6 +27,10 @@ public sealed class CoreProcessManager
         string host,
         int port,
         string? upstream,
+        bool fastDirect,
+        bool enhancePluginSearch,
+        bool enhanceFontPicker,
+        bool enhanceUi3Toolbar,
         Action<string> onLog,
         Action onReady,
         Action<int> onExit)
@@ -54,6 +58,22 @@ public sealed class CoreProcessManager
         {
             psi.ArgumentList.Add("--upstream");
             psi.ArgumentList.Add(upstream.Trim());
+        }
+        if (fastDirect)
+        {
+            psi.ArgumentList.Add("--fast-direct");
+        }
+        if (enhancePluginSearch)
+        {
+            psi.ArgumentList.Add("--enhance-plugin-search");
+        }
+        if (enhanceFontPicker)
+        {
+            psi.ArgumentList.Add("--enhance-font-picker");
+        }
+        if (enhanceUi3Toolbar)
+        {
+            psi.ArgumentList.Add("--enhance-ui3-toolbar");
         }
 
         var proc = new Process { StartInfo = psi, EnableRaisingEvents = true };

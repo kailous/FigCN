@@ -34,6 +34,10 @@ final class CoreProcessManager {
         host: String,
         port: Int,
         upstream: String?,
+        fastDirect: Bool,
+        enhancePluginSearch: Bool,
+        enhanceFontPicker: Bool,
+        enhanceUi3Toolbar: Bool,
         onLog: @escaping @Sendable (String) -> Void,
         onReady: @escaping @Sendable () -> Void,
         onExit: @escaping @Sendable (Int32) -> Void
@@ -53,6 +57,18 @@ final class CoreProcessManager {
         var args = ["serve", "--host", host, "--port", String(port)]
         if let upstream, !upstream.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             args += ["--upstream", upstream.trimmingCharacters(in: .whitespacesAndNewlines)]
+        }
+        if fastDirect {
+            args += ["--fast-direct"]
+        }
+        if enhancePluginSearch {
+            args += ["--enhance-plugin-search"]
+        }
+        if enhanceFontPicker {
+            args += ["--enhance-font-picker"]
+        }
+        if enhanceUi3Toolbar {
+            args += ["--enhance-ui3-toolbar"]
         }
         proc.arguments = args
 

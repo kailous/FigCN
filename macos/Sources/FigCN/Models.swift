@@ -41,6 +41,47 @@ struct AppConfig: Codable, Equatable {
     var port: Int = 8080
     var upstreamEnabled: Bool = false
     var upstream: String = ""
+    var fastDirectEnabled: Bool = true
+    var enhancePluginSearch: Bool = true
+    var enhanceFontPicker: Bool = false
+    var enhanceUi3Toolbar: Bool = false
+
+    enum CodingKeys: String, CodingKey {
+        case listenHost, port, upstreamEnabled, upstream, fastDirectEnabled
+        case enhancePluginSearch, enhanceFontPicker, enhanceUi3Toolbar
+    }
+
+    init(
+        listenHost: String = "127.0.0.1",
+        port: Int = 8080,
+        upstreamEnabled: Bool = false,
+        upstream: String = "",
+        fastDirectEnabled: Bool = true,
+        enhancePluginSearch: Bool = true,
+        enhanceFontPicker: Bool = false,
+        enhanceUi3Toolbar: Bool = false
+    ) {
+        self.listenHost = listenHost
+        self.port = port
+        self.upstreamEnabled = upstreamEnabled
+        self.upstream = upstream
+        self.fastDirectEnabled = fastDirectEnabled
+        self.enhancePluginSearch = enhancePluginSearch
+        self.enhanceFontPicker = enhanceFontPicker
+        self.enhanceUi3Toolbar = enhanceUi3Toolbar
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        listenHost = try c.decodeIfPresent(String.self, forKey: .listenHost) ?? "127.0.0.1"
+        port = try c.decodeIfPresent(Int.self, forKey: .port) ?? 8080
+        upstreamEnabled = try c.decodeIfPresent(Bool.self, forKey: .upstreamEnabled) ?? false
+        upstream = try c.decodeIfPresent(String.self, forKey: .upstream) ?? ""
+        fastDirectEnabled = try c.decodeIfPresent(Bool.self, forKey: .fastDirectEnabled) ?? true
+        enhancePluginSearch = try c.decodeIfPresent(Bool.self, forKey: .enhancePluginSearch) ?? true
+        enhanceFontPicker = try c.decodeIfPresent(Bool.self, forKey: .enhanceFontPicker) ?? false
+        enhanceUi3Toolbar = try c.decodeIfPresent(Bool.self, forKey: .enhanceUi3Toolbar) ?? false
+    }
 }
 
 struct DetectResult: Codable {
@@ -49,6 +90,35 @@ struct DetectResult: Codable {
     let client_name: String?
     let skipped_self: Bool
     let error: String?
+}
+
+struct DomainSpeedEntry: Codable, Equatable {
+    let best_ip: String
+    let direct_latency_ms: Int?
+    let upstream_latency_ms: Int?
+    let latency_ms: Int
+    let route: String?
+    let candidates: [String]
+    let tested_count: Int
+}
+
+struct FastIpCacheFile: Codable {
+    let updated_at: UInt64
+    let upstream: String?
+    let domains: [String: DomainSpeedEntry]
+}
+
+struct SpeedtestSummary: Codable {
+    let ok: Bool
+    let cache_path: String
+    let updated_at: UInt64
+    let upstream: String?
+    let domains: [String: DomainSpeedEntry]
+    let optimized_count: Int
+    let direct_count: Int
+    let upstream_count: Int
+    let total_domains: Int
+    let elapsed_ms: Int
 }
 
 struct SystemProxySnapshot {

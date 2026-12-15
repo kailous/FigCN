@@ -49,6 +49,10 @@ struct MenuBarView: View {
 
             upstreamSection
 
+            fastDirectSection
+
+            enhanceSection
+
             listenSection
 
             Divider()
@@ -150,6 +154,63 @@ struct MenuBarView: View {
                 }
                 .disabled(!state.config.upstreamEnabled || state.isDetectingUpstream || state.phase == .running)
             }
+        }
+    }
+
+    private var fastDirectSection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Toggle("Figma 智能加速（自动择优）", isOn: $state.config.fastDirectEnabled)
+                    .disabled(state.phase == .running || state.phase.isBusy)
+                    .onChange(of: state.config.fastDirectEnabled) { _ in
+                        state.saveConfig()
+                    }
+                Spacer()
+                Button {
+                    state.runSpeedtest()
+                } label: {
+                    if state.isTestingSpeed {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Text("测速")
+                    }
+                }
+                .disabled(state.isTestingSpeed)
+            }
+
+            if let label = state.lastSpeedtestLabel {
+                Text("当前择优：\(label)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            } else if state.config.upstreamEnabled && state.config.fastDirectEnabled {
+                Text("对比直连与上游代理速度，按域名自动选更快路径")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var enhanceSection: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("增强功能（规则远程热更新）")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 10) {
+                Toggle("中文搜插件", isOn: $state.config.enhancePluginSearch)
+                    .disabled(state.phase == .running || state.phase.isBusy)
+                    .onChange(of: state.config.enhancePluginSearch) { _ in state.saveConfig() }
+
+                Toggle("中文字体", isOn: $state.config.enhanceFontPicker)
+                    .disabled(state.phase == .running || state.phase.isBusy)
+                    .onChange(of: state.config.enhanceFontPicker) { _ in state.saveConfig() }
+
+                Toggle("UI3 快捷栏", isOn: $state.config.enhanceUi3Toolbar)
+                    .disabled(state.phase == .running || state.phase.isBusy)
+                    .onChange(of: state.config.enhanceUi3Toolbar) { _ in state.saveConfig() }
+            }
+            .toggleStyle(.checkbox)
+            .font(.caption)
         }
     }
 
