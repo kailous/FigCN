@@ -1,0 +1,16 @@
+# FigCN
+
+> 免费开源的原生轻量 Figma 中文汉化代理助手，无需修改官方客户端或安装浏览器插件，支持 Figma 网页版与 macOS / Windows 官方桌面端自动同步最新中文界面。
+
+## 核心特点
+- **零修改官方客户端**：不篡改官方安装包，不影响登录、云端同步与团队协作。
+- **网页版与桌面端全覆盖**：Figma 官方每次升级后自动保持最新中文界面，无需等待补丁。
+- **选择性 TLS 拦截**：基于 Rust 轻量内核（`figcn-core`），仅对 `www.figma.com` 的英文语言包进行本地替换，其余网站流量直接透传，支持自动侦测 Clash / Surge 等上游代理。
+- **双端原生轻量化**：macOS 原生 SwiftUI 菜单栏应用（约 3.9 MB，首次授权后启停免密），Windows 原生 C# WPF (.NET 8) 托盘应用。
+
+## 重要链接
+- 官网首页：https://figcn.rainforest.org.cn/
+- GitHub 仓库：https://github.com/kailous/FigCN
+- 最新版本下载：https://github.com/kailous/FigCN/releases/latest
+- 完整使用帮助与排查指南：https://github.com/kailous/FigCN/blob/main/docs/HELP.md
+- 问题反馈：https://github.com/kailous/FigCN/issues

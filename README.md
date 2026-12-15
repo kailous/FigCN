@@ -2,6 +2,8 @@
 
 **不用修改 Figma 客户端**，网页版与官方桌面客户端都能随官方更新自动保持最新中文界面（Rust 极简内核 + macOS SwiftUI / Windows WPF 双端原生）。
 
+> 官网与下载：[https://figcn.rainforest.org.cn/](https://figcn.rainforest.org.cn/) · [使用帮助](docs/HELP.md) · [Releases](https://github.com/kailous/FigCN/releases)
+
 ## 特性亮点
 
 - **零修改官方客户端，时刻保持最新**：不篡改客户端文件、不装浏览器插件，Figma 官方每次升级后无需等待汉化补丁或重装软件，网页与客户端同步自动生效。

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://figcn.rainforest.org.cn/sitemap.xml
