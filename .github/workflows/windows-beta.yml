@@ -31,6 +31,9 @@ jobs:
         shell: bash
         run: |
           dotnet publish windows/FigCN.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o dist-win/FigCN-Beta-win-x64
+          cp -f core/target/release/figcn-core.exe dist-win/FigCN-Beta-win-x64/figcn-core.exe
+          test -f dist-win/FigCN-Beta-win-x64/figcn-core.exe
+          ls -lh dist-win/FigCN-Beta-win-x64
           cd dist-win
           powershell -Command "Compress-Archive -Path FigCN-Beta-win-x64\* -DestinationPath FigCN-Beta-2.0.0-win-x64.zip -Force"
 

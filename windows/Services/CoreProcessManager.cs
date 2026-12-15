@@ -14,14 +14,27 @@ public sealed class CoreProcessManager
 
     public static string? ResolveCoreBinary()
     {
+        var procDir = Path.GetDirectoryName(Environment.ProcessPath);
+        if (!string.IsNullOrEmpty(procDir))
+        {
+            var besideExe = Path.Combine(procDir, "figcn-core.exe");
+            if (File.Exists(besideExe)) return besideExe;
+        }
+
         var bundled = Path.Combine(AppContext.BaseDirectory, "figcn-core.exe");
         if (File.Exists(bundled)) return bundled;
+
+        var cwd = Path.Combine(Environment.CurrentDirectory, "figcn-core.exe");
+        if (File.Exists(cwd)) return cwd;
 
         var dev = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "core", "target", "release", "figcn-core.exe"));
         if (File.Exists(dev)) return dev;
 
         return null;
     }
+
+    private const string MissingCoreMessage =
+        "未找到 figcn-core.exe 内核文件。请先将压缩包完整解压后再运行 FigCN.exe，并确认 figcn-core.exe 未被杀毒软件隔离。";
 
     public void Start(
         string host,
@@ -35,7 +48,7 @@ public sealed class CoreProcessManager
         Action onReady,
         Action<int> onExit)
     {
-        var bin = ResolveCoreBinary() ?? throw new FileNotFoundException("未找到 figcn-core.exe 内核文件。");
+        var bin = ResolveCoreBinary() ?? throw new FileNotFoundException(MissingCoreMessage);
         Stop();
 
         var psi = new ProcessStartInfo
@@ -135,7 +148,7 @@ public sealed class CoreProcessManager
 
     public static async Task<string> RunOneShotAsync(params string[] args)
     {
-        var bin = ResolveCoreBinary() ?? throw new FileNotFoundException("未找到 figcn-core.exe 内核文件。");
+        var bin = ResolveCoreBinary() ?? throw new FileNotFoundException(MissingCoreMessage);
         var psi = new ProcessStartInfo
         {
             FileName = bin,

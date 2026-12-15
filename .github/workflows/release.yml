@@ -60,7 +60,10 @@ jobs:
       - name: 发布 Windows 产物
         shell: bash
         run: |
-          dotnet publish windows/FigCN.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o dist-win/FigCN-win-x64
+          dotnet publish windows/FigCN.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o dist-win/FigCN-win-x64
+          cp -f core/target/release/figcn-core.exe dist-win/FigCN-win-x64/figcn-core.exe
+          test -f dist-win/FigCN-win-x64/figcn-core.exe
+          ls -lh dist-win/FigCN-win-x64
           cd dist-win
           powershell -Command "Compress-Archive -Path FigCN-win-x64\* -DestinationPath FigCN-win-x64.zip -Force"
 
