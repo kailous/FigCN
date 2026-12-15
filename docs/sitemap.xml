@@ -1,9 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://figcn.rainforest.org.cn/</loc>
     <lastmod>2026-12-15</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://figcn.rainforest.org.cn/preview.png</image:loc>
+      <image:title>FigCN 汉化后的 Figma 官方桌面客户端中文界面</image:title>
+      <image:caption>零修改官方客户端，Figma 菜单、图层、变量与原型面板全中文化实拍</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://figcn.rainforest.org.cn/help.html</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
   </url>
 </urlset>

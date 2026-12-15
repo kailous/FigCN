@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FigCN 使用帮助与常见问题排查 — Figma 汉化安装、证书与代理指南</title>
+  <meta name="description" content="FigCN 完整使用帮助与排查指南：macOS 与 Windows 安装步骤、首次打开提示已损坏解决方法、根证书信任、Clash/Surge 上游代理配置、Figma 汉化不生效与清理缓存教程。" />
+  <meta name="keywords" content="FigCN 使用帮助,Figma 汉化教程,Figma 汉化还是英文,macOS 已损坏无法打开,xattr FigCN,Figma 汉化证书,Figma 代理冲突,Figma 清理缓存,连接不是私密连接" />
+  <meta name="author" content="kailous" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <meta name="theme-color" content="#08090c" />
+  <meta name="color-scheme" content="dark" />
+  <link rel="canonical" href="https://figcn.rainforest.org.cn/help.html" />
+  <link rel="alternate" hreflang="zh-CN" href="https://figcn.rainforest.org.cn/help.html" />
+  <link rel="alternate" hreflang="x-default" href="https://figcn.rainforest.org.cn/help.html" />
+
+  <!-- Icons -->
+  <link rel="icon" href="./favicon.ico" sizes="any" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./favicon-192x192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="FigCN" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:url" content="https://figcn.rainforest.org.cn/help.html" />
+  <meta property="og:title" content="FigCN 使用帮助与常见问题排查指南" />
+  <meta property="og:description" content="macOS / Windows 安装配置、本地证书信任、上游代理冲突处理、Figma 汉化不生效排查与隐私安全说明。" />
+  <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="FigCN 使用帮助与常见问题排查指南" />
+  <meta name="twitter:description" content="macOS / Windows 安装配置、本地证书信任、上游代理冲突处理与 Figma 汉化不生效排查。" />
+  <meta name="twitter:image" content="https://figcn.rainforest.org.cn/preview.png" />
+
+  <link rel="stylesheet" href="./style.css" />
+
+  <!-- Structured Data (JSON-LD) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "FigCN 首页",
+            "item": "https://figcn.rainforest.org.cn/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "使用帮助与常见问题排查",
+            "item": "https://figcn.rainforest.org.cn/help.html"
+          }
+        ]
+      },
+      {
+        "@type": "TechArticle",
+        "headline": "FigCN 使用帮助与常见问题排查指南",
+        "description": "新版原生 FigCN（Figma 汉化代理助手）的功能说明、macOS/Windows 安装步骤、上游代理配置与常见问题排查。",
+        "url": "https://figcn.rainforest.org.cn/help.html",
+        "inLanguage": "zh-CN",
+        "dateModified": "2026-12-15",
+        "author": {
+          "@type": "Person",
+          "name": "kailous",
+          "url": "https://github.com/kailous"
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": "FigCN",
+          "url": "https://figcn.rainforest.org.cn/"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "启动代理后 Figma 还是英文怎么办？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "先完全退出 Figma（macOS 按 Cmd+Q，Windows 从托盘彻底退出），在 FigCN 点击「清理 Figma 缓存」，启动代理后再重新打开 Figma 即可。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "打开 Figma 提示「您的连接不是私密连接」怎么办？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "请确认已经在 FigCN 面板中点击过「安装证书」（且顶部红色未信任横幅已消失），然后彻底重启 Figma 客户端。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "退出 FigCN 后上不了网怎么办？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "重新打开 FigCN，点击「恢复系统代理」（或顶部遗留恢复横幅中的「立即恢复」）即可一键还原系统原有网络设置。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "macOS 提示「已损坏，无法打开」或「无法验证开发者」怎么办？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "将 FigCN.app 拖入「应用程序」文件夹后，在终端执行 xattr -cr /Applications/FigCN.app 移除系统隔离标记即可正常打开；也可在系统设置「隐私与安全性」中点击仍要打开。"
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    .doc-shell {
+      display: grid;
+      grid-template-columns: 220px minmax(0, 1fr);
+      gap: 48px;
+      padding: 56px 0 96px;
+      align-items: start;
+    }
+
+    .doc-toc {
+      position: sticky;
+      top: 92px;
+      padding: 18px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .doc-toc-title {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .doc-toc nav {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .doc-toc a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13.5px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      transition: color 0.18s ease, background 0.18s ease;
+    }
+
+    .doc-toc a:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .doc-article {
+      min-width: 0;
+    }
+
+    .doc-breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .doc-breadcrumb a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    .doc-breadcrumb a:hover {
+      color: var(--text);
+    }
+
+    .doc-hero {
+      padding-bottom: 28px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 36px;
+    }
+
+    .doc-hero h1 {
+      font-size: clamp(28px, 4vw, 40px);
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+      margin-bottom: 12px;
+    }
+
+    .doc-hero p {
+      color: var(--muted);
+      font-size: 15.5px;
+      max-width: 680px;
+    }
+
+    .doc-section {
+      margin-bottom: 44px;
+      scroll-margin-top: 88px;
+    }
+
+    .doc-section h2 {
+      font-size: 22px;
+      letter-spacing: -0.015em;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .doc-section h3 {
+      font-size: 16.5px;
+      margin: 22px 0 10px;
+      color: var(--text);
+    }
+
+    .doc-section p,
+    .doc-section li {
+      color: #c7cbd4;
+      font-size: 14.8px;
+      line-height: 1.75;
+    }
+
+    .doc-section ul,
+    .doc-section ol {
+      padding-left: 20px;
+      margin: 10px 0 14px;
+    }
+
+    .doc-section li {
+      margin-bottom: 8px;
+    }
+
+    .doc-section strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .doc-section code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.07);
+      color: #e5e7eb;
+    }
+
+    .doc-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      margin: 14px 0;
+    }
+
+    .doc-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14.5px;
+    }
+
+    .doc-table th,
+    .doc-table td {
+      text-align: left;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .doc-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .doc-table th {
+      color: var(--text);
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .doc-table td {
+      color: #c7cbd4;
+    }
+
+    .doc-callout {
+      padding: 16px 18px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      margin: 16px 0;
+    }
+
+    .doc-cta {
+      margin-top: 48px;
+      padding: 26px;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .doc-cta h3 {
+      margin: 0 0 4px;
+      font-size: 17px;
+    }
+
+    .doc-cta p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .doc-cta-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 860px) {
+      .doc-shell {
+        grid-template-columns: 1fr;
+        gap: 24px;
+        padding: 32px 0 72px;
+      }
+
+      .doc-toc {
+        position: static;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="./" class="brand">
+        <img src="./icon.svg" alt="FigCN Logo" />
+        <span>FigCN</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="./#features">核心特性</a>
+        <a href="./#usage">快速上手</a>
+        <a href="./help.html" aria-current="page">使用帮助</a>
+        <a href="https://github.com/kailous/FigCN" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="doc-shell">
+      <aside class="doc-toc" aria-label="文档目录">
+        <div class="doc-toc-title">目录导航</div>
+        <nav>
+          <a href="#intro">1. 项目简介与原理</a>
+          <a href="#requirements">2. 系统要求</a>
+          <a href="#install">3. 安装与首次使用</a>
+          <a href="#controls">4. 控制面板功能说明</a>
+          <a href="#faq">5. 常见问题排查</a>
+          <a href="#privacy">6. 隐私与安全说明</a>
+        </nav>
+      </aside>
+
+      <article class="doc-article">
+        <div class="doc-breadcrumb">
+          <a href="./">首页</a>
+          <span aria-hidden="true">/</span>
+          <span>使用帮助与排查指南</span>
+        </div>
+
+        <div class="doc-hero">
+          <h1>FigCN 使用帮助与常见问题排查</h1>
+          <p>本文档详细介绍新版原生 <strong>FigCN（Figma 中文汉化代理助手）</strong> 的工作原理、macOS / Windows 安装配置步骤、上游代理兼容方案以及常见问题排查方法。</p>
+        </div>
+
+        <section id="intro" class="doc-section">
+          <h2>1. 项目简介与汉化原理</h2>
+          <ul>
+            <li><strong>核心原理</strong>：FigCN 通过轻量级 Rust 内核（<code>figcn-core</code>）监听本地代理，仅对 <code>www.figma.com</code> 的英文语言包资源（<code>figma_app-*.min.en.json(.br)</code>）进行拦截并替换为社区维护的中文语言包，其余域名流量全部直接 TCP 隧道透传。</li>
+            <li><strong>零修改官方客户端</strong>：不篡改官方安装包、不装浏览器插件，Figma 每次升级后无需等待汉化补丁即可自动同步最新中文界面。</li>
+            <li><strong>双端原生外壳</strong>：
+              <ul>
+                <li><strong>macOS</strong>：SwiftUI + 原生 <code>NSPopover</code> 菜单栏应用（macOS 13+，打包体积约 3.9 MB）。</li>
+                <li><strong>Windows</strong>：C# WPF + .NET 8 系统托盘应用（Windows 10/11）。</li>
+              </ul>
+            </li>
+          </ul>
+        </section>
+
+        <section id="requirements" class="doc-section">
+          <h2>2. 系统要求</h2>
+          <div class="doc-table-wrap">
+            <table class="doc-table">
+              <thead>
+                <tr>
+                  <th>平台</th>
+                  <th>最低系统要求</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>macOS</strong></td>
+                  <td>macOS 13.0 (Ventura) 及以上（支持 Apple Silicon 与 Intel）</td>
+                </tr>
+                <tr>
+                  <td><strong>Windows</strong></td>
+                  <td>Windows 10 / 11（需安装 .NET 8 Desktop Runtime，或使用独立发布包）</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="install" class="doc-section">
+          <h2>3. 安装与首次使用</h2>
+
+          <h3>macOS 安装步骤</h3>
+          <ol>
+            <li>前往 <a class="inline-link" href="./">官网首页</a> 或 <a class="inline-link" href="https://github.com/kailous/FigCN/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a> 下载 <code>FigCN-mac-arm64.zip</code>，解压后将 <code>FigCN.app</code> 拖入「应用程序（<code>/Applications</code>）」文件夹。</li>
+            <li>首次打开若提示「已损坏，无法打开」或「无法验证开发者」，打开终端执行下方命令移除系统隔离标记即可：
+              <div class="cmd-box">
+                <code>xattr -cr /Applications/FigCN.app</code>
+                <button type="button" class="cmd-copy-btn" data-copy="xattr -cr /Applications/FigCN.app">复制命令</button>
+              </div>
+              若仅提示「无法验证开发者」，也可前往「系统设置 → 隐私与安全性」点击「仍要打开」。
+            </li>
+            <li>点击顶部菜单栏 FigCN 图标打开控制面板：
+              <ul>
+                <li>若顶部提示根证书未受信任，先点击 <strong>安装证书</strong>（会写入系统钥匙串并设为始终信任）。</li>
+                <li>如果本机正在使用代理工具（如 Clash、Surge、Mihomo 等），勾选 <strong>使用上游代理</strong> 并点击 <strong>侦测</strong>。</li>
+                <li>点击 <strong>启动汉化代理</strong>：首次启动会弹出一次管理员密码授权，用于安装白名单系统代理辅助工具（<code>/Library/Application Support/FigCN/figcn-proxy-helper</code>），之后启停代理与恢复网络均免密。</li>
+              </ul>
+            </li>
+          </ol>
+
+          <h3>Windows 安装步骤</h3>
+          <ol>
+            <li>下载并解压 Windows 测试版压缩包 <code>FigCN-win-x64.zip</code>，运行 <code>FigCN.exe</code>。</li>
+            <li>首次使用点击 <strong>安装证书</strong>，程序会通过系统 <code>X509Store</code> 将 <code>figcn-ca.cer</code> 导入当前用户的「受信任的根证书颁发机构」（通常无需 UAC 提权）。</li>
+            <li>如有使用其他代理工具，勾选 <strong>使用上游代理</strong> 并点击 <strong>侦测</strong>，随后点击 <strong>启动汉化代理</strong>。</li>
+          </ol>
+        </section>
+
+        <section id="controls" class="doc-section">
+          <h2>4. 控制面板功能说明</h2>
+
+          <h3>4.1 代理控制与状态恢复</h3>
+          <ul>
+            <li><strong>启动汉化代理</strong>：启动 <code>figcn-core</code> 并等待端口就绪（<code>[FigCN] READY</code>）后，自动备份当前系统代理并切换至本地监听地址（默认 <code>127.0.0.1:8080</code>）。</li>
+            <li><strong>停止代理并恢复网络</strong>：停止代理内核，并按此前备份精确还原系统代理设置（包括原有 HTTP/HTTPS 代理或 PAC）。</li>
+            <li><strong>异常退出恢复</strong>：若软件意外崩溃或被强杀，下次打开检测到遗留备份时，顶部会弹出提醒横幅，点击 <strong>立即恢复</strong> 即可一键还原网络。</li>
+          </ul>
+
+          <h3>4.2 上游代理与冲突防护</h3>
+          <ul>
+            <li>支持协议：<code>http://</code>、<code>https://</code>、<code>socks5://</code>、<code>socks4://</code>（支持带账号密码的代理地址）。</li>
+            <li><strong>自动侦测</strong>：优先读取系统代理设置，其次并发探测常见本地代理端口（<code>7890</code>、<code>7897</code>、<code>8889</code>、<code>1080</code>、<code>8001</code>），并自动过滤自身监听端口（含 <code>127.0.0.1</code>、<code>localhost</code>、<code>::1</code>），防止循环代理死循环。</li>
+            <li><strong>被其他工具接管提示（macOS）</strong>：运行期间若检测到 Clash/Surge 等工具改写了系统代理，状态栏会提示「系统代理已被其他工具接管」，点击 <strong>重新接管</strong> 即可一键切回。</li>
+          </ul>
+
+          <h3>4.3 语言包缓存策略（本地优先）</h3>
+          <ul>
+            <li><strong>启动后台预热</strong>：代理启动后在后台异步校验并更新 <code>~/.figcn/cache/zh.json</code>（写入前执行 JSON 合法性校验），不阻塞端口启动。</li>
+            <li><strong>本地优先 + 307 兜底</strong>：命中 Figma 语言包请求时毫秒级返回本地缓存并静默更新；若无缓存且拉取失败则回退 <code>HTTP 307</code> 重定向。</li>
+            <li>点击 <strong>更新语言包</strong> 可随时手动强制拉取最新中文语言包。</li>
+          </ul>
+
+          <h3>4.4 证书与 Figma 缓存清理</h3>
+          <ul>
+            <li><strong>安装 / 重装证书</strong>：调用 <code>figcn-core init-ca</code> 生成 <code>~/.figcn/ca/figcn-ca.cer</code> 并导入系统信任库。</li>
+            <li><strong>清理 Figma 缓存</strong>：一键清理 Figma 桌面端 <code>DesktopProfile</code> 下的 <code>Cache</code> 与 <code>Code Cache</code> 目录，避免旧的英文缓存阻挡汉化生效。</li>
+          </ul>
+        </section>
+
+        <section id="faq" class="doc-section">
+          <h2>5. 常见问题排查 FAQ</h2>
+          <div class="faq-clean">
+            <details open>
+              <summary>Q1：启动代理后 Figma 还是英文怎么办？</summary>
+              <p>1. 先<strong>完全退出 Figma</strong>（macOS 按 <code>Cmd + Q</code>，Windows 从系统托盘彻底退出）。<br />
+                 2. 在 FigCN 面板中点击 <strong>清理 Figma 缓存</strong>。<br />
+                 3. 展开 FigCN 面板底部的 <strong>查看日志</strong>，启动代理后重新打开 Figma，观察是否出现 <code>[FigCN] 命中(cache/remote): ...</code>。<br />
+                 4. 若日志出现 <code>[FigCN] 未命中规则的英文资源: ...</code>，说明 Figma 更新了资源路径，欢迎将该日志提交到 <a class="inline-link" href="https://github.com/kailous/FigCN/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>。</p>
+            </details>
+            <details>
+              <summary>Q2：打开 Figma 提示「您的连接不是私密连接」怎么办？</summary>
+              <p>请确认已经在 FigCN 面板中点击过 <strong>安装证书</strong>（且顶部红色未信任横幅已消失），然后彻底退出并重启 Figma 客户端即可。</p>
+            </details>
+            <details>
+              <summary>Q3：退出 FigCN 后上不了网怎么办？</summary>
+              <p>重新打开 FigCN，点击 <strong>恢复系统代理</strong>（或顶部遗留恢复横幅中的 <strong>立即恢复</strong>），系统网络设置会立即还原为启动 FigCN 前的状态。</p>
+            </details>
+            <details>
+              <summary>Q4：macOS 首次打开提示「已损坏，无法打开」怎么办？</summary>
+              <p>由于个人开源工具未购买 Apple 商业开发者签名，macOS 会给从浏览器下载的压缩包打上隔离属性。将 <code>FigCN.app</code> 移入「应用程序」后在终端执行下方命令即可：</p>
+              <div class="cmd-box">
+                <code>xattr -cr /Applications/FigCN.app</code>
+                <button type="button" class="cmd-copy-btn" data-copy="xattr -cr /Applications/FigCN.app">复制命令</button>
+              </div>
+            </details>
+          </div>
+        </section>
+
+        <section id="privacy" class="doc-section">
+          <h2>6. 隐私与安全说明</h2>
+          <div class="doc-callout">
+            <ul>
+              <li>所有代理与语言包替换均在<strong>你的本机</strong>完成，FigCN 不会向任何第三方服务器上传你的账号、设计稿或网络请求数据。</li>
+              <li><code>figcn-core</code> 仅对 <code>www.figma.com</code> 发起选择性 TLS 解密以替换语言包，其他所有网站的 HTTPS 流量均直接 TCP 透传，不经过解密。</li>
+              <li>项目代码完全开源透明，可随时在 <a class="inline-link" href="https://github.com/kailous/FigCN" target="_blank" rel="noopener noreferrer">GitHub 仓库</a> 审查源码或自行编译。</li>
+            </ul>
+          </div>
+        </section>
+
+        <div class="doc-cta">
+          <div>
+            <h3>准备好体验全中文 Figma 了吗？</h3>
+            <p>返回首页下载最新版 FigCN，或前往 GitHub 提交问题反馈。</p>
+          </div>
+          <div class="doc-cta-actions">
+            <a class="btn btn-white" href="./">返回首页下载</a>
+            <a class="btn btn-ghost" href="https://github.com/kailous/FigCN/issues" target="_blank" rel="noopener noreferrer">提交反馈 →</a>
+          </div>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <footer class="container">
+    <span>FigCN · 开源 Figma 汉化代理助手 · 致谢 <a href="https://github.com/Zombie7921/FigCN" target="_blank" rel="noopener noreferrer">@Zombie7921</a> 提供的端口识别与信号处理参考</span>
+    <span>
+      <a href="./">官网首页</a> ·
+      <a href="https://github.com/kailous/FigCN" target="_blank" rel="noopener noreferrer">GitHub</a> ·
+      <a href="https://github.com/kailous/FigCN/issues" target="_blank" rel="noopener noreferrer">问题反馈</a>
+    </span>
+  </footer>
+
+  <script>
+    document.querySelectorAll(".cmd-copy-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const text = btn.getAttribute("data-copy") || "";
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+          const original = btn.textContent;
+          btn.textContent = "已复制 ✓";
+          btn.classList.add("copied");
+          setTimeout(() => {
+            btn.textContent = original;
+            btn.classList.remove("copied");
+          }, 2000);
+        } catch {
+          btn.textContent = "请手动复制";
+        }
+      });
+    });
+  </script>
+</body>
+</html>

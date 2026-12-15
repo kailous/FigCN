@@ -12,5 +12,5 @@
 - 官网首页：https://figcn.rainforest.org.cn/
 - GitHub 仓库：https://github.com/kailous/FigCN
 - 最新版本下载：https://github.com/kailous/FigCN/releases/latest
-- 完整使用帮助与排查指南：https://github.com/kailous/FigCN/blob/main/docs/HELP.md
+- 完整使用帮助与排查指南：https://figcn.rainforest.org.cn/help.html
 - 问题反馈：https://github.com/kailous/FigCN/issues
