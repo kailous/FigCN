@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Figma 国内打开很慢、图片加载不出来怎么办？2026 免改 hosts 加速方案 — FigCN</title>
+  <meta name="description" content="国内访问 Figma 卡顿、画布一直转圈或图片加载失败？本文对比修改 hosts、传统代理与 FigCN 3.0 免改 hosts 双路智能加速方案，通过多源 DoH 自动测速优选节点，兼容 Clash/Surge，macOS 与 Windows 开箱即用。" />
+  <meta name="keywords" content="Figma 打开很慢,Figma 国内加速,Figma 图片加载不出来,Figma 免改 hosts,Figma 加速工具,Figma 卡顿怎么办,FigCN 3.0" />
+  <meta name="author" content="kailous" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <meta name="theme-color" content="#08090c" />
+  <meta name="color-scheme" content="dark" />
+  <link rel="canonical" href="https://figcn.rainforest.org.cn/figma-slow-fix.html" />
+  <link rel="alternate" hreflang="zh-CN" href="https://figcn.rainforest.org.cn/figma-slow-fix.html" />
+  <link rel="alternate" hreflang="x-default" href="https://figcn.rainforest.org.cn/figma-slow-fix.html" />
+
+  <link rel="icon" href="./favicon.ico" sizes="any" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./favicon-192x192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="FigCN" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:url" content="https://figcn.rainforest.org.cn/figma-slow-fix.html" />
+  <meta property="og:title" content="Figma 国内打开很慢、图片加载不出来？免改 hosts 双路智能加速指南" />
+  <meta property="og:description" content="不改系统 hosts、不触发杀软拦截，用 FigCN 3.0 多源 DoH 双路择优加速解决 Figma 卡顿与加载慢问题。" />
+  <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
+
+  <link rel="stylesheet" href="./style.css" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "FigCN 首页", "item": "https://figcn.rainforest.org.cn/" },
+          { "@type": "ListItem", "position": 2, "name": "Figma 国内加速指南", "item": "https://figcn.rainforest.org.cn/figma-slow-fix.html" }
+        ]
+      },
+      {
+        "@type": "Article",
+        "headline": "Figma 国内打开很慢、图片加载不出来怎么办？2026 免改 hosts 加速方案",
+        "description": "解析国内访问 Figma 卡顿与资源加载失败的原因，介绍免修改系统 hosts 的多源 DoH 双路智能加速方案。",
+        "url": "https://figcn.rainforest.org.cn/figma-slow-fix.html",
+        "inLanguage": "zh-CN",
+        "datePublished": "2026-12-18",
+        "dateModified": "2026-12-18",
+        "author": { "@type": "Person", "name": "kailous", "url": "https://github.com/kailous" },
+        "publisher": { "@type": "Organization", "name": "FigCN", "url": "https://figcn.rainforest.org.cn/" }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "为什么国内打开 Figma 经常转圈或图片加载失败？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Figma 的静态资源、缩略图和画布数据分布在多个海外 CDN 域名上。国内默认 DNS 解析经常把这些域名指到高延迟或丢包严重的节点，导致客户端能打开但画布或图片一直加载不出来。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "FigCN 3.0 的智能加速会修改系统 hosts 文件吗？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "不会。FigCN 3.0 在本地代理内核的虚拟路由层完成 DoH 优选节点测速与转发，完全不写入系统 hosts 文件、不触发杀毒软件拦截，退出软件即自动恢复系统原有网络。"
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    .guide-wrap { max-width: 820px; margin: 0 auto; padding: 56px 0 96px; }
+    .doc-breadcrumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+    .doc-breadcrumb a { color: var(--muted); text-decoration: none; }
+    .doc-breadcrumb a:hover { color: var(--text); }
+    .guide-hero { padding-bottom: 28px; border-bottom: 1px solid var(--border); margin-bottom: 36px; }
+    .guide-hero h1 { font-size: clamp(26px, 4vw, 38px); line-height: 1.24; letter-spacing: -0.025em; margin-bottom: 14px; }
+    .guide-hero p { color: var(--muted); font-size: 15.5px; line-height: 1.75; }
+    .guide-section { margin-bottom: 40px; }
+    .guide-section h2 { font-size: 22px; margin-bottom: 14px; }
+    .guide-section p, .guide-section li { color: #c7cbd4; font-size: 15px; line-height: 1.8; }
+    .guide-section ul, .guide-section ol { padding-left: 20px; margin: 10px 0 14px; }
+    .guide-section li { margin-bottom: 8px; }
+    .guide-section strong { color: var(--text); }
+    .guide-section code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,0.07); color: #e5e7eb; }
+    .guide-card { padding: 22px 24px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); margin: 18px 0; }
+    .guide-cta { margin-top: 44px; padding: 26px; border-radius: 18px; border: 1px solid rgba(52,211,153,0.35); background: rgba(52,211,153,0.045); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+    .guide-cta h3 { margin: 0 0 6px; font-size: 18px; }
+    .guide-cta p { margin: 0; color: var(--muted); font-size: 14px; }
+    .guide-cta-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .related-links { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border); font-size: 14px; color: var(--muted); }
+    .related-links a { margin-right: 16px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="./" class="brand"><img src="./icon.svg" alt="FigCN Logo" /><span>FigCN</span></a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="./#features">核心特性</a>
+        <a href="./compare.html">方案对比</a>
+        <a href="./help.html">使用帮助</a>
+        <a href="./changelog.html">更新日志</a>
+        <a href="https://github.com/kailous/FigCN" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="guide-wrap">
+      <div class="doc-breadcrumb">
+        <a href="./">首页</a><span aria-hidden="true">/</span><span>Figma 国内加速指南</span>
+      </div>
+
+      <div class="guide-hero">
+        <h1>Figma 国内打开很慢、图片加载不出来怎么办？免改 hosts 双路加速方案</h1>
+        <p>很多国内设计师打开 Figma 时会遇到界面一直转圈、大画布同步卡顿或缩略图裂开。传统修改系统 <code>hosts</code> 的办法既麻烦又容易失效，本文介绍更优雅的 <strong>免改 hosts 双路智能加速</strong> 思路。</p>
+      </div>
+
+      <section class="guide-section">
+        <h2>为什么国内访问 Figma 经常卡顿？</h2>
+        <p>Figma 并不是单一域名服务，它的主站、静态脚本、组件缩略图与实时协作数据分布在多个海外 CDN 边缘域名上。国内运营商的默认 DNS 解析经常将部分域名指向高延迟或丢包严重的海外节点，从而导致：</p>
+        <ul>
+          <li>能登录进入列表页，但打开具体设计稿时一直转圈；</li>
+          <li>画布能打开，但里面的图片素材或插件图标加载不出来；</li>
+          <li>即使开了常规代理，如果代理节点晚高峰拥堵，反而比优选直连还慢。</li>
+        </ul>
+      </section>
+
+      <section class="guide-section">
+        <h2>为什么不推荐手动改系统 hosts 文件？</h2>
+        <div class="guide-card">
+          <ul>
+            <li><strong>IP 经常失效</strong>：海外 CDN 边缘 IP 会动态轮换，隔几周就得重新测速、重新改 <code>hosts</code>。</li>
+            <li><strong>权限与杀软麻烦</strong>：在 Windows 上改系统 <code>hosts</code> 经常需要管理员权限，还容易触发安全软件拦截或还原。</li>
+            <li><strong>容易遗忘导致异常</strong>：旧 IP 失效后忘记清理，反而会让原本能正常打开的 Figma 彻底连不上。</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="guide-section">
+        <h2>更省心的方案：FigCN 3.0 免改 hosts 双路智能加速</h2>
+        <p><strong>FigCN 3.0</strong> 在本地 Rust 代理内核的虚拟路由层内置了智能加速模块，在顺手完成官方原版 Figma 汉化的同时，自动解决国内加载慢问题：</p>
+        <ol>
+          <li><strong>多源 DoH 自动发现节点并并发测速</strong>：启动时自动探测 Figma 核心域名的可用边缘节点，选出延迟最低的一组，完全不写入系统 <code>hosts</code> 文件。</li>
+          <li><strong>直连 vs 上游代理双路择优</strong>：如果你本机同时开着 Clash、Surge 等代理工具，勾选「使用上游代理」后，FigCN 会自动对比「优选直连」和「上游代理」的速度——<strong>按域名哪边快走哪边，单侧失败自动无缝回退</strong>。</li>
+          <li><strong>只服务 Figma，退出即恢复</strong>：其余所有网站与软件的流量全部直连透传，关闭 FigCN 自动还原系统原有网络设置。</li>
+        </ol>
+      </section>
+
+      <div class="guide-cta">
+        <div>
+          <h3>4.4 MB 免费开源，一站搞定 Figma 汉化 + 智能加速</h3>
+          <p>支持 macOS 13+ 与 Windows 10/11，零修改官方原版客户端。</p>
+        </div>
+        <div class="guide-cta-actions">
+          <a class="btn btn-white" href="./">前往首页下载 v3.0.1</a>
+          <a class="btn btn-ghost" href="./help.html">查看配置帮助 →</a>
+        </div>
+      </div>
+
+      <div class="related-links">
+        相关指南：
+        <a class="inline-link" href="./figma-chinese-fonts.html">Figma 中文字体显示英文怎么办？</a>
+        <a class="inline-link" href="./figma-version-outdated.html">Figma 汉化版提示「版本太低」怎么办？</a>
+        <a class="inline-link" href="./compare.html">三种 Figma 汉化方案客观对比</a>
+      </div>
+    </article>
+  </main>
+
+  <footer class="container">
+    <span>FigCN · 开源 Figma 汉化与加速助手</span>
+    <span>
+      <a href="./">官网首页</a> ·
+      <a href="./compare.html">方案对比</a> ·
+      <a href="./help.html">使用帮助</a> ·
+      <a href="./changelog.html">更新日志</a> ·
+      <a href="https://github.com/kailous/FigCN" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </span>
+  </footer>
+</body>
+</html>
