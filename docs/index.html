@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigCN — Figma 中文汉化工具 | 零修改官方客户端，支持 macOS &amp; Windows</title>
+  <title>FigCN — Figma 中文汉化与智能加速工具 | 零修改官方客户端，支持 macOS &amp; Windows</title>
   <meta name="description" content="FigCN 3.0 是免费开源的 Figma 中文汉化与智能加速助手，无需修改官方客户端或安装浏览器插件，内置双路优选加速、中文搜插件、中文字体悬浮中文提示与收藏、UI3 图标快捷栏，支持 macOS 与 Windows。" />
-  <meta name="keywords" content="FigCN,Figma 汉化,Figma 中文版,Figma 中文,Figma 客户端汉化,Figma 桌面端汉化,Figma 汉化工具,Figma macOS 中文,Figma Windows 中文,Figma 汉化代理,Figma 汉化插件替代" />
+  <meta name="keywords" content="FigCN,Figma 汉化,Figma 中文版,Figma 加速,Figma 打不开,Figma 客户端汉化,Figma 桌面端汉化,Figma 汉化工具,Figma macOS 中文,Figma Windows 中文,Figma 中文字体,Figma 中文搜插件,Figma 汉化插件替代" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <meta name="baidu-site-verification" content="codeva-IXmUz2urt6" />
@@ -27,8 +27,8 @@
   <meta property="og:site_name" content="FigCN" />
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/" />
-  <meta property="og:title" content="FigCN — Figma 中文汉化工具，零修改官方客户端" />
-  <meta property="og:description" content="不用改客户端，不装浏览器插件。支持 macOS 与 Windows，Figma 网页版与官方桌面客户端随官方更新自动保持最新中文界面。" />
+  <meta property="og:title" content="FigCN 3.0 — Figma 中文汉化与智能加速工具，零修改官方客户端" />
+  <meta property="og:description" content="不用改客户端，不装浏览器插件。集全中文界面、免改 hosts 双路智能加速、中文搜插件、中文字体气泡与 UI3 快捷栏于一身，支持 macOS 与 Windows。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
   <meta property="og:image:width" content="2032" />
   <meta property="og:image:height" content="1167" />
@@ -36,8 +36,8 @@
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="FigCN — Figma 中文汉化工具，零修改官方客户端" />
-  <meta name="twitter:description" content="不用改客户端，不装浏览器插件。支持 macOS 与 Windows，Figma 网页版与官方桌面客户端随官方更新自动保持最新中文界面。" />
+  <meta name="twitter:title" content="FigCN 3.0 — Figma 中文汉化与智能加速工具，零修改官方客户端" />
+  <meta name="twitter:description" content="不用改客户端，不装浏览器插件。集全中文界面、免改 hosts 双路智能加速、中文搜插件、中文字体气泡与 UI3 快捷栏于一身，支持 macOS 与 Windows。" />
   <meta name="twitter:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
   <link rel="stylesheet" href="./style.css" />
@@ -85,6 +85,14 @@
         "@type": "FAQPage",
         "@id": "https://figcn.rainforest.org.cn/#faq",
         "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "「Figma 智能加速」会修改系统的 hosts 文件吗？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "不会。FigCN 3.0 的智能加速完全运行在本地代理内核的虚拟路由层，不写入系统 hosts、不触发杀软拦截、退出即恢复；若同时开启上游代理，还会自动对比直连与代理延迟，按域名走更快的一侧。"
+            }
+          },
           {
             "@type": "Question",
             "name": "为什么打开 Figma 后还是英文？",
@@ -140,9 +148,9 @@
       </a>
       <nav class="nav-links" aria-label="主导航">
         <a href="#features">核心特性</a>
-        <a href="#usage">快速上手</a>
-        <a href="#faq">常见问题</a>
+        <a href="./compare.html">方案对比</a>
         <a href="./help.html">使用帮助</a>
+        <a href="./changelog.html">更新日志</a>
         <a href="https://github.com/kailous/FigCN" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
     </div>
@@ -268,6 +276,58 @@
       </div>
     </section>
 
+    <section id="compare">
+      <div class="section-intro">
+        <div class="section-kicker">Comparison</div>
+        <h2>三种 Figma 汉化方案对比</h2>
+        <p>为什么越来越多设计师从客户端补丁与浏览器插件转向 FigCN？<a class="inline-link" href="./compare.html">查看完整深度对比 →</a></p>
+      </div>
+      <div class="compare-table-wrap">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>对比维度</th>
+              <th class="col-highlight">FigCN 3.0（本地代理）</th>
+              <th>传统客户端汉化补丁</th>
+              <th>浏览器汉化插件</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>支持范围</strong></td>
+              <td class="col-highlight"><span class="cmp-good">✓</span> 官方桌面客户端 + 网页版全支持</td>
+              <td>仅限桌面端</td>
+              <td>仅限浏览器网页版</td>
+            </tr>
+            <tr>
+              <td><strong>官方更新后是否失效</strong></td>
+              <td class="col-highlight"><span class="cmp-good">✓</span> 自动同步，无需等补丁</td>
+              <td>每次更新大概率失效</td>
+              <td>偶尔受改版影响</td>
+            </tr>
+            <tr>
+              <td><strong>是否修改官方客户端</strong></td>
+              <td class="col-highlight"><span class="cmp-good">✓</span> 零修改，原版无损</td>
+              <td>需覆盖/篡改客户端文件</td>
+              <td>不修改客户端</td>
+            </tr>
+            <tr>
+              <td><strong>网络加速与效率增强</strong></td>
+              <td class="col-highlight"><span class="cmp-good">✓</span> 免改 hosts 双路加速 + 字体/插件增强</td>
+              <td>无</td>
+              <td>仅基础翻译，无网络加速</td>
+            </tr>
+            <tr>
+              <td><strong>系统平台与体积</strong></td>
+              <td class="col-highlight"><span class="cmp-good">✓</span> macOS / Windows 原生（4.4 MB）</td>
+              <td>多为特定系统安装包</td>
+              <td>依赖浏览器扩展</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <section id="usage">
       <div class="section-intro">
         <div class="section-kicker">Quick Start</div>
@@ -337,7 +397,9 @@
     <span>FigCN · 开源 Figma 汉化与加速助手 · 致谢 <a href="https://github.com/Zombie7921/FigCN" target="_blank" rel="noopener">@Zombie7921</a> 与 <a href="https://github.com/Moonvy/Figma-Net-OK" target="_blank" rel="noopener">Moonvy/Figma-Net-OK</a></span>
     <span>
       <a href="https://github.com/kailous/FigCN" target="_blank" rel="noopener noreferrer">GitHub</a> ·
+      <a href="./compare.html">方案对比</a> ·
       <a href="./help.html">使用帮助</a> ·
+      <a href="./changelog.html">更新日志</a> ·
       <a href="https://github.com/kailous/FigCN/issues" target="_blank" rel="noopener noreferrer">问题反馈</a>
     </span>
   </footer>

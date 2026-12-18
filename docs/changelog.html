@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FigCN 更新日志 — 最新版本 v3.0.1 下载与功能迭代记录</title>
+  <meta name="description" content="查看 FigCN（Figma 中文汉化与智能加速助手）完整版本更新日志：v3.0.1 修复 Windows 内核打包，v3.0.0 新增免改 hosts 双路智能加速、中文搜插件、中文字体气泡与 UI3 图标快捷栏。" />
+  <meta name="keywords" content="FigCN 更新日志,FigCN 3.0,FigCN 下载,Figma 汉化最新版本,Figma 智能加速,Figma 中文搜插件,Figma UI3" />
+  <meta name="author" content="kailous" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <meta name="theme-color" content="#08090c" />
+  <meta name="color-scheme" content="dark" />
+  <link rel="canonical" href="https://figcn.rainforest.org.cn/changelog.html" />
+  <link rel="alternate" hreflang="zh-CN" href="https://figcn.rainforest.org.cn/changelog.html" />
+  <link rel="alternate" hreflang="x-default" href="https://figcn.rainforest.org.cn/changelog.html" />
+
+  <link rel="icon" href="./favicon.ico" sizes="any" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./favicon-192x192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="FigCN" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:url" content="https://figcn.rainforest.org.cn/changelog.html" />
+  <meta property="og:title" content="FigCN 更新日志 — v3.0.1 汉化 + 智能加速 + 效率增强" />
+  <meta property="og:description" content="记录 FigCN 从原生 2.0 架构重构到 3.0 智能双路加速与效率增强模块的每一次演进。" />
+  <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
+
+  <link rel="stylesheet" href="./style.css" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "FigCN 首页",
+            "item": "https://figcn.rainforest.org.cn/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "更新日志",
+            "item": "https://figcn.rainforest.org.cn/changelog.html"
+          }
+        ]
+      },
+      {
+        "@type": "WebPage",
+        "name": "FigCN 更新日志",
+        "url": "https://figcn.rainforest.org.cn/changelog.html",
+        "inLanguage": "zh-CN",
+        "dateModified": "2026-12-18"
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    .log-wrap {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 56px 0 96px;
+    }
+
+    .doc-breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .doc-breadcrumb a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    .doc-breadcrumb a:hover {
+      color: var(--text);
+    }
+
+    .log-hero {
+      padding-bottom: 28px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 36px;
+    }
+
+    .log-hero h1 {
+      font-size: clamp(28px, 4vw, 40px);
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+      margin-bottom: 12px;
+    }
+
+    .log-hero p {
+      color: var(--muted);
+      font-size: 15.5px;
+    }
+
+    .release-list {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .release-card {
+      padding: 24px 26px;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .release-card.latest {
+      border-color: rgba(52, 211, 153, 0.35);
+      background: rgba(52, 211, 153, 0.04);
+    }
+
+    .release-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .release-ver {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .release-ver h2 {
+      font-size: 20px;
+      margin: 0;
+    }
+
+    .badge-latest {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      color: var(--green);
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+    }
+
+    .release-date {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .release-card ul {
+      padding-left: 20px;
+      margin: 0;
+    }
+
+    .release-card li {
+      color: #c7cbd4;
+      font-size: 14.8px;
+      line-height: 1.75;
+      margin-bottom: 6px;
+    }
+
+    .release-card li strong {
+      color: var(--text);
+    }
+
+    .release-links {
+      margin-top: 16px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 13.5px;
+    }
+
+    @media (max-width: 768px) {
+      .log-wrap {
+        padding: 32px 0 72px;
+      }
+
+      .release-card {
+        padding: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="./" class="brand">
+        <img src="./icon.svg" alt="FigCN Logo" />
+        <span>FigCN</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="./#features">核心特性</a>
+        <a href="./compare.html">方案对比</a>
+        <a href="./help.html">使用帮助</a>
+        <a href="./changelog.html" aria-current="page">更新日志</a>
+        <a href="https://github.com/kailous/FigCN" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="log-wrap">
+      <div class="doc-breadcrumb">
+        <a href="./">首页</a>
+        <span aria-hidden="true">/</span>
+        <span>更新日志</span>
+      </div>
+
+      <div class="log-hero">
+        <h1>FigCN 更新日志</h1>
+        <p>持续迭代的开源 Figma 汉化与智能加速助手。你也可以前往 <a class="inline-link" href="https://github.com/kailous/FigCN/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a> 获取所有历史安装包。</p>
+      </div>
+
+      <div class="release-list">
+        <article class="release-card latest" id="v3.0.1">
+          <div class="release-head">
+            <div class="release-ver">
+              <h2>v3.0.1</h2>
+              <span class="badge-latest">最新版</span>
+            </div>
+            <time class="release-date" datetime="2026-12-15">2026-12-15</time>
+          </div>
+          <ul>
+            <li><strong>Windows 打包修复</strong>：确保 Windows 发布压缩包正确包含 <code>figcn-core.exe</code> 内核文件，开箱即用。</li>
+            <li>同步包含 FigCN 3.0 全部智能加速与效率增强模块。</li>
+          </ul>
+          <div class="release-links">
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v3.0.1/FigCN-mac-arm64.zip" download>下载 macOS 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v3.0.1/FigCN-win-x64.zip" download>下载 Windows 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/tag/v3.0.1" target="_blank" rel="noopener noreferrer">查看 Release 说明 →</a>
+          </div>
+        </article>
+
+        <article class="release-card" id="v3.0.0">
+          <div class="release-head">
+            <div class="release-ver">
+              <h2>v3.0.0</h2>
+            </div>
+            <time class="release-date" datetime="2026-12-15">2026-12-15</time>
+          </div>
+          <ul>
+            <li><strong>免改 hosts 智能双路加速</strong>：通过多源 DoH 自动发现 Figma 边缘节点并并发测速；同时开启上游代理时自动对比「优选直连 vs 代理」速度，按域名走更快的一侧，失败自动回退。</li>
+            <li><strong>三大效率增强模块</strong>：新增「中文搜插件」「中文字体悬浮中文气泡与收藏」「UI3 图标快捷操作栏」，支持独立开关。</li>
+            <li><strong>规则云端热更新</strong>：DOM 选择器与增强词典支持远程热更新，免重新发版即可适配 Figma 界面改版。</li>
+          </ul>
+        </article>
+
+        <article class="release-card" id="v2.0.3-beta">
+          <div class="release-head">
+            <div class="release-ver">
+              <h2>v2.0.2-beta ~ v2.0.3-beta</h2>
+            </div>
+            <time class="release-date" datetime="2026-12-14">2026-12-14</time>
+          </div>
+          <ul>
+            <li><strong>操作状态反馈横幅</strong>：为重装证书、更新语言包、清理缓存与恢复代理增加清晰的操作反馈提示。</li>
+            <li><strong>代理被接管实时提醒</strong>：macOS 运行期间若检测到 Clash / Surge 等工具接管系统代理，状态栏自动提醒并支持一键重新接管。</li>
+          </ul>
+        </article>
+
+        <article class="release-card" id="v2.0.0-beta">
+          <div class="release-head">
+            <div class="release-ver">
+              <h2>v2.0.0-beta（原生架构重构）</h2>
+            </div>
+            <time class="release-date" datetime="2026-11-30">2026-11-30</time>
+          </div>
+          <ul>
+            <li><strong>彻底移除 Electron 与 mitmproxy</strong>：全新 Rust 极简代理内核（<code>figcn-core</code>）搭配 macOS SwiftUI 与 Windows C# WPF (.NET 8) 双端原生外壳，包体积大幅瘦身至约 4 MB。</li>
+            <li><strong>选择性 TLS 拦截</strong>：仅解密 <code>www.figma.com</code> 语言包请求，其余网站流量直接 TCP 透传。</li>
+            <li><strong>macOS 首次授权后免密</strong>：内置白名单辅助工具 <code>figcn-proxy-helper</code>，后续启停代理与恢复网络无需重复输入密码。</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <footer class="container">
+    <span>FigCN · 开源 Figma 汉化与加速助手</span>
+    <span>
+      <a href="./">官网首页</a> ·
+      <a href="./compare.html">方案对比</a> ·
+      <a href="./help.html">使用帮助</a> ·
+      <a href="https://github.com/kailous/FigCN" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </span>
+  </footer>
+</body>
+</html>

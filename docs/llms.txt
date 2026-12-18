@@ -1,18 +1,19 @@
 # FigCN
 
-> 免费开源的原生轻量 Figma 中文汉化代理助手，无需修改官方客户端或安装浏览器插件，支持 Figma 网页版与 macOS / Windows 官方桌面端自动同步最新中文界面。
+> 免费开源的原生轻量 Figma 中文汉化与智能加速助手（v3.0.1），无需修改官方客户端或安装浏览器插件，支持 Figma 网页版与 macOS / Windows 官方桌面端自动同步最新中文界面。
 
 ## 核心特点
 - **零修改官方客户端**：不篡改官方安装包，不影响登录、云端同步与团队协作。
 - **网页版与桌面端全覆盖**：Figma 官方每次升级后自动保持最新中文界面，无需等待补丁。
-- **选择性 TLS 拦截**：基于 Rust 轻量内核（`figcn-core`），仅对 `www.figma.com` 的英文语言包进行本地替换，其余网站流量直接透传，支持自动侦测 Clash / Surge 等上游代理。
-- **Figma 智能加速（双路择优）**：通过多源 DoH 自动发现边缘节点并并发 TLS/HTTPS 测速，代理层虚拟路由免改系统 hosts；同时启用上游代理时自动对比直连与代理延迟，按域名走更快一侧并自动故障回退。
-- **模块化效率增强（规则远程热更新）**：独立开关支持中文搜插件、中文字体悬浮气泡与收藏、UI3 图标快捷操作栏，DOM 选择器与词典外置在 `https://figcn.rainforest.org.cn/enhance-rules.json`，免发版热更新。
-- **双端原生轻量化**：macOS 原生 SwiftUI 菜单栏应用（约 4.4 MB，首次授权后启停免密），Windows 原生 C# WPF (.NET 8) 托盘应用。
+- **免改 hosts 双路智能加速**：通过多源 DoH 自动发现 Figma 边缘节点并并发测速；同时开启上游代理时自动对比「优选直连 vs 代理」延迟，按域名走更快的一侧，失败自动回退。
+- **三大效率增强模块（云端热更新）**：中文搜插件、中文字体悬浮中文气泡与收藏、UI3 图标快捷操作栏。
+- **双端原生轻量化**：Rust 内核（`figcn-core`）+ macOS SwiftUI（约 4.4 MB，首次授权后启停免密）/ Windows C# WPF (.NET 8)。
 
 ## 重要链接
 - 官网首页：https://figcn.rainforest.org.cn/
+- Figma 汉化方案对比：https://figcn.rainforest.org.cn/compare.html
+- 使用帮助与排查指南：https://figcn.rainforest.org.cn/help.html
+- 更新日志：https://figcn.rainforest.org.cn/changelog.html
 - GitHub 仓库：https://github.com/kailous/FigCN
 - 最新版本下载：https://github.com/kailous/FigCN/releases/latest
-- 完整使用帮助与排查指南：https://figcn.rainforest.org.cn/help.html
 - 问题反馈：https://github.com/kailous/FigCN/issues
