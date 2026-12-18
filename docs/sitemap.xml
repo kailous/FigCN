@@ -4,30 +4,20 @@
   <url>
     <loc>https://figcn.rainforest.org.cn/</loc>
     <lastmod>2026-12-18</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
     <image:image>
       <image:loc>https://figcn.rainforest.org.cn/preview.png</image:loc>
-      <image:title>FigCN 汉化后的 Figma 官方桌面客户端中文界面</image:title>
-      <image:caption>零修改官方客户端，Figma 菜单、图层、变量与原型面板全中文化实拍</image:caption>
     </image:image>
   </url>
   <url>
     <loc>https://figcn.rainforest.org.cn/compare.html</loc>
     <lastmod>2026-12-18</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.9</priority>
   </url>
   <url>
     <loc>https://figcn.rainforest.org.cn/help.html</loc>
     <lastmod>2026-12-18</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://figcn.rainforest.org.cn/changelog.html</loc>
     <lastmod>2026-12-18</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
   </url>
 </urlset>
