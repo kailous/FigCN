@@ -69,16 +69,20 @@ if (kvCanvas && !prefersReducedMotion) {
   const heroSection = kvCanvas.closest(".hero-center");
   let width = 0;
   let height = 0;
-  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let isMobile = window.innerWidth <= 768;
+  let dpr = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 2);
   let pointer = { x: 0.5, y: 0.5, targetX: 0.5, targetY: 0.5 };
   let time = 0;
   let rafId = 0;
+  let lastFrame = 0;
+  let heroInView = true;
 
   function initFlowCanvas() {
     const rect = kvCanvas.getBoundingClientRect();
     width = Math.max(rect.width, 320);
     height = Math.max(rect.height, 420);
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    isMobile = window.innerWidth <= 768;
+    dpr = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     kvCanvas.width = Math.floor(width * dpr);
     kvCanvas.height = Math.floor(height * dpr);
     ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -99,9 +103,15 @@ if (kvCanvas && !prefersReducedMotion) {
     ctx.restore();
   }
 
-  function renderFlowGradient() {
+  function renderFlowGradient(now) {
     if (!ctx) return;
-    time += 0.0085;
+    if (document.hidden || !heroInView) return;
+    if (isMobile && now - lastFrame < 33) {
+      rafId = window.requestAnimationFrame(renderFlowGradient);
+      return;
+    }
+    lastFrame = now || 0;
+    time += isMobile ? 0.015 : 0.0085;
     pointer.x += (pointer.targetX - pointer.x) * 0.045;
     pointer.y += (pointer.targetY - pointer.y) * 0.045;
 
@@ -170,9 +180,15 @@ if (kvCanvas && !prefersReducedMotion) {
 
     ctx.globalCompositeOperation = "source-over";
 
-    if (!document.hidden) {
+    if (!document.hidden && heroInView) {
       rafId = window.requestAnimationFrame(renderFlowGradient);
     }
+  }
+
+  function startFlow() {
+    if (document.hidden || !heroInView) return;
+    window.cancelAnimationFrame(rafId);
+    rafId = window.requestAnimationFrame(renderFlowGradient);
   }
 
   heroSection?.addEventListener("mousemove", (e) => {
@@ -187,15 +203,28 @@ if (kvCanvas && !prefersReducedMotion) {
   });
 
   window.addEventListener("resize", initFlowCanvas);
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) {
-      window.cancelAnimationFrame(rafId);
-      rafId = window.requestAnimationFrame(renderFlowGradient);
-    }
-  });
+  document.addEventListener("visibilitychange", startFlow);
 
-  initFlowCanvas();
-  rafId = window.requestAnimationFrame(renderFlowGradient);
+  if (heroSection && "IntersectionObserver" in window) {
+    new IntersectionObserver(
+      (entries) => {
+        heroInView = entries[0]?.isIntersecting ?? true;
+        if (heroInView) startFlow();
+        else window.cancelAnimationFrame(rafId);
+      },
+      { threshold: 0 }
+    ).observe(heroSection);
+  }
+
+  const bootCanvas = () => {
+    initFlowCanvas();
+    startFlow();
+  };
+  if ("requestIdleCallback" in window) {
+    window.requestIdleCallback(bootCanvas, { timeout: 350 });
+  } else {
+    window.setTimeout(bootCanvas, 200);
+  }
 }
 
 // Bento 卡片鼠标聚光灯追踪

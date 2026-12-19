@@ -42,6 +42,7 @@
   <meta name="twitter:description" content="不用改客户端，不装浏览器插件。集全中文界面、免改 hosts 双路智能加速、中文搜插件、中文字体气泡与 UI3 快捷栏于一身，支持 macOS 与 Windows。" />
   <meta name="twitter:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
+  <link rel="preload" as="image" imagesrcset="./preview-mobile.webp 900w, ./preview.webp 2032w" imagesizes="(max-width: 768px) 92vw, 1080px" type="image/webp" fetchpriority="high" />
   <link rel="stylesheet" href="./style.css" />
 
   <!-- Structured Data (JSON-LD) -->
@@ -153,7 +154,7 @@
   <header>
     <div class="container nav">
       <a href="#" class="brand">
-        <img src="./icon.svg" alt="FigCN Logo" />
+        <img src="./icon.svg" alt="FigCN Logo" width="28" height="28" />
         <span>FigCN</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
@@ -199,7 +200,7 @@
     <section id="showcase" class="stage">
       <div class="stage-frame">
         <picture>
-          <source srcset="./preview.webp" type="image/webp" />
+          <source srcset="./preview-mobile.webp 900w, ./preview.webp 2032w" sizes="(max-width: 768px) 92vw, 1080px" type="image/webp" />
           <img src="./preview.png" alt="FigCN 汉化后的 Figma 官方桌面客户端中文界面" width="2032" height="1167" fetchpriority="high" decoding="async" />
         </picture>
       </div>
@@ -258,7 +259,7 @@
           <div class="popover-card">
             <div class="pop-header">
               <div class="pop-title">
-                <img src="./icon.svg" alt="FigCN" />
+                <img src="./icon.svg" alt="FigCN" width="28" height="28" />
                 <div>
                   <h4>FigCN <small style="font-weight:400;color:#8e939e;font-size:10.5px;">v3.0.1</small></h4>
                   <span>Figma 汉化助手</span>
@@ -267,7 +268,7 @@
               <div class="pop-status" id="mockStatus"><i></i><span id="mockStatusText">运行中</span></div>
             </div>
             <div class="pop-divider"></div>
-            <button class="pop-btn-main" id="mockToggleBtn">停止汉化并恢复网络</button>
+            <button type="button" class="pop-btn-main" id="mockToggleBtn">停止汉化并恢复网络</button>
             <div class="pop-row">
               <div class="pop-btn">重装证书</div>
               <div class="pop-btn">更新语言包</div>
@@ -282,7 +283,7 @@
               [FigCN] 中文语言包与增强规则已同步最新
             </div>
             <div class="pop-footer">
-              <button id="mockLogBtn">隐藏日志</button>
+              <button type="button" id="mockLogBtn">隐藏日志</button>
               <span>点击按钮可试玩状态切换</span>
             </div>
           </div>
@@ -414,7 +415,7 @@
   </main>
 
   <footer class="container">
-    <span>FigCN · 开源 Figma 汉化与加速助手 · 致谢 <a href="https://github.com/Zombie7921/FigCN" target="_blank" rel="noopener">@Zombie7921</a> 与 <a href="https://github.com/Moonvy/Figma-Net-OK" target="_blank" rel="noopener">Moonvy/Figma-Net-OK</a></span>
+    <span>FigCN · 开源 Figma 汉化与加速助手 · 致谢 <a href="https://github.com/Zombie7921/FigCN" target="_blank" rel="noopener noreferrer">@Zombie7921</a> 与 <a href="https://github.com/Moonvy/Figma-Net-OK" target="_blank" rel="noopener noreferrer">Moonvy/Figma-Net-OK</a></span>
     <span>
       <a href="https://github.com/kailous/FigCN" target="_blank" rel="noopener noreferrer">GitHub</a> ·
       <a href="./compare.html">方案对比</a> ·
@@ -426,7 +427,7 @@
 
   <div class="modal-backdrop" id="winModal" role="dialog" aria-modal="true" aria-labelledby="winModalTitle" hidden>
     <div class="modal-card">
-      <button class="modal-close" id="winModalClose" aria-label="关闭弹窗">×</button>
+      <button type="button" class="modal-close" id="winModalClose" aria-label="关闭弹窗">×</button>
       <div class="modal-badge">Windows 测试版说明</div>
       <h3 id="winModalTitle">Windows 版尚未完成实机测试</h3>
       <p>
@@ -434,7 +435,7 @@
         如果你在体验中遇到任何问题，欢迎前往 GitHub 提交反馈，非常感谢你的测试与支持！
       </p>
       <div class="modal-actions">
-        <a class="modal-btn modal-btn-ghost" href="https://github.com/kailous/FigCN/issues" target="_blank" rel="noopener">去反馈问题</a>
+        <a class="modal-btn modal-btn-ghost" href="https://github.com/kailous/FigCN/issues" target="_blank" rel="noopener noreferrer">去反馈问题</a>
         <a class="modal-btn modal-btn-primary" id="winModalConfirm" href="https://github.com/kailous/FigCN/releases/download/v3.0.1/FigCN-win-x64.zip" download>了解并继续下载 <span class="btn-ver" data-ver-badge>v3.0.1</span></a>
       </div>
     </div>
