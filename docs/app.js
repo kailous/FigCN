@@ -454,7 +454,15 @@ document.addEventListener("keydown", (e) => {
     renderCount(cached.count, false);
   }
   if (!cached || Date.now() - cached.ts > CACHE_TTL_MS) {
-    fetchTotalDownloads();
+    let dlFetched = false;
+    const triggerFetch = () => {
+      if (dlFetched) return;
+      dlFetched = true;
+      fetchTotalDownloads();
+    };
+    ["pointerdown", "mousemove", "scroll", "keydown", "touchstart"].forEach((evt) => {
+      window.addEventListener(evt, triggerFetch, { once: true, passive: true });
+    });
   }
 
   // 用户点击下载时立即 +1 反馈
@@ -518,23 +526,35 @@ document.querySelectorAll(".cmd-copy-btn").forEach((btn) => {
       }
     } catch {}
 
+    if (!cached) {
+      renderStar(13);
+    }
+
     if (!cached || Date.now() - cached.ts > STAR_TTL_MS) {
-      fetch("https://api.github.com/repos/kailous/FigCN", {
-        headers: { Accept: "application/vnd.github+json" },
-      })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((repo) => {
-          if (repo && typeof repo.stargazers_count === "number") {
-            try {
-              localStorage.setItem(
-                STAR_CACHE_KEY,
-                JSON.stringify({ stars: repo.stargazers_count, ts: Date.now() })
-              );
-            } catch {}
-            renderStar(repo.stargazers_count);
-          }
+      let fetched = false;
+      const fetchStars = () => {
+        if (fetched) return;
+        fetched = true;
+        fetch("https://api.github.com/repos/kailous/FigCN", {
+          headers: { Accept: "application/vnd.github+json" },
         })
-        .catch(() => {});
+          .then((res) => (res.ok ? res.json() : null))
+          .then((repo) => {
+            if (repo && typeof repo.stargazers_count === "number") {
+              try {
+                localStorage.setItem(
+                  STAR_CACHE_KEY,
+                  JSON.stringify({ stars: repo.stargazers_count, ts: Date.now() })
+                );
+              } catch {}
+              renderStar(repo.stargazers_count);
+            }
+          })
+          .catch(() => {});
+      };
+      ["pointerdown", "mousemove", "scroll", "keydown", "touchstart"].forEach((evt) => {
+        window.addEventListener(evt, fetchStars, { once: true, passive: true });
+      });
     }
   }
 
