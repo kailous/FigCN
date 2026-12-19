@@ -8,29 +8,48 @@ async function ensureTables(sql) {
   await sql`
     CREATE TABLE IF NOT EXISTS figcn_feedback (
       id SERIAL PRIMARY KEY,
+      title VARCHAR(120) NOT NULL DEFAULT '',
       nickname VARCHAR(32) NOT NULL DEFAULT '匿名设计师',
       platform VARCHAR(20) NOT NULL DEFAULT 'macOS',
       category VARCHAR(20) NOT NULL DEFAULT 'review',
       rating SMALLINT NOT NULL DEFAULT 5 CHECK (rating >= 1 AND rating <= 5),
       content TEXT NOT NULL,
       likes INT NOT NULL DEFAULT 0,
+      views INT NOT NULL DEFAULT 0,
+      pinned BOOLEAN NOT NULL DEFAULT FALSE,
+      status VARCHAR(20) NOT NULL DEFAULT 'open',
+      is_admin BOOLEAN NOT NULL DEFAULT FALSE,
       ip_hash VARCHAR(64) NOT NULL DEFAULT '',
+      last_reply_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `;
+  // Safe idempotent migrations for existing tables
+  await sql`ALTER TABLE figcn_feedback ADD COLUMN IF NOT EXISTS title VARCHAR(120) NOT NULL DEFAULT ''`;
   await sql`ALTER TABLE figcn_feedback ADD COLUMN IF NOT EXISTS category VARCHAR(20) NOT NULL DEFAULT 'review'`;
   await sql`ALTER TABLE figcn_feedback ADD COLUMN IF NOT EXISTS likes INT NOT NULL DEFAULT 0`;
+  await sql`ALTER TABLE figcn_feedback ADD COLUMN IF NOT EXISTS views INT NOT NULL DEFAULT 0`;
+  await sql`ALTER TABLE figcn_feedback ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT FALSE`;
+  await sql`ALTER TABLE figcn_feedback ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'open'`;
+  await sql`ALTER TABLE figcn_feedback ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE`;
+  await sql`ALTER TABLE figcn_feedback ADD COLUMN IF NOT EXISTS last_reply_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`;
+
   await sql`
     CREATE TABLE IF NOT EXISTS figcn_replies (
       id SERIAL PRIMARY KEY,
       post_id INT NOT NULL REFERENCES figcn_feedback(id) ON DELETE CASCADE,
-      nickname VARCHAR(32) NOT NULL DEFAULT '匿名设计师',
+      nickname VARCHAR(32) NOT NULL DEFAULT '热心网友',
+      reply_to VARCHAR(32) NOT NULL DEFAULT '',
       content TEXT NOT NULL,
+      is_admin BOOLEAN NOT NULL DEFAULT FALSE,
       ip_hash VARCHAR(64) NOT NULL DEFAULT '',
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `;
-  await sql`CREATE INDEX IF NOT EXISTS idx_figcn_feedback_created ON figcn_feedback (created_at DESC)`;
+  await sql`ALTER TABLE figcn_replies ADD COLUMN IF NOT EXISTS reply_to VARCHAR(32) NOT NULL DEFAULT ''`;
+  await sql`ALTER TABLE figcn_replies ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE`;
+
+  await sql`CREATE INDEX IF NOT EXISTS idx_figcn_feedback_active ON figcn_feedback (pinned DESC, last_reply_at DESC)`;
   await sql`CREATE INDEX IF NOT EXISTS idx_figcn_replies_post ON figcn_replies (post_id, created_at ASC)`;
   tableReady = true;
 }
@@ -41,8 +60,17 @@ function getIpHash(req) {
   return crypto.createHash("sha256").update(`figcn:${ip}`).digest("hex").slice(0, 32);
 }
 
+function checkAdmin(req) {
+  const secret = process.env.ADMIN_TOKEN;
+  if (!secret) return false;
+  const provided = String(req.headers["x-admin-token"] || "").trim();
+  if (!provided || provided.length !== secret.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(secret));
+}
+
 const VALID_CATEGORIES = ["review", "bug", "feature", "help", "chat"];
 const VALID_PLATFORMS = ["macOS", "Windows", "网页版"];
+const VALID_STATUSES = ["open", "resolved", "planned", "announcement"];
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -51,7 +79,7 @@ export default async function handler(req, res) {
   const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   if (!dbUrl) {
     if (req.method === "GET") {
-      return res.status(200).json({ configured: false, count: 0, avgRating: 0, items: [] });
+      return res.status(200).json({ configured: false, count: 0, avgRating: 0, catCounts: {}, items: [] });
     }
     return res.status(503).json({ error: "论坛尚未配置数据库连接，请稍后再试" });
   }
@@ -62,49 +90,95 @@ export default async function handler(req, res) {
     await ensureTables(sql);
 
     if (req.method === "GET") {
+      const postId = Number(req.query?.id || 0);
+
+      // Single post detail view (increments views)
+      if (Number.isInteger(postId) && postId > 0) {
+        const [post] = await sql`
+          UPDATE figcn_feedback
+          SET views = views + 1
+          WHERE id = ${postId}
+          RETURNING id, title, nickname, platform, category, rating, content, likes, views, pinned, status, is_admin, last_reply_at, created_at
+        `;
+        if (!post) return res.status(404).json({ error: "帖子不存在或已被删除" });
+        const replies = await sql`
+          SELECT id, post_id, nickname, reply_to, content, is_admin, created_at
+          FROM figcn_replies
+          WHERE post_id = ${postId}
+          ORDER BY created_at ASC
+        `;
+        return res.status(200).json({ configured: true, post: { ...post, replies } });
+      }
+
+      // Forum list view with category filter, search, sort, pagination
       const cat = String(req.query?.category || "all");
+      const q = String(req.query?.q || "").trim().slice(0, 60);
+      const sort = String(req.query?.sort || "active");
+      const page = Math.max(1, Number(req.query?.page || 1) || 1);
+      const limit = 20;
+      const offset = (page - 1) * limit;
+
       const [stats] = await sql`
         SELECT
           COUNT(*)::int AS count,
           COALESCE(ROUND(AVG(CASE WHEN category = 'review' THEN rating END)::numeric, 1), 0)::float AS avg
         FROM figcn_feedback
       `;
+      const catRows = await sql`
+        SELECT category, COUNT(*)::int AS c FROM figcn_feedback GROUP BY category
+      `;
+      const catCounts = { all: stats?.count || 0 };
+      for (const r of catRows) catCounts[r.category] = r.c;
 
-      const posts = VALID_CATEGORIES.includes(cat)
-        ? await sql`
-            SELECT id, nickname, platform, category, rating, content, likes, created_at
-            FROM figcn_feedback
-            WHERE category = ${cat}
-            ORDER BY created_at DESC
-            LIMIT 50
-          `
-        : await sql`
-            SELECT id, nickname, platform, category, rating, content, likes, created_at
-            FROM figcn_feedback
-            ORDER BY created_at DESC
-            LIMIT 50
-          `;
+      const hasCat = VALID_CATEGORIES.includes(cat);
+      const likePattern = q ? `%${q}%` : "";
 
-      let repliesByPost = {};
-      if (posts.length > 0) {
-        const ids = posts.map((p) => p.id);
-        const replies = await sql`
-          SELECT id, post_id, nickname, content, created_at
-          FROM figcn_replies
-          WHERE post_id = ANY(${ids})
-          ORDER BY created_at ASC
+      let posts;
+      if (sort === "likes") {
+        posts = await sql`
+          SELECT f.id, f.title, f.nickname, f.platform, f.category, f.rating, f.content,
+                 f.likes, f.views, f.pinned, f.status, f.is_admin, f.last_reply_at, f.created_at,
+                 (SELECT COUNT(*)::int FROM figcn_replies r WHERE r.post_id = f.id) AS reply_count
+          FROM figcn_feedback f
+          WHERE (${!hasCat} OR f.category = ${cat})
+            AND (${!q} OR f.title ILIKE ${likePattern} OR f.content ILIKE ${likePattern} OR f.nickname ILIKE ${likePattern})
+          ORDER BY f.pinned DESC, f.likes DESC, f.created_at DESC
+          LIMIT ${limit + 1} OFFSET ${offset}
         `;
-        for (const r of replies) {
-          if (!repliesByPost[r.post_id]) repliesByPost[r.post_id] = [];
-          repliesByPost[r.post_id].push(r);
-        }
+      } else if (sort === "newest") {
+        posts = await sql`
+          SELECT f.id, f.title, f.nickname, f.platform, f.category, f.rating, f.content,
+                 f.likes, f.views, f.pinned, f.status, f.is_admin, f.last_reply_at, f.created_at,
+                 (SELECT COUNT(*)::int FROM figcn_replies r WHERE r.post_id = f.id) AS reply_count
+          FROM figcn_feedback f
+          WHERE (${!hasCat} OR f.category = ${cat})
+            AND (${!q} OR f.title ILIKE ${likePattern} OR f.content ILIKE ${likePattern} OR f.nickname ILIKE ${likePattern})
+          ORDER BY f.pinned DESC, f.created_at DESC
+          LIMIT ${limit + 1} OFFSET ${offset}
+        `;
+      } else {
+        posts = await sql`
+          SELECT f.id, f.title, f.nickname, f.platform, f.category, f.rating, f.content,
+                 f.likes, f.views, f.pinned, f.status, f.is_admin, f.last_reply_at, f.created_at,
+                 (SELECT COUNT(*)::int FROM figcn_replies r WHERE r.post_id = f.id) AS reply_count
+          FROM figcn_feedback f
+          WHERE (${!hasCat} OR f.category = ${cat})
+            AND (${!q} OR f.title ILIKE ${likePattern} OR f.content ILIKE ${likePattern} OR f.nickname ILIKE ${likePattern})
+          ORDER BY f.pinned DESC, f.last_reply_at DESC, f.created_at DESC
+          LIMIT ${limit + 1} OFFSET ${offset}
+        `;
       }
 
-      const items = posts.map((p) => ({ ...p, replies: repliesByPost[p.id] || [] }));
+      const hasMore = posts.length > limit;
+      const items = hasMore ? posts.slice(0, limit) : posts;
+
       return res.status(200).json({
         configured: true,
         count: stats?.count || 0,
         avgRating: stats?.avg || 0,
+        catCounts,
+        hasMore,
+        page,
         items,
       });
     }
@@ -116,14 +190,51 @@ export default async function handler(req, res) {
       }
 
       const action = String(body.action || "post");
+      const isAdmin = checkAdmin(req);
       const ipHash = getIpHash(req);
 
-      // Action 1: Like a post
+      // Admin verify check
+      if (action === "admin_verify") {
+        if (!process.env.ADMIN_TOKEN) {
+          return res.status(400).json({ error: "尚未在 Vercel 环境变量中设置 ADMIN_TOKEN" });
+        }
+        return isAdmin
+          ? res.status(200).json({ ok: true, isAdmin: true })
+          : res.status(401).json({ error: "管理员口令不正确" });
+      }
+
+      // Admin moderation actions
+      if (action === "admin_pin" || action === "admin_status" || action === "admin_delete_post" || action === "admin_delete_reply") {
+        if (!isAdmin) return res.status(403).json({ error: "需要管理员权限" });
+
+        if (action === "admin_pin") {
+          const postId = Number(body.postId);
+          const pinned = Boolean(body.pinned);
+          const [u] = await sql`UPDATE figcn_feedback SET pinned = ${pinned} WHERE id = ${postId} RETURNING id, pinned`;
+          return res.status(200).json({ ok: true, post: u });
+        }
+        if (action === "admin_status") {
+          const postId = Number(body.postId);
+          const status = VALID_STATUSES.includes(body.status) ? body.status : "open";
+          const [u] = await sql`UPDATE figcn_feedback SET status = ${status} WHERE id = ${postId} RETURNING id, status`;
+          return res.status(200).json({ ok: true, post: u });
+        }
+        if (action === "admin_delete_post") {
+          const postId = Number(body.postId);
+          await sql`DELETE FROM figcn_feedback WHERE id = ${postId}`;
+          return res.status(200).json({ ok: true, deletedId: postId });
+        }
+        if (action === "admin_delete_reply") {
+          const replyId = Number(body.replyId);
+          await sql`DELETE FROM figcn_replies WHERE id = ${replyId}`;
+          return res.status(200).json({ ok: true, deletedReplyId: replyId });
+        }
+      }
+
+      // Like a post
       if (action === "like") {
         const postId = Number(body.postId);
-        if (!Number.isInteger(postId) || postId <= 0) {
-          return res.status(400).json({ error: "无效的帖子 ID" });
-        }
+        if (!Number.isInteger(postId) || postId <= 0) return res.status(400).json({ error: "无效的帖子 ID" });
         const [updated] = await sql`
           UPDATE figcn_feedback SET likes = likes + 1 WHERE id = ${postId} RETURNING id, likes
         `;
@@ -131,73 +242,61 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true, id: updated.id, likes: updated.likes });
       }
 
-      // Action 2: Reply to a post
+      // Reply to a post
       if (action === "reply") {
         const postId = Number(body.postId);
-        const nickname = String(body.nickname || "").trim().slice(0, 24) || "热心网友";
+        const nickname = String(body.nickname || "").trim().slice(0, 24) || (isAdmin ? "kailous" : "热心网友");
+        const replyTo = String(body.replyTo || "").trim().slice(0, 24);
         const content = String(body.content || "").trim();
-        if (!Number.isInteger(postId) || postId <= 0) {
-          return res.status(400).json({ error: "无效的帖子 ID" });
+        if (!Number.isInteger(postId) || postId <= 0) return res.status(400).json({ error: "无效的帖子 ID" });
+        if (content.length < 2 || content.length > 500) return res.status(400).json({ error: "回复内容需在 2 到 500 字之间" });
+
+        if (!isAdmin) {
+          const [recentR] = await sql`
+            SELECT COUNT(*)::int AS c FROM figcn_replies
+            WHERE ip_hash = ${ipHash} AND created_at > NOW() - INTERVAL '1 hour'
+          `;
+          if ((recentR?.c || 0) >= 12) return res.status(429).json({ error: "回复过于频繁，请稍后再试" });
         }
-        if (content.length < 2 || content.length > 300) {
-          return res.status(400).json({ error: "回复内容需在 2 到 300 字之间" });
-        }
-        const [recentR] = await sql`
-          SELECT COUNT(*)::int AS c FROM figcn_replies
-          WHERE ip_hash = ${ipHash} AND created_at > NOW() - INTERVAL '1 hour'
-        `;
-        if ((recentR?.c || 0) >= 8) {
-          return res.status(429).json({ error: "回复过于频繁，请稍后再试" });
-        }
+
         const [reply] = await sql`
-          INSERT INTO figcn_replies (post_id, nickname, content, ip_hash)
-          VALUES (${postId}, ${nickname}, ${content}, ${ipHash})
-          RETURNING id, post_id, nickname, content, created_at
+          INSERT INTO figcn_replies (post_id, nickname, reply_to, content, is_admin, ip_hash)
+          VALUES (${postId}, ${nickname}, ${replyTo}, ${content}, ${isAdmin}, ${ipHash})
+          RETURNING id, post_id, nickname, reply_to, content, is_admin, created_at
         `;
+        await sql`UPDATE figcn_feedback SET last_reply_at = NOW() WHERE id = ${postId}`;
         return res.status(201).json({ ok: true, reply });
       }
 
-      // Action 3: Create a new post
+      // Create a new thread
       const category = VALID_CATEGORIES.includes(body.category) ? body.category : "review";
       const rating = category === "review" ? Number(body.rating) : 5;
+      const title = String(body.title || "").trim().slice(0, 80);
       const content = String(body.content || "").trim();
-      const nickname = String(body.nickname || "").trim().slice(0, 24) || "匿名设计师";
+      const nickname = String(body.nickname || "").trim().slice(0, 24) || (isAdmin ? "kailous" : "匿名设计师");
       const platform = VALID_PLATFORMS.includes(body.platform) ? body.platform : "macOS";
 
-      if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-        return res.status(400).json({ error: "请选择 1 到 5 星评分" });
-      }
-      if (content.length < 2 || content.length > 1000) {
-        return res.status(400).json({ error: "帖子内容需在 2 到 1000 字之间" });
-      }
+      if (title.length < 2 || title.length > 80) return res.status(400).json({ error: "请输入 2 到 80 字的帖子标题" });
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5) return res.status(400).json({ error: "请选择 1 到 5 星评分" });
+      if (content.length < 2 || content.length > 1500) return res.status(400).json({ error: "帖子内容需在 2 到 1500 字之间" });
 
-      const [recent] = await sql`
-        SELECT COUNT(*)::int AS c
-        FROM figcn_feedback
-        WHERE ip_hash = ${ipHash} AND created_at > NOW() - INTERVAL '1 hour'
-      `;
-      if ((recent?.c || 0) >= 5) {
-        return res.status(429).json({ error: "发帖过于频繁，请 1 小时后再试" });
+      if (!isAdmin) {
+        const [recent] = await sql`
+          SELECT COUNT(*)::int AS c FROM figcn_feedback
+          WHERE ip_hash = ${ipHash} AND created_at > NOW() - INTERVAL '1 hour'
+        `;
+        if ((recent?.c || 0) >= 5) return res.status(429).json({ error: "发帖过于频繁，请 1 小时后再试" });
       }
 
       const [inserted] = await sql`
-        INSERT INTO figcn_feedback (nickname, platform, category, rating, content, ip_hash)
-        VALUES (${nickname}, ${platform}, ${category}, ${rating}, ${content}, ${ipHash})
-        RETURNING id, nickname, platform, category, rating, content, likes, created_at
-      `;
-
-      const [stats] = await sql`
-        SELECT
-          COUNT(*)::int AS count,
-          COALESCE(ROUND(AVG(CASE WHEN category = 'review' THEN rating END)::numeric, 1), 0)::float AS avg
-        FROM figcn_feedback
+        INSERT INTO figcn_feedback (title, nickname, platform, category, rating, content, is_admin, ip_hash)
+        VALUES (${title}, ${nickname}, ${platform}, ${category}, ${rating}, ${content}, ${isAdmin}, ${ipHash})
+        RETURNING id, title, nickname, platform, category, rating, content, likes, views, pinned, status, is_admin, last_reply_at, created_at
       `;
 
       return res.status(201).json({
         ok: true,
-        item: { ...inserted, replies: [] },
-        count: stats?.count || 1,
-        avgRating: stats?.avg || 5,
+        item: { ...inserted, reply_count: 0 },
       });
     }
 

@@ -1,20 +1,4 @@
-(function initCommunityForum() {
-  const form = document.getElementById("forumForm");
-  const feedEl = document.getElementById("forumFeed");
-  const statCountEl = document.getElementById("statCount");
-  const statAvgEl = document.getElementById("statAvg");
-  const msgEl = document.getElementById("postMsg");
-  const submitBtn = document.getElementById("postSubmit");
-  const ratingRow = document.getElementById("ratingRow");
-  const starHintEl = document.getElementById("starHint");
-
-  const catBtns = Array.from(document.querySelectorAll("#catPicker .forum-cat-btn"));
-  const platBtns = Array.from(document.querySelectorAll("#platPicker .fb-plat"));
-  const starBtns = Array.from(document.querySelectorAll("#starPicker .fb-star"));
-  const filterTabs = Array.from(document.querySelectorAll("#filterTabs .forum-tab"));
-
-  if (!form || !feedEl) return;
-
+(function initFullForum() {
   const CAT_LABELS = {
     review: "⭐ 使用评价",
     bug: "🐞 Bug 反馈",
@@ -22,51 +6,160 @@
     help: "🙋 问题求助",
     chat: "💬 经验交流",
   };
+  const STATUS_LABELS = {
+    open: "",
+    resolved: "✓ 已解决",
+    planned: "🚀 已采纳",
+    announcement: "📢 官方公告",
+  };
   const CAT_TEMPLATES = {
     review: "【使用场景】Figma 官方桌面端 / 网页版\n【最满意的功能】\n【希望改进的地方】",
     bug: "【FigCN 版本】v3.0.1\n【系统版本】如 macOS 15.x / Windows 11\n【是否开启上游代理】是（Clash / Surge 等）/ 否\n【问题描述】\n【复现步骤】\n1. \n2. \n【日志报错（可选）】",
     feature: "【希望新增的功能】\n【使用场景】\n【期望效果】",
     help: "【系统与版本】如 macOS / Windows + FigCN v3.0.1\n【卡在哪一步】安装证书 / 启动代理 / 清理缓存 / 其他\n【目前看到的现象或提示】",
-    chat: "【主题】\n【分享内容】",
+    chat: "【分享主题】\n【正文内容】",
   };
   const STAR_HINTS = ["", "1 分 · 体验不好", "2 分 · 有待改进", "3 分 · 还可以", "4 分 · 很好用", "5 分 · 非常推荐"];
-
-  const contentEl = document.getElementById("postContent");
-  const applyTplBtn = document.getElementById("applyTplBtn");
   const allTplValues = new Set(Object.values(CAT_TEMPLATES).map((s) => s.trim()));
 
-  function syncTemplateForCategory(cat, forceFill) {
+  // DOM refs
+  const listView = document.getElementById("listView");
+  const detailView = document.getElementById("detailView");
+  const threadList = document.getElementById("threadList");
+  const loadMoreBtn = document.getElementById("loadMoreBtn");
+  const searchInput = document.getElementById("searchInput");
+  const sideItems = Array.from(document.querySelectorAll("#sideNav .side-item"));
+  const sortBtns = Array.from(document.querySelectorAll("#sortGroup .sort-btn"));
+  const statCountEl = document.getElementById("statCount");
+  const statAvgEl = document.getElementById("statAvg");
+
+  // Composer modal refs
+  const composerModal = document.getElementById("composerModal");
+  const composerForm = document.getElementById("composerForm");
+  const openComposerBtn = document.getElementById("openComposerBtn");
+  const closeComposerBtn = document.getElementById("closeComposerBtn");
+  const catBtns = Array.from(document.querySelectorAll("#catPicker .forum-cat-btn"));
+  const platBtns = Array.from(document.querySelectorAll("#platPicker .fb-plat"));
+  const starBtns = Array.from(document.querySelectorAll("#starPicker .fb-star"));
+  const ratingRow = document.getElementById("ratingRow");
+  const starHintEl = document.getElementById("starHint");
+  const titleEl = document.getElementById("postTitle");
+  const nickEl = document.getElementById("postNick");
+  const contentEl = document.getElementById("postContent");
+  const applyTplBtn = document.getElementById("applyTplBtn");
+  const postMsgEl = document.getElementById("postMsg");
+  const postSubmitBtn = document.getElementById("postSubmitBtn");
+
+  // Detail refs
+  const backToListBtn = document.getElementById("backToListBtn");
+  const copyLinkBtn = document.getElementById("copyLinkBtn");
+  const detailCard = document.getElementById("detailCard");
+  const repliesHeading = document.getElementById("repliesHeading");
+  const repliesList = document.getElementById("repliesList");
+  const detailReplyForm = document.getElementById("detailReplyForm");
+  const replyToBanner = document.getElementById("replyToBanner");
+  const replyToNameEl = document.getElementById("replyToName");
+  const cancelReplyToBtn = document.getElementById("cancelReplyToBtn");
+  const replyNickEl = document.getElementById("replyNick");
+  const replyContentEl = document.getElementById("replyContent");
+  const replyMsgEl = document.getElementById("replyMsg");
+  const replySubmitBtn = document.getElementById("replySubmitBtn");
+  const adminToggleBtn = document.getElementById("adminToggleBtn");
+
+  if (!threadList || !composerForm) return;
+
+  // State
+  let activeFilter = "all";
+  let activeSort = "active";
+  let searchQuery = "";
+  let currentPage = 1;
+  let currentPostId = null;
+  let replyToUser = "";
+  let selectedCat = "review";
+  let selectedPlat = "macOS";
+  let selectedRating = 5;
+
+  function getAdminToken() {
+    try { return localStorage.getItem("figcn_admin_token") || ""; } catch { return ""; }
+  }
+  function setAdminToken(tok) {
+    try {
+      if (tok) localStorage.setItem("figcn_admin_token", tok);
+      else localStorage.removeItem("figcn_admin_token");
+    } catch {}
+    refreshAdminBtn();
+  }
+  function isAdminLoggedIn() { return Boolean(getAdminToken()); }
+
+  function refreshAdminBtn() {
+    if (!adminToggleBtn) return;
+    const on = isAdminLoggedIn();
+    adminToggleBtn.classList.toggle("active", on);
+    adminToggleBtn.textContent = on ? "✓ 官方作者模式" : "🔑 管理员";
+  }
+
+  function apiHeaders() {
+    const h = { "Content-Type": "application/json", Accept: "application/json" };
+    const tok = getAdminToken();
+    if (tok) h["x-admin-token"] = tok;
+    return h;
+  }
+
+  function getLikedSet() {
+    try { return new Set(JSON.parse(localStorage.getItem("figcn_liked_posts") || "[]")); } catch { return new Set(); }
+  }
+  function saveLikedSet(set) {
+    try { localStorage.setItem("figcn_liked_posts", JSON.stringify(Array.from(set))); } catch {}
+  }
+
+  function formatTime(iso) {
+    try {
+      const d = new Date(iso);
+      const diff = (Date.now() - d.getTime()) / 1000;
+      if (diff < 60) return "刚刚";
+      if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`;
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    } catch { return ""; }
+  }
+
+  // Admin Login / Logout
+  adminToggleBtn?.addEventListener("click", async () => {
+    if (isAdminLoggedIn()) {
+      if (confirm("确定退出官方作者管理员模式吗？")) {
+        setAdminToken("");
+        if (currentPostId) openPostDetail(currentPostId, false);
+      }
+      return;
+    }
+    const input = prompt("请输入你在 Vercel 配置的 ADMIN_TOKEN 口令：");
+    if (!input) return;
+    try {
+      const res = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-token": input.trim() },
+        body: JSON.stringify({ action: "admin_verify" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "验证失败");
+      setAdminToken(input.trim());
+      alert("验证成功！已进入官方作者模式，你可以置顶、修改状态、删除帖子，发帖与回复将带有「官方作者」认证徽章。");
+      if (currentPostId) openPostDetail(currentPostId, false);
+    } catch (err) {
+      alert(err?.message || "口令错误");
+    }
+  });
+
+  // Composer helpers
+  function syncTemplate(cat, force) {
     if (!contentEl) return;
     const tpl = CAT_TEMPLATES[cat] || "";
     contentEl.placeholder = tpl;
     const cur = contentEl.value.trim();
-    if (forceFill || cur === "" || allTplValues.has(cur)) {
-      contentEl.value = tpl;
-    }
-  }
-
-  applyTplBtn?.addEventListener("click", () => {
-    syncTemplateForCategory(selectedCat, true);
-    contentEl?.focus();
-  });
-
-  let selectedCat = "review";
-  let selectedPlat = "macOS";
-  let selectedRating = 5;
-  let activeFilter = "all";
-
-  function getLikedSet() {
-    try {
-      return new Set(JSON.parse(localStorage.getItem("figcn_liked_posts") || "[]"));
-    } catch {
-      return new Set();
-    }
-  }
-
-  function saveLikedSet(set) {
-    try {
-      localStorage.setItem("figcn_liked_posts", JSON.stringify(Array.from(set)));
-    } catch {}
+    if (force || cur === "" || allTplValues.has(cur)) contentEl.value = tpl;
   }
 
   function renderStars(val) {
@@ -74,12 +167,35 @@
     if (starHintEl) starHintEl.textContent = STAR_HINTS[val] || "";
   }
 
+  function openComposer(defaultCat) {
+    if (defaultCat && CAT_LABELS[defaultCat]) {
+      selectedCat = defaultCat;
+    } else if (activeFilter !== "all" && CAT_LABELS[activeFilter]) {
+      selectedCat = activeFilter;
+    }
+    catBtns.forEach((b) => b.classList.toggle("active", b.dataset.cat === selectedCat));
+    if (ratingRow) ratingRow.hidden = selectedCat !== "review";
+    syncTemplate(selectedCat, false);
+    if (postMsgEl) { postMsgEl.textContent = ""; postMsgEl.className = "fb-msg"; }
+    composerModal.hidden = false;
+    titleEl?.focus();
+  }
+
+  function closeComposer() {
+    composerModal.hidden = true;
+  }
+
+  openComposerBtn?.addEventListener("click", () => openComposer());
+  closeComposerBtn?.addEventListener("click", closeComposer);
+  composerModal?.addEventListener("click", (e) => { if (e.target === composerModal) closeComposer(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !composerModal.hidden) closeComposer(); });
+
   catBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
       selectedCat = btn.dataset.cat || "review";
       catBtns.forEach((b) => b.classList.toggle("active", b === btn));
       if (ratingRow) ratingRow.hidden = selectedCat !== "review";
-      syncTemplateForCategory(selectedCat, false);
+      syncTemplate(selectedCat, false);
     });
   });
 
@@ -97,257 +213,449 @@
     });
   });
 
-  filterTabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
-      activeFilter = tab.dataset.filter || "all";
-      filterTabs.forEach((t) => t.classList.toggle("active", t === tab));
-      loadPosts();
-    });
+  applyTplBtn?.addEventListener("click", () => {
+    syncTemplate(selectedCat, true);
+    contentEl?.focus();
   });
 
-  function formatTime(iso) {
-    try {
-      const d = new Date(iso);
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      const hh = String(d.getHours()).padStart(2, "0");
-      const mm = String(d.getMinutes()).padStart(2, "0");
-      return `${y}-${m}-${day} ${hh}:${mm}`;
-    } catch {
-      return "";
+  // Render badge helper
+  function mkBadge(text, cls) {
+    const s = document.createElement("span");
+    s.className = `t-badge ${cls || ""}`;
+    s.textContent = text;
+    return s;
+  }
+
+  // Create Thread Row in List View
+  function createThreadRow(post) {
+    const row = document.createElement("article");
+    row.className = "thread-row" + (post.pinned ? " pinned" : "");
+
+    const left = document.createElement("div");
+    left.className = "thread-left";
+
+    const badges = document.createElement("div");
+    badges.className = "thread-badges";
+    if (post.pinned) badges.appendChild(mkBadge("📌 置顶", "pin"));
+    if (post.status && STATUS_LABELS[post.status]) {
+      badges.appendChild(mkBadge(STATUS_LABELS[post.status], `st-${post.status}`));
     }
-  }
-
-  function createReplyEl(r) {
-    const item = document.createElement("div");
-    item.className = "reply-item";
-    const meta = document.createElement("div");
-    meta.className = "reply-meta";
-    const strong = document.createElement("strong");
-    strong.textContent = r.nickname || "热心网友";
-    const time = document.createElement("span");
-    time.textContent = formatTime(r.created_at);
-    meta.append(strong, time);
-
-    const body = document.createElement("div");
-    body.textContent = r.content || "";
-    item.append(meta, body);
-    return item;
-  }
-
-  function createPostCard(post) {
-    const likedSet = getLikedSet();
-    const card = document.createElement("article");
-    card.className = "post-card";
-
-    // Header
-    const top = document.createElement("div");
-    top.className = "post-top";
-
-    const meta = document.createElement("div");
-    meta.className = "post-meta";
-
-    const author = document.createElement("span");
-    author.className = "post-author";
-    author.textContent = post.nickname || "匿名设计师";
-
     const catKey = CAT_LABELS[post.category] ? post.category : "review";
-    const catBadge = document.createElement("span");
-    catBadge.className = `post-badge cat-${catKey}`;
-    catBadge.textContent = CAT_LABELS[catKey];
+    badges.appendChild(mkBadge(CAT_LABELS[catKey], `cat-${catKey}`));
+    badges.appendChild(mkBadge(post.platform || "macOS", ""));
+    if (post.is_admin) badges.appendChild(mkBadge("官方作者", "admin"));
 
-    const platBadge = document.createElement("span");
-    platBadge.className = "post-badge";
-    platBadge.textContent = post.platform || "macOS";
+    const title = document.createElement("h2");
+    title.className = "thread-title";
+    title.textContent = post.title || (post.content || "").slice(0, 36);
 
-    meta.append(author, catBadge, platBadge);
-    top.appendChild(meta);
+    const excerpt = document.createElement("p");
+    excerpt.className = "thread-excerpt";
+    excerpt.textContent = post.content || "";
 
+    const meta = document.createElement("div");
+    meta.className = "thread-meta";
+    const author = document.createElement("strong");
+    author.textContent = post.nickname || "匿名设计师";
+    const time = document.createElement("span");
+    time.textContent = `发布于 ${formatTime(post.created_at)}`;
+    meta.append(author, time);
     if (catKey === "review") {
-      const stars = document.createElement("div");
-      stars.className = "fb-card-stars";
-      const r = Math.max(1, Math.min(5, Number(post.rating) || 5));
-      stars.textContent = "★".repeat(r) + "☆".repeat(5 - r);
-      top.appendChild(stars);
+      const st = document.createElement("span");
+      st.style.color = "#fbbf24";
+      st.textContent = "★".repeat(Math.max(1, Math.min(5, Number(post.rating) || 5)));
+      meta.appendChild(st);
     }
 
-    // Body
+    left.append(badges, title, excerpt, meta);
+
+    const right = document.createElement("div");
+    right.className = "thread-right";
+    const stats = document.createElement("div");
+    stats.className = "thread-stat-row";
+    stats.textContent = `👍 ${post.likes || 0}   💬 ${post.reply_count || 0}   👁 ${post.views || 0}`;
+    right.appendChild(stats);
+
+    row.append(left, right);
+    row.addEventListener("click", () => openPostDetail(post.id, true));
+    return row;
+  }
+
+  // Load Forum List
+  async function loadList(append = false) {
+    if (!append) {
+      currentPage = 1;
+      threadList.innerHTML = '<div class="fb-empty">正在加载社区帖子…</div>';
+    }
+    const params = new URLSearchParams({
+      category: activeFilter,
+      sort: activeSort,
+      page: String(currentPage),
+    });
+    if (searchQuery) params.set("q", searchQuery);
+
+    try {
+      const res = await fetch(`/api/feedback?${params.toString()}`, { headers: { Accept: "application/json" } });
+      if (!res.ok) throw new Error("load failed");
+      const data = await res.json();
+
+      if (statCountEl) statCountEl.textContent = String(data.count || 0);
+      if (statAvgEl) statAvgEl.textContent = data.avgRating > 0 ? `${Number(data.avgRating).toFixed(1)} ★` : "—";
+
+      const cc = data.catCounts || {};
+      document.querySelectorAll("[data-cnt]").forEach((el) => {
+        const key = el.getAttribute("data-cnt");
+        el.textContent = String(cc[key] || 0);
+      });
+
+      if (!append) threadList.innerHTML = "";
+      if (!data.configured) {
+        threadList.innerHTML = '<div class="fb-empty">社区数据库尚未配置。</div>';
+        loadMoreBtn.hidden = true;
+        return;
+      }
+      if (!Array.isArray(data.items) || (data.items.length === 0 && !append)) {
+        const empty = document.createElement("div");
+        empty.className = "fb-empty";
+        empty.textContent = searchQuery
+          ? `未找到包含「${searchQuery}」的帖子，试试换个关键词或点击右上角发布新帖。`
+          : "该板块暂时还没有帖子，点击右上角「+ 发布新帖」成为第一位发帖人 ✨";
+        threadList.appendChild(empty);
+        loadMoreBtn.hidden = true;
+        return;
+      }
+      data.items.forEach((p) => threadList.appendChild(createThreadRow(p)));
+      loadMoreBtn.hidden = !data.hasMore;
+    } catch {
+      if (!append) threadList.innerHTML = '<div class="fb-empty">加载失败，请刷新重试。</div>';
+    }
+  }
+
+  // Open Post Detail View
+  async function openPostDetail(postId, pushUrl = true) {
+    currentPostId = postId;
+    replyToUser = "";
+    if (replyToBanner) replyToBanner.hidden = true;
+    listView.hidden = true;
+    detailView.hidden = false;
+    detailCard.innerHTML = '<div class="fb-empty">正在加载帖子详情…</div>';
+    repliesList.innerHTML = "";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+
+    if (pushUrl) {
+      const u = new URL(window.location.href);
+      u.searchParams.set("post", String(postId));
+      window.history.pushState({ postId }, "", u.toString());
+    }
+
+    try {
+      const res = await fetch(`/api/feedback?id=${postId}`, { headers: { Accept: "application/json" } });
+      if (!res.ok) throw new Error("帖子不存在或已被删除");
+      const data = await res.json();
+      renderPostDetail(data.post);
+    } catch (err) {
+      detailCard.innerHTML = "";
+      const e = document.createElement("div");
+      e.className = "fb-empty";
+      e.textContent = err?.message || "加载失败";
+      detailCard.appendChild(e);
+    }
+  }
+
+  function renderPostDetail(post) {
+    detailCard.innerHTML = "";
+    const catKey = CAT_LABELS[post.category] ? post.category : "review";
+
+    const badges = document.createElement("div");
+    badges.className = "thread-badges";
+    if (post.pinned) badges.appendChild(mkBadge("📌 置顶", "pin"));
+    if (post.status && STATUS_LABELS[post.status]) badges.appendChild(mkBadge(STATUS_LABELS[post.status], `st-${post.status}`));
+    badges.appendChild(mkBadge(CAT_LABELS[catKey], `cat-${catKey}`));
+    badges.appendChild(mkBadge(post.platform || "macOS", ""));
+    if (post.is_admin) badges.appendChild(mkBadge("官方作者", "admin"));
+
+    const h1 = document.createElement("h2");
+    h1.className = "detail-title";
+    h1.textContent = post.title || (post.content || "").slice(0, 40);
+
+    const meta = document.createElement("div");
+    meta.className = "thread-meta";
+    const au = document.createElement("strong");
+    au.textContent = post.nickname || "匿名设计师";
+    const tm = document.createElement("span");
+    tm.textContent = `发布于 ${formatTime(post.created_at)} · 浏览 ${post.views || 1}`;
+    meta.append(au, tm);
+    if (catKey === "review") {
+      const st = document.createElement("span");
+      st.style.color = "#fbbf24";
+      st.textContent = "★".repeat(Math.max(1, Math.min(5, Number(post.rating) || 5)));
+      meta.appendChild(st);
+    }
+
     const body = document.createElement("div");
-    body.className = "post-body";
+    body.className = "detail-body";
     body.textContent = post.content || "";
 
-    // Actions
     const actions = document.createElement("div");
-    actions.className = "post-actions";
+    actions.className = "detail-actions";
 
-    const dateEl = document.createElement("span");
-    dateEl.className = "fb-card-date";
-    dateEl.textContent = formatTime(post.created_at);
-
-    const btns = document.createElement("div");
-    btns.className = "post-action-btns";
-
+    const likedSet = getLikedSet();
+    let likeCount = Number(post.likes) || 0;
     const likeBtn = document.createElement("button");
     likeBtn.type = "button";
     likeBtn.className = "act-btn" + (likedSet.has(post.id) ? " liked" : "");
-    let likeCount = Number(post.likes) || 0;
-    likeBtn.textContent = `👍 ${likeCount}`;
+    likeBtn.textContent = `👍 有帮助 (${likeCount})`;
     likeBtn.addEventListener("click", async () => {
-      const set = getLikedSet();
-      if (set.has(post.id)) return;
-      set.add(post.id);
-      saveLikedSet(set);
+      const s = getLikedSet();
+      if (s.has(post.id)) return;
+      s.add(post.id);
+      saveLikedSet(s);
       likeCount += 1;
       likeBtn.classList.add("liked");
-      likeBtn.textContent = `👍 ${likeCount}`;
-      try {
+      likeBtn.textContent = `👍 有帮助 (${likeCount})`;
+      fetch("/api/feedback", {
+        method: "POST",
+        headers: apiHeaders(),
+        body: JSON.stringify({ action: "like", postId: post.id }),
+      }).catch(() => {});
+    });
+    actions.appendChild(likeBtn);
+
+    detailCard.append(badges, h1, meta, body, actions);
+
+    // Admin Controls Bar
+    if (isAdminLoggedIn()) {
+      const adm = document.createElement("div");
+      adm.className = "admin-bar";
+
+      const pinBtn = document.createElement("button");
+      pinBtn.type = "button";
+      pinBtn.textContent = post.pinned ? "取消置顶" : "📌 置顶帖子";
+      pinBtn.addEventListener("click", async () => {
         await fetch("/api/feedback", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "like", postId: post.id }),
+          headers: apiHeaders(),
+          body: JSON.stringify({ action: "admin_pin", postId: post.id, pinned: !post.pinned }),
         });
-      } catch {}
-    });
+        openPostDetail(post.id, false);
+      });
 
-    const replies = Array.isArray(post.replies) ? post.replies : [];
-    const replyToggle = document.createElement("button");
-    replyToggle.type = "button";
-    replyToggle.className = "act-btn";
-    replyToggle.textContent = `💬 回复 (${replies.length})`;
-
-    btns.append(likeBtn, replyToggle);
-    actions.append(dateEl, btns);
-
-    // Replies container
-    const repliesBox = document.createElement("div");
-    repliesBox.className = "replies-box";
-    repliesBox.hidden = replies.length === 0;
-
-    const repliesList = document.createElement("div");
-    replies.forEach((r) => repliesList.appendChild(createReplyEl(r)));
-
-    const replyForm = document.createElement("form");
-    replyForm.className = "reply-form";
-    const nickIn = document.createElement("input");
-    nickIn.className = "reply-nick";
-    nickIn.type = "text";
-    nickIn.maxLength = 24;
-    nickIn.placeholder = "昵称（选填）";
-    const textIn = document.createElement("input");
-    textIn.className = "reply-text";
-    textIn.type = "text";
-    textIn.maxLength = 300;
-    textIn.required = true;
-    textIn.placeholder = "写下你的回复…";
-    const sendBtn = document.createElement("button");
-    sendBtn.type = "submit";
-    sendBtn.className = "reply-send";
-    sendBtn.textContent = "回复";
-
-    replyForm.append(nickIn, textIn, sendBtn);
-    repliesBox.append(repliesList, replyForm);
-
-    replyToggle.addEventListener("click", () => {
-      repliesBox.hidden = !repliesBox.hidden;
-      if (!repliesBox.hidden) textIn.focus();
-    });
-
-    replyForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const txt = textIn.value.trim();
-      if (txt.length < 2) return;
-      sendBtn.disabled = true;
-      try {
-        const res = await fetch("/api/feedback", {
+      const statusSel = document.createElement("select");
+      [
+        ["open", "状态：讨论中"],
+        ["resolved", "状态：✓ 已解决"],
+        ["planned", "状态：🚀 已采纳"],
+        ["announcement", "状态：📢 官方公告"],
+      ].forEach(([val, lbl]) => {
+        const opt = document.createElement("option");
+        opt.value = val;
+        opt.textContent = lbl;
+        if ((post.status || "open") === val) opt.selected = true;
+        statusSel.appendChild(opt);
+      });
+      statusSel.addEventListener("change", async () => {
+        await fetch("/api/feedback", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "reply",
-            postId: post.id,
-            nickname: nickIn.value.trim(),
-            content: txt,
-          }),
+          headers: apiHeaders(),
+          body: JSON.stringify({ action: "admin_status", postId: post.id, status: statusSel.value }),
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || "回复失败");
-        if (data.reply) {
-          repliesList.appendChild(createReplyEl(data.reply));
-          replies.push(data.reply);
-          replyToggle.textContent = `💬 回复 (${replies.length})`;
-          textIn.value = "";
-        }
-      } catch (err) {
-        alert(err?.message || "回复失败，请稍后再试");
-      } finally {
-        sendBtn.disabled = false;
-      }
-    });
+        openPostDetail(post.id, false);
+      });
 
-    card.append(top, body, actions, repliesBox);
-    return card;
-  }
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "danger";
+      delBtn.textContent = "🗑 删除帖子";
+      delBtn.addEventListener("click", async () => {
+        if (!confirm("确定永久删除该帖子及所有回复？")) return;
+        await fetch("/api/feedback", {
+          method: "POST",
+          headers: apiHeaders(),
+          body: JSON.stringify({ action: "admin_delete_post", postId: post.id }),
+        });
+        backToList(true);
+      });
 
-  function updateStats(count, avg) {
-    if (statCountEl) statCountEl.textContent = String(count || 0);
-    if (statAvgEl) statAvgEl.textContent = avg > 0 ? `${Number(avg).toFixed(1)} ★` : "—";
-  }
-
-  async function loadPosts() {
-    feedEl.innerHTML = '<div class="fb-empty">正在加载社区帖子…</div>';
-    try {
-      const url = activeFilter === "all" ? "/api/feedback" : `/api/feedback?category=${encodeURIComponent(activeFilter)}`;
-      const res = await fetch(url, { headers: { Accept: "application/json" } });
-      if (!res.ok) throw new Error("load failed");
-      const data = await res.json();
-      updateStats(data.count || 0, data.avgRating || 0);
-
-      feedEl.innerHTML = "";
-      if (!data.configured) {
-        const box = document.createElement("div");
-        box.className = "fb-empty";
-        box.textContent = "社区数据库尚未配置，配置 DATABASE_URL 并重新部署后即可正常发帖交流。";
-        feedEl.appendChild(box);
-        return;
-      }
-      if (!Array.isArray(data.items) || data.items.length === 0) {
-        const box = document.createElement("div");
-        box.className = "fb-empty";
-        box.textContent = "该板块还没有帖子，欢迎发出第一条真实反馈 ✨";
-        feedEl.appendChild(box);
-        return;
-      }
-      data.items.forEach((p) => feedEl.appendChild(createPostCard(p)));
-    } catch {
-      feedEl.innerHTML = '<div class="fb-empty">加载失败，请稍后刷新重试。</div>';
+      adm.append(pinBtn, statusSel, delBtn);
+      detailCard.appendChild(adm);
     }
+
+    // Replies
+    const replies = Array.isArray(post.replies) ? post.replies : [];
+    renderReplies(replies);
   }
 
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const nickname = document.getElementById("postNick")?.value.trim() || "";
-    const content = document.getElementById("postContent")?.value.trim() || "";
-    const website = document.getElementById("postWebsite")?.value || "";
-
-    if (content.length < 2 || allTplValues.has(content)) {
-      msgEl.textContent = "请按模板补充具体内容后再发布";
-      msgEl.className = "fb-msg err";
+  function renderReplies(replies) {
+    repliesHeading.textContent = `全部回复 (${replies.length})`;
+    repliesList.innerHTML = "";
+    if (replies.length === 0) {
+      const em = document.createElement("div");
+      em.className = "fb-empty";
+      em.textContent = "还没有回复，欢迎抢沙发交流！";
+      repliesList.appendChild(em);
       return;
     }
 
-    submitBtn.disabled = true;
-    msgEl.textContent = "正在发布…";
-    msgEl.className = "fb-msg";
+    replies.forEach((r, idx) => {
+      const card = document.createElement("div");
+      card.className = "reply-card";
+
+      const head = document.createElement("div");
+      head.className = "reply-head";
+
+      const left = document.createElement("div");
+      left.className = "reply-author-row";
+      const floor = document.createElement("span");
+      floor.textContent = `#${idx + 1}`;
+      const name = document.createElement("strong");
+      name.textContent = r.nickname || "热心网友";
+      left.append(floor, name);
+      if (r.is_admin) left.appendChild(mkBadge("官方作者", "admin"));
+      if (r.reply_to) {
+        const at = document.createElement("span");
+        at.className = "reply-at";
+        at.textContent = `回复 @${r.reply_to}`;
+        left.appendChild(at);
+      }
+
+      const right = document.createElement("div");
+      right.style.display = "inline-flex";
+      right.style.alignItems = "center";
+      right.style.gap = "8px";
+      const tm = document.createElement("span");
+      tm.textContent = formatTime(r.created_at);
+
+      const repBtn = document.createElement("button");
+      repBtn.type = "button";
+      repBtn.className = "reply-mini-btn";
+      repBtn.textContent = "回复";
+      repBtn.addEventListener("click", () => {
+        replyToUser = r.nickname || "热心网友";
+        if (replyToNameEl) replyToNameEl.textContent = `@${replyToUser}`;
+        if (replyToBanner) replyToBanner.hidden = false;
+        replyContentEl?.focus();
+      });
+      right.append(tm, repBtn);
+
+      if (isAdminLoggedIn()) {
+        const delR = document.createElement("button");
+        delR.type = "button";
+        delR.className = "reply-mini-btn";
+        delR.style.color = "#fca5a5";
+        delR.textContent = "删除";
+        delR.addEventListener("click", async () => {
+          if (!confirm("删除这条回复？")) return;
+          await fetch("/api/feedback", {
+            method: "POST",
+            headers: apiHeaders(),
+            body: JSON.stringify({ action: "admin_delete_reply", replyId: r.id }),
+          });
+          openPostDetail(currentPostId, false);
+        });
+        right.appendChild(delR);
+      }
+
+      head.append(left, right);
+
+      const content = document.createElement("div");
+      content.className = "reply-content";
+      content.textContent = r.content || "";
+
+      card.append(head, content);
+      repliesList.appendChild(card);
+    });
+  }
+
+  function backToList(pushUrl = true) {
+    currentPostId = null;
+    detailView.hidden = true;
+    listView.hidden = false;
+    if (pushUrl) {
+      const u = new URL(window.location.href);
+      u.searchParams.delete("post");
+      window.history.pushState({}, "", u.toString());
+    }
+    loadList(false);
+  }
+
+  backToListBtn?.addEventListener("click", () => backToList(true));
+  copyLinkBtn?.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      copyLinkBtn.textContent = "✓ 链接已复制";
+      setTimeout(() => { copyLinkBtn.textContent = "🔗 复制帖子链接"; }, 2000);
+    } catch {}
+  });
+  cancelReplyToBtn?.addEventListener("click", () => {
+    replyToUser = "";
+    if (replyToBanner) replyToBanner.hidden = true;
+  });
+
+  // Sidebar Filter & Sort & Search
+  sideItems.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeFilter = btn.dataset.filter || "all";
+      sideItems.forEach((b) => b.classList.toggle("active", b === btn));
+      if (currentPostId) backToList(true);
+      else loadList(false);
+    });
+  });
+
+  sortBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeSort = btn.dataset.sort || "active";
+      sortBtns.forEach((b) => b.classList.toggle("active", b === btn));
+      loadList(false);
+    });
+  });
+
+  let searchTimer = 0;
+  searchInput?.addEventListener("input", () => {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => {
+      searchQuery = searchInput.value.trim();
+      loadList(false);
+    }, 320);
+  });
+
+  loadMoreBtn?.addEventListener("click", () => {
+    currentPage += 1;
+    loadList(true);
+  });
+
+  // Submit New Post
+  composerForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const title = titleEl?.value.trim() || "";
+    const content = contentEl?.value.trim() || "";
+    const nickname = nickEl?.value.trim() || "";
+    const website = document.getElementById("postWebsite")?.value || "";
+
+    if (title.length < 2) {
+      postMsgEl.textContent = "请填写至少 2 个字的帖子标题";
+      postMsgEl.className = "fb-msg err";
+      return;
+    }
+    if (content.length < 2 || allTplValues.has(content)) {
+      postMsgEl.textContent = "请按模板补充具体内容后再发布";
+      postMsgEl.className = "fb-msg err";
+      return;
+    }
+
+    postSubmitBtn.disabled = true;
+    postMsgEl.textContent = "正在发布…";
+    postMsgEl.className = "fb-msg";
 
     try {
       const res = await fetch("/api/feedback", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: apiHeaders(),
         body: JSON.stringify({
           action: "post",
           category: selectedCat,
           platform: selectedPlat,
           rating: selectedRating,
+          title,
           nickname,
           content,
           website,
@@ -356,36 +664,84 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "发布失败，请稍后再试");
 
-      msgEl.textContent = "发布成功！感谢你的分享 ✓";
-      msgEl.className = "fb-msg ok";
-      form.reset();
+      composerForm.reset();
       selectedRating = 5;
       renderStars(5);
-      syncTemplateForCategory(selectedCat, true);
-
-      if (data.item && (activeFilter === "all" || activeFilter === selectedCat)) {
-        const empty = feedEl.querySelector(".fb-empty");
-        if (empty) empty.remove();
-        feedEl.prepend(createPostCard(data.item));
-        updateStats(data.count || 1, data.avgRating || 5);
+      closeComposer();
+      if (data.item?.id) {
+        openPostDetail(data.item.id, true);
       } else {
-        loadPosts();
+        loadList(false);
       }
     } catch (err) {
-      msgEl.textContent = err?.message || "发布失败，请稍后再试";
-      msgEl.className = "fb-msg err";
+      postMsgEl.textContent = err?.message || "发布失败";
+      postMsgEl.className = "fb-msg err";
     } finally {
-      submitBtn.disabled = false;
+      postSubmitBtn.disabled = false;
     }
   });
 
-  const initCat = new URLSearchParams(window.location.search).get("cat");
-  if (initCat && CAT_LABELS[initCat]) {
-    selectedCat = initCat;
-    catBtns.forEach((b) => b.classList.toggle("active", b.dataset.cat === initCat));
-    if (ratingRow) ratingRow.hidden = selectedCat !== "review";
-  }
-  syncTemplateForCategory(selectedCat, true);
+  // Submit Reply in Detail View
+  detailReplyForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!currentPostId) return;
+    const txt = replyContentEl?.value.trim() || "";
+    if (txt.length < 2) {
+      replyMsgEl.textContent = "请至少输入 2 个字";
+      replyMsgEl.className = "fb-msg err";
+      return;
+    }
+    replySubmitBtn.disabled = true;
+    replyMsgEl.textContent = "正在发送…";
+    replyMsgEl.className = "fb-msg";
+    try {
+      const res = await fetch("/api/feedback", {
+        method: "POST",
+        headers: apiHeaders(),
+        body: JSON.stringify({
+          action: "reply",
+          postId: currentPostId,
+          nickname: replyNickEl?.value.trim() || "",
+          replyTo: replyToUser,
+          content: txt,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "回复失败");
+      replyContentEl.value = "";
+      replyToUser = "";
+      if (replyToBanner) replyToBanner.hidden = true;
+      replyMsgEl.textContent = "回复已发布 ✓";
+      replyMsgEl.className = "fb-msg ok";
+      openPostDetail(currentPostId, false);
+    } catch (err) {
+      replyMsgEl.textContent = err?.message || "回复失败";
+      replyMsgEl.className = "fb-msg err";
+    } finally {
+      replySubmitBtn.disabled = false;
+    }
+  });
 
-  loadPosts();
+  // Browser Back/Forward support
+  window.addEventListener("popstate", () => {
+    const pid = Number(new URLSearchParams(window.location.search).get("post") || 0);
+    if (pid > 0) openPostDetail(pid, false);
+    else backToList(false);
+  });
+
+  // Boot
+  refreshAdminBtn();
+  const qs = new URLSearchParams(window.location.search);
+  const initPost = Number(qs.get("post") || 0);
+  const initCat = qs.get("cat");
+  if (initPost > 0) {
+    openPostDetail(initPost, false);
+  } else if (initCat && CAT_LABELS[initCat]) {
+    activeFilter = initCat;
+    sideItems.forEach((b) => b.classList.toggle("active", b.dataset.filter === initCat));
+    loadList(false);
+    openComposer(initCat);
+  } else {
+    loadList(false);
+  }
 })();

@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigCN 社区论坛 — 用户真实评价、功能建议与问题互助</title>
-  <meta name="description" content="FigCN 用户交流社区：无需登录即可发表 Figma 汉化与加速真实使用评价、提交功能建议、交流 macOS/Windows 使用经验或发起问题求助。" />
-  <meta name="keywords" content="FigCN 论坛,FigCN 评价,FigCN 用户反馈,Figma 汉化交流,Figma 汉化好用吗,FigCN 问题求助" />
+  <title>FigCN 社区论坛 — Bug 反馈、功能建议、使用评价与互助交流</title>
+  <meta name="description" content="FigCN 官方用户社区论坛：免登录发帖参与讨论，支持 Bug 反馈、功能建议、问题求助、使用评价与经验交流，支持搜索、点赞、楼中楼 @回复与官方进度追踪。" />
+  <meta name="keywords" content="FigCN 社区,FigCN 论坛,Figma 汉化交流,FigCN Bug 反馈,FigCN 功能建议,Figma 中文社区" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
   <meta name="theme-color" content="#08090c" />
@@ -24,8 +24,8 @@
   <meta property="og:site_name" content="FigCN" />
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/community.html" />
-  <meta property="og:title" content="FigCN 社区论坛 — 用户真实评价与问题互助" />
-  <meta property="og:description" content="无需登录即可发表使用评价、功能建议与问题求助，和设计师伙伴一起完善 FigCN。" />
+  <meta property="og:title" content="FigCN 官方社区论坛 — 反馈、建议与互助交流" />
+  <meta property="og:description" content="免登录发帖参与 FigCN 讨论：Bug 反馈、功能建议、问题求助与真实评价。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
   <link rel="stylesheet" href="./style.css?v=304" />
@@ -44,7 +44,7 @@
       {
         "@type": "WebPage",
         "name": "FigCN 社区论坛",
-        "description": "FigCN 用户真实评价、功能建议与问题互助交流板块。",
+        "description": "FigCN 用户交流社区：Bug 反馈、功能建议、问题求助、使用评价与经验交流。",
         "url": "https://figcn.rainforest.org.cn/community.html",
         "inLanguage": "zh-CN"
       }
@@ -53,149 +53,274 @@
   </script>
 
   <style>
-    .forum-wrap {
-      max-width: 880px;
-      margin: 0 auto;
-      padding: 48px 0 96px;
+    .forum-shell {
+      padding: 40px 0 96px;
     }
 
-    .forum-breadcrumb {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 13px;
-      color: var(--muted);
-      margin-bottom: 14px;
-    }
-
-    .forum-breadcrumb a { color: var(--muted); text-decoration: none; }
-    .forum-breadcrumb a:hover { color: var(--text); }
-
-    .forum-head {
+    .forum-top {
       display: flex;
       flex-wrap: wrap;
-      align-items: flex-end;
+      align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 18px;
       padding-bottom: 24px;
       border-bottom: 1px solid var(--border);
       margin-bottom: 28px;
     }
 
-    .forum-head h1 {
-      font-size: clamp(28px, 4vw, 38px);
+    .forum-top h1 {
+      font-size: clamp(26px, 3.6vw, 36px);
       letter-spacing: -0.025em;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
 
-    .forum-head p {
+    .forum-top p {
       color: var(--muted);
-      font-size: 15px;
+      font-size: 14.5px;
     }
 
-    .forum-stats {
+    .forum-top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .forum-stat-pill {
       display: inline-flex;
       align-items: center;
-      gap: 12px;
-      padding: 10px 16px;
-      border-radius: 14px;
+      gap: 10px;
+      padding: 9px 15px;
+      border-radius: 12px;
       background: var(--surface);
       border: 1px solid var(--border);
-      font-size: 13.5px;
+      font-size: 13px;
       color: var(--muted);
     }
 
-    .forum-stats strong { color: var(--text); }
-    .forum-stats .gold { color: #fbbf24; }
+    .forum-stat-pill strong { color: var(--text); }
+    .forum-stat-pill .gold { color: #fbbf24; }
 
-    .forum-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin: 28px 0 18px;
-    }
-
-    .forum-tab {
-      padding: 7px 16px;
-      border-radius: 999px;
+    .admin-btn {
+      padding: 9px 13px;
+      border-radius: 12px;
       border: 1px solid var(--border);
       background: var(--surface);
-      color: var(--muted);
-      font-size: 13.5px;
-      cursor: pointer;
-      transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
-    }
-
-    .forum-tab:hover,
-    .forum-tab.active {
-      background: rgba(255, 255, 255, 0.1);
-      border-color: rgba(255, 255, 255, 0.28);
-      color: #ffffff;
-    }
-
-    .forum-cats {
-      display: inline-flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .forum-cat-btn {
-      padding: 6px 14px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.03);
       color: var(--muted);
       font-size: 13px;
       cursor: pointer;
       transition: all 0.16s ease;
     }
 
-    .forum-cat-btn.active,
-    .forum-cat-btn:hover {
-      background: rgba(56, 189, 248, 0.14);
-      border-color: rgba(56, 189, 248, 0.45);
-      color: #7dd3fc;
+    .admin-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .admin-btn.active {
+      background: rgba(52, 211, 153, 0.14);
+      border-color: rgba(52, 211, 153, 0.45);
+      color: #6ee7b7;
     }
 
-    .forum-feed {
+    .new-post-btn {
+      padding: 10px 20px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    /* 2-Column Forum Grid */
+    .forum-grid {
+      display: grid;
+      grid-template-columns: 230px minmax(0, 1fr);
+      gap: 28px;
+      align-items: start;
+    }
+
+    .forum-side {
+      position: sticky;
+      top: 86px;
       display: flex;
       flex-direction: column;
       gap: 16px;
     }
 
-    .post-card {
-      padding: 22px 24px;
+    .side-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 10px;
       border-radius: 18px;
       background: var(--surface);
       border: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
     }
 
-    .post-top {
+    .side-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+
+    .side-item:hover {
+      background: rgba(255, 255, 255, 0.045);
+      color: var(--text);
+    }
+
+    .side-item.active {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .side-count {
+      font-size: 12px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .side-tip {
+      padding: 16px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12.8px;
+      line-height: 1.65;
+      color: var(--muted);
+    }
+
+    .side-tip strong {
+      display: block;
+      color: var(--text);
+      font-size: 13.5px;
+      margin-bottom: 6px;
+    }
+
+    /* Main Column */
+    .forum-main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .forum-toolbar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
+      gap: 12px;
+    }
+
+    .search-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 10px 14px 10px 36px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.16s ease;
+    }
+
+    .search-input:focus { border-color: rgba(52, 211, 153, 0.5); }
+
+    .search-ico {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-size: 14px;
+      pointer-events: none;
+    }
+
+    .sort-group {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .sort-btn {
+      padding: 6px 12px;
+      border-radius: 9px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .sort-btn.active {
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    /* Thread List Cards */
+    .thread-list {
+      display: flex;
+      flex-direction: column;
       gap: 10px;
     }
 
-    .post-meta {
+    .thread-row {
+      padding: 18px 22px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 18px;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+    }
+
+    .thread-row:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    .thread-row.pinned {
+      border-color: rgba(52, 211, 153, 0.3);
+      background: rgba(52, 211, 153, 0.035);
+    }
+
+    .thread-left {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .thread-badges {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+      margin-bottom: 8px;
     }
 
-    .post-author {
-      font-size: 14.5px;
-      font-weight: 600;
-      color: var(--text);
-    }
-
-    .post-badge {
-      padding: 2px 9px;
+    .t-badge {
+      padding: 2px 8px;
       border-radius: 999px;
       font-size: 11.5px;
       font-weight: 600;
@@ -204,11 +329,308 @@
       color: var(--muted);
     }
 
-    .post-badge.cat-review { background: rgba(251, 191, 36, 0.12); border-color: rgba(251, 191, 36, 0.35); color: #fde68a; }
-    .post-badge.cat-bug { background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.42); color: #fda4af; }
-    .post-badge.cat-feature { background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.35); color: #7dd3fc; }
-    .post-badge.cat-help { background: rgba(251, 146, 60, 0.14); border-color: rgba(251, 146, 60, 0.38); color: #fdba74; }
-    .post-badge.cat-chat { background: rgba(167, 139, 250, 0.14); border-color: rgba(167, 139, 250, 0.35); color: #ddd6fe; }
+    .t-badge.pin { background: rgba(52, 211, 153, 0.15); border-color: rgba(52, 211, 153, 0.45); color: #6ee7b7; }
+    .t-badge.admin { background: rgba(139, 92, 246, 0.18); border-color: rgba(167, 139, 250, 0.5); color: #ddd6fe; }
+    .t-badge.st-resolved { background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.42); color: #34d399; }
+    .t-badge.st-planned { background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.42); color: #7dd3fc; }
+    .t-badge.st-announcement { background: rgba(251, 191, 36, 0.16); border-color: rgba(251, 191, 36, 0.45); color: #fde68a; }
+
+    .t-badge.cat-review { background: rgba(251, 191, 36, 0.11); border-color: rgba(251, 191, 36, 0.32); color: #fde68a; }
+    .t-badge.cat-bug { background: rgba(244, 63, 94, 0.13); border-color: rgba(244, 63, 94, 0.38); color: #fda4af; }
+    .t-badge.cat-feature { background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.34); color: #7dd3fc; }
+    .t-badge.cat-help { background: rgba(251, 146, 60, 0.13); border-color: rgba(251, 146, 60, 0.36); color: #fdba74; }
+    .t-badge.cat-chat { background: rgba(167, 139, 250, 0.13); border-color: rgba(167, 139, 250, 0.34); color: #ddd6fe; }
+
+    .thread-title {
+      font-size: 16.5px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 6px;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .thread-excerpt {
+      font-size: 13.8px;
+      color: var(--muted);
+      line-height: 1.55;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .thread-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--subtle);
+    }
+
+    .thread-meta strong { color: #cbd5e1; font-weight: 500; }
+
+    .thread-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      flex-shrink: 0;
+      font-size: 12.5px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .thread-stat-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .load-more-btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .load-more-btn:hover { background: var(--surface-hover); }
+    .load-more-btn[hidden] { display: none; }
+
+    /* Thread Detail View */
+    .detail-view {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .detail-view[hidden] { display: none; }
+
+    .detail-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .back-btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13.5px;
+      cursor: pointer;
+    }
+
+    .back-btn:hover { background: var(--surface-hover); }
+
+    .detail-card {
+      padding: 26px 28px;
+      border-radius: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .detail-title {
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+    }
+
+    .detail-body {
+      font-size: 15.2px;
+      line-height: 1.8;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      padding: 14px 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .detail-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .act-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--muted);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .act-btn:hover,
+    .act-btn.liked {
+      border-color: rgba(52, 211, 153, 0.45);
+      background: rgba(52, 211, 153, 0.14);
+      color: #6ee7b7;
+    }
+
+    .admin-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(139, 92, 246, 0.08);
+      border: 1px solid rgba(167, 139, 250, 0.3);
+    }
+
+    .admin-bar[hidden] { display: none; }
+
+    .admin-bar select,
+    .admin-bar button {
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #11131a;
+      color: var(--text);
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    .admin-bar .danger {
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fca5a5;
+    }
+
+    /* Replies Section */
+    .replies-panel {
+      padding: 24px 26px;
+      border-radius: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .replies-panel h3 {
+      font-size: 16px;
+      color: var(--text);
+    }
+
+    .reply-card {
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: rgba(8, 9, 12, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .reply-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .reply-author-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .reply-author-row strong { color: var(--text); font-size: 13.5px; }
+    .reply-at { color: #38bdf8; font-weight: 500; }
+    .reply-content { font-size: 14.5px; line-height: 1.7; color: #d1d5db; white-space: pre-wrap; word-break: break-word; }
+
+    .reply-mini-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 12px;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+
+    .reply-mini-btn:hover { color: var(--text); }
+
+    .reply-composer {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .reply-to-banner {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: #7dd3fc;
+    }
+
+    .reply-to-banner[hidden] { display: none; }
+
+    /* Composer Modal */
+    .forum-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 1500;
+      background: rgba(4, 5, 9, 0.78);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+    }
+
+    .forum-modal[hidden] { display: none; }
+
+    .forum-modal-card {
+      width: 100%;
+      max-width: 680px;
+      max-height: 92vh;
+      overflow-y: auto;
+      padding: 26px 28px;
+      border-radius: 22px;
+      background: #101218;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.75);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .forum-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .forum-modal-head h2 { font-size: 20px; }
 
     .fb-label-row {
       display: flex;
@@ -225,116 +647,27 @@
       color: #7dd3fc;
       font-size: 12px;
       cursor: pointer;
-      transition: background 0.15s ease, color 0.15s ease;
     }
 
-    .tpl-btn:hover {
-      background: rgba(56, 189, 248, 0.2);
-      color: #ffffff;
+    .tpl-btn:hover { background: rgba(56, 189, 248, 0.2); color: #fff; }
+
+    .forum-cats { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+    .forum-cat-btn {
+      padding: 6px 13px; border-radius: 999px; border: 1px solid var(--border);
+      background: rgba(255,255,255,0.03); color: var(--muted); font-size: 13px; cursor: pointer;
+    }
+    .forum-cat-btn.active, .forum-cat-btn:hover {
+      background: rgba(56,189,248,0.14); border-color: rgba(56,189,248,0.45); color: #7dd3fc;
     }
 
-    .post-body {
-      font-size: 15px;
-      line-height: 1.72;
-      color: #e2e8f0;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-
-    .post-actions {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding-top: 6px;
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
-    }
-
-    .post-action-btns {
-      display: inline-flex;
-      gap: 10px;
-    }
-
-    .act-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 12px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.03);
-      color: var(--muted);
-      font-size: 12.5px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .act-btn:hover,
-    .act-btn.liked {
-      border-color: rgba(52, 211, 153, 0.45);
-      background: rgba(52, 211, 153, 0.12);
-      color: #6ee7b7;
-    }
-
-    .replies-box {
-      margin-top: 6px;
-      padding: 14px 16px;
-      border-radius: 14px;
-      background: rgba(8, 9, 12, 0.55);
-      border: 1px solid rgba(255, 255, 255, 0.07);
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .replies-box[hidden] { display: none; }
-
-    .reply-item {
-      padding-bottom: 10px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-      font-size: 13.8px;
-      line-height: 1.6;
-      color: #cbd5e1;
-    }
-
-    .reply-item:last-of-type { border-bottom: none; padding-bottom: 0; }
-    .reply-meta { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); margin-bottom: 4px; }
-    .reply-meta strong { color: var(--text); }
-
-    .reply-form {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-top: 4px;
-    }
-
-    .reply-form input {
-      padding: 8px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.04);
-      color: var(--text);
-      font-size: 13px;
-      outline: none;
-    }
-
-    .reply-form input:focus { border-color: rgba(52, 211, 153, 0.5); }
-    .reply-nick { width: 130px; }
-    .reply-text { flex: 1; min-width: 180px; }
-    .reply-send {
-      padding: 8px 16px;
-      border-radius: 10px;
-      border: none;
-      background: #ffffff;
-      color: #09090b;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    @media (max-width: 640px) {
-      .forum-wrap { padding: 28px 0 72px; }
-      .post-card { padding: 18px; }
+    @media (max-width: 860px) {
+      .forum-grid { grid-template-columns: 1fr; }
+      .forum-side { position: static; }
+      .side-nav { flex-direction: row; overflow-x: auto; gap: 6px; }
+      .side-item { white-space: nowrap; gap: 8px; }
+      .side-tip { display: none; }
+      .thread-row { flex-direction: column; }
+      .thread-right { flex-direction: row; width: 100%; justify-content: space-between; }
     }
   </style>
 </head>
@@ -359,98 +692,165 @@
   </header>
 
   <main class="container">
-    <div class="forum-wrap">
-      <div class="forum-breadcrumb">
-        <a href="./">首页</a>
-        <span aria-hidden="true">/</span>
-        <span>社区论坛</span>
-      </div>
-
-      <div class="forum-head">
+    <div class="forum-shell">
+      <div class="forum-top">
         <div>
           <h1>FigCN 社区论坛</h1>
-          <p>无需登录即可发表使用评价、提新功能建议、互助排查问题或交流设计效率技巧。</p>
+          <p>免登录发帖参与讨论 · Bug 反馈、功能建议、使用评价与设计师互助交流</p>
         </div>
-        <div class="forum-stats" id="forumStats">
-          <span>帖子 <strong id="statCount">0</strong></span>
-          <span>·</span>
-          <span>评价均分 <strong class="gold" id="statAvg">—</strong></span>
+        <div class="forum-top-actions">
+          <div class="forum-stat-pill">
+            <span>帖子 <strong id="statCount">0</strong></span>
+            <span>·</span>
+            <span>均分 <strong class="gold" id="statAvg">—</strong></span>
+          </div>
+          <button type="button" class="admin-btn" id="adminToggleBtn" title="作者管理员登录">🔑 管理员</button>
+          <button type="button" class="btn btn-white new-post-btn" id="openComposerBtn">+ 发布新帖</button>
         </div>
       </div>
 
-      <!-- Composer -->
-      <form class="fb-form" id="forumForm" novalidate>
-        <div class="fb-form-row">
-          <div class="fb-field">
-            <label class="fb-label">选择板块</label>
-            <div class="forum-cats" id="catPicker">
-              <button type="button" class="forum-cat-btn active" data-cat="review">⭐ 使用评价</button>
-              <button type="button" class="forum-cat-btn" data-cat="bug">🐞 Bug 反馈</button>
-              <button type="button" class="forum-cat-btn" data-cat="feature">💡 功能建议</button>
-              <button type="button" class="forum-cat-btn" data-cat="help">🙋 问题求助</button>
-              <button type="button" class="forum-cat-btn" data-cat="chat">💬 经验交流</button>
+      <div class="forum-grid">
+        <!-- Left Sidebar -->
+        <aside class="forum-side">
+          <nav class="side-nav" id="sideNav" aria-label="论坛板块">
+            <button type="button" class="side-item active" data-filter="all"><span>📋 全部帖子</span><span class="side-count" data-cnt="all">0</span></button>
+            <button type="button" class="side-item" data-filter="bug"><span>🐞 Bug 反馈</span><span class="side-count" data-cnt="bug">0</span></button>
+            <button type="button" class="side-item" data-filter="feature"><span>💡 功能建议</span><span class="side-count" data-cnt="feature">0</span></button>
+            <button type="button" class="side-item" data-filter="help"><span>🙋 问题求助</span><span class="side-count" data-cnt="help">0</span></button>
+            <button type="button" class="side-item" data-filter="review"><span>⭐ 使用评价</span><span class="side-count" data-cnt="review">0</span></button>
+            <button type="button" class="side-item" data-filter="chat"><span>💬 经验交流</span><span class="side-count" data-cnt="chat">0</span></button>
+          </nav>
+
+          <div class="side-tip">
+            <strong>发帖小贴士</strong>
+            发 Bug 反馈或求助帖时，请尽量按模板写明 FigCN 版本、系统版本与是否开启上游代理，方便作者第一时间定位修复。
+          </div>
+        </aside>
+
+        <!-- Main Column -->
+        <section class="forum-main">
+          <!-- List View -->
+          <div id="listView">
+            <div class="forum-toolbar" style="margin-bottom:14px;">
+              <div class="search-wrap">
+                <span class="search-ico" aria-hidden="true">⌕</span>
+                <input type="search" class="search-input" id="searchInput" placeholder="搜索帖子标题、内容或作者…" />
+              </div>
+              <div class="sort-group" id="sortGroup">
+                <button type="button" class="sort-btn active" data-sort="active">最新活跃</button>
+                <button type="button" class="sort-btn" data-sort="newest">最新发布</button>
+                <button type="button" class="sort-btn" data-sort="likes">最多点赞</button>
+              </div>
+            </div>
+
+            <div class="thread-list" id="threadList">
+              <div class="fb-empty">正在加载社区帖子…</div>
+            </div>
+
+            <button type="button" class="load-more-btn" id="loadMoreBtn" hidden style="margin-top:12px;">加载更多帖子</button>
+          </div>
+
+          <!-- Detail View -->
+          <div class="detail-view" id="detailView" hidden>
+            <div class="detail-bar">
+              <button type="button" class="back-btn" id="backToListBtn">← 返回帖子列表</button>
+              <button type="button" class="act-btn" id="copyLinkBtn">🔗 复制帖子链接</button>
+            </div>
+
+            <article class="detail-card" id="detailCard"></article>
+
+            <div class="replies-panel">
+              <h3 id="repliesHeading">全部回复 (0)</h3>
+              <div id="repliesList" style="display:flex;flex-direction:column;gap:10px;"></div>
+
+              <form class="reply-composer" id="detailReplyForm" novalidate>
+                <div class="reply-to-banner" id="replyToBanner" hidden>
+                  <span>正在回复 <strong id="replyToName"></strong></span>
+                  <button type="button" class="reply-mini-btn" id="cancelReplyToBtn">取消</button>
+                </div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                  <input class="fb-input" id="replyNick" type="text" maxlength="24" placeholder="昵称（选填）" style="max-width:200px;" />
+                </div>
+                <textarea class="fb-textarea" id="replyContent" rows="3" maxlength="500" required placeholder="写下你的回复或补充信息…"></textarea>
+                <div class="fb-form-foot">
+                  <span class="fb-msg" id="replyMsg"></span>
+                  <button type="submit" class="btn btn-white fb-submit" id="replySubmitBtn">发表回复</button>
+                </div>
+              </form>
             </div>
           </div>
-
-          <div class="fb-field">
-            <label class="fb-label">使用环境</label>
-            <div class="fb-platforms" id="platPicker">
-              <button type="button" class="fb-plat active" data-plat="macOS">macOS</button>
-              <button type="button" class="fb-plat" data-plat="Windows">Windows</button>
-              <button type="button" class="fb-plat" data-plat="网页版">网页版</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="fb-field" id="ratingRow">
-          <label class="fb-label">给 FigCN 打个分</label>
-          <div class="fb-stars" id="starPicker" role="radiogroup" aria-label="评分">
-            <button type="button" class="fb-star active" data-val="1" aria-label="1 星">★</button>
-            <button type="button" class="fb-star active" data-val="2" aria-label="2 星">★</button>
-            <button type="button" class="fb-star active" data-val="3" aria-label="3 星">★</button>
-            <button type="button" class="fb-star active" data-val="4" aria-label="4 星">★</button>
-            <button type="button" class="fb-star active" data-val="5" aria-label="5 星">★</button>
-            <span class="fb-star-hint" id="starHint">5 分 · 非常推荐</span>
-          </div>
-        </div>
-
-        <div class="fb-field">
-          <label class="fb-label" for="postNick">昵称（选填）</label>
-          <input class="fb-input" id="postNick" type="text" maxlength="24" placeholder="匿名设计师" autocomplete="nickname" />
-        </div>
-
-        <div class="fb-field">
-          <div class="fb-label-row">
-            <label class="fb-label" for="postContent">内容（已按板块提供引导模板）</label>
-            <button type="button" class="tpl-btn" id="applyTplBtn">一键填入本板块模板</button>
-          </div>
-          <textarea class="fb-textarea" id="postContent" rows="5" maxlength="1000" required placeholder="分享你的真实使用体验、加速效果、遇到的问题或想要的功能…"></textarea>
-        </div>
-
-        <input type="text" id="postWebsite" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;pointer-events:none;" aria-hidden="true" />
-
-        <div class="fb-form-foot">
-          <span class="fb-msg" id="postMsg" role="status" aria-live="polite"></span>
-          <button type="submit" class="btn btn-white fb-submit" id="postSubmit">发布帖子</button>
-        </div>
-      </form>
-
-      <!-- Filter Tabs -->
-      <div class="forum-tabs" id="filterTabs" role="tablist" aria-label="板块筛选">
-        <button type="button" class="forum-tab active" data-filter="all">全部帖子</button>
-        <button type="button" class="forum-tab" data-filter="review">⭐ 使用评价</button>
-        <button type="button" class="forum-tab" data-filter="bug">🐞 Bug 反馈</button>
-        <button type="button" class="forum-tab" data-filter="feature">💡 功能建议</button>
-        <button type="button" class="forum-tab" data-filter="help">🙋 问题求助</button>
-        <button type="button" class="forum-tab" data-filter="chat">💬 经验交流</button>
-      </div>
-
-      <!-- Thread Feed -->
-      <div class="forum-feed" id="forumFeed">
-        <div class="fb-empty">正在加载社区帖子…</div>
+        </section>
       </div>
     </div>
   </main>
+
+  <!-- New Post Composer Modal -->
+  <div class="forum-modal" id="composerModal" role="dialog" aria-modal="true" aria-labelledby="composerTitle" hidden>
+    <form class="forum-modal-card" id="composerForm" novalidate>
+      <div class="forum-modal-head">
+        <h2 id="composerTitle">发布新帖</h2>
+        <button type="button" class="modal-close" id="closeComposerBtn" aria-label="关闭发帖弹窗" style="position:static;">×</button>
+      </div>
+
+      <div class="fb-field">
+        <label class="fb-label">选择板块</label>
+        <div class="forum-cats" id="catPicker">
+          <button type="button" class="forum-cat-btn active" data-cat="review">⭐ 使用评价</button>
+          <button type="button" class="forum-cat-btn" data-cat="bug">🐞 Bug 反馈</button>
+          <button type="button" class="forum-cat-btn" data-cat="feature">💡 功能建议</button>
+          <button type="button" class="forum-cat-btn" data-cat="help">🙋 问题求助</button>
+          <button type="button" class="forum-cat-btn" data-cat="chat">💬 经验交流</button>
+        </div>
+      </div>
+
+      <div class="fb-form-row">
+        <div class="fb-field" style="flex:1;min-width:200px;">
+          <label class="fb-label" for="postTitle">帖子标题</label>
+          <input class="fb-input" id="postTitle" type="text" maxlength="80" required placeholder="用一句话概括你的主题或问题…" />
+        </div>
+        <div class="fb-field">
+          <label class="fb-label">系统环境</label>
+          <div class="fb-platforms" id="platPicker">
+            <button type="button" class="fb-plat active" data-plat="macOS">macOS</button>
+            <button type="button" class="fb-plat" data-plat="Windows">Windows</button>
+            <button type="button" class="fb-plat" data-plat="网页版">网页版</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="fb-field" id="ratingRow">
+        <label class="fb-label">使用评分</label>
+        <div class="fb-stars" id="starPicker" role="radiogroup" aria-label="评分">
+          <button type="button" class="fb-star active" data-val="1" aria-label="1 星">★</button>
+          <button type="button" class="fb-star active" data-val="2" aria-label="2 星">★</button>
+          <button type="button" class="fb-star active" data-val="3" aria-label="3 星">★</button>
+          <button type="button" class="fb-star active" data-val="4" aria-label="4 星">★</button>
+          <button type="button" class="fb-star active" data-val="5" aria-label="5 星">★</button>
+          <span class="fb-star-hint" id="starHint">5 分 · 非常推荐</span>
+        </div>
+      </div>
+
+      <div class="fb-field">
+        <label class="fb-label" for="postNick">昵称（选填）</label>
+        <input class="fb-input" id="postNick" type="text" maxlength="24" placeholder="匿名设计师" autocomplete="nickname" />
+      </div>
+
+      <div class="fb-field">
+        <div class="fb-label-row">
+          <label class="fb-label" for="postContent">正文内容（支持按模板填写，最多 1500 字）</label>
+          <button type="button" class="tpl-btn" id="applyTplBtn">重置本板块模板</button>
+        </div>
+        <textarea class="fb-textarea" id="postContent" rows="6" maxlength="1500" required></textarea>
+      </div>
+
+      <input type="text" id="postWebsite" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;pointer-events:none;" aria-hidden="true" />
+
+      <div class="fb-form-foot">
+        <span class="fb-msg" id="postMsg" role="status" aria-live="polite"></span>
+        <button type="submit" class="btn btn-white fb-submit" id="postSubmitBtn">立即发布</button>
+      </div>
+    </form>
+  </div>
 
   <footer class="container">
     <span>FigCN · 开源 Figma 汉化与加速助手</span>
@@ -463,6 +863,6 @@
     </span>
   </footer>
 
-  <script src="./community.js?v=307" defer></script>
+  <script src="./community.js?v=310" defer></script>
 </body>
 </html>
