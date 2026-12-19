@@ -589,3 +589,208 @@ document.querySelectorAll(".cmd-copy-btn").forEach((btn) => {
   document.getElementById("macDownloadBtn")?.addEventListener("click", showStarToast);
   document.getElementById("winModalConfirm")?.addEventListener("click", showStarToast);
 })();
+
+// 用户真实评价与星级反馈（懒加载，不影响首屏 PageSpeed）
+(function initUserFeedback() {
+  const section = document.getElementById("feedback");
+  const form = document.getElementById("fbForm");
+  const listEl = document.getElementById("fbList");
+  const summaryEl = document.getElementById("fbSummary");
+  const avgEl = document.getElementById("fbAvg");
+  const countEl = document.getElementById("fbCount");
+  const msgEl = document.getElementById("fbMsg");
+  const submitBtn = document.getElementById("fbSubmit");
+  const starHintEl = document.getElementById("fbStarHint");
+  const starBtns = Array.from(document.querySelectorAll("#fbStars .fb-star"));
+  const platBtns = Array.from(document.querySelectorAll("#fbPlatforms .fb-plat"));
+
+  if (!section || !form || !listEl) return;
+
+  const hints = ["", "1 分 · 体验不好", "2 分 · 有待改进", "3 分 · 还可以", "4 分 · 很好用", "5 分 · 非常推荐"];
+  let selectedRating = 5;
+  let selectedPlatform = "macOS";
+  let loaded = false;
+
+  function renderStarsUI(val) {
+    starBtns.forEach((btn) => {
+      const v = Number(btn.getAttribute("data-val"));
+      btn.classList.toggle("active", v <= val);
+    });
+    if (starHintEl) starHintEl.textContent = hints[val] || "";
+  }
+
+  starBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedRating = Number(btn.getAttribute("data-val")) || 5;
+      renderStarsUI(selectedRating);
+    });
+  });
+
+  platBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedPlatform = btn.getAttribute("data-plat") || "macOS";
+      platBtns.forEach((b) => b.classList.toggle("active", b === btn));
+    });
+  });
+
+  function formatDate(iso) {
+    try {
+      const d = new Date(iso);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    } catch {
+      return "";
+    }
+  }
+
+  function createCard(item) {
+    const card = document.createElement("article");
+    card.className = "fb-card";
+
+    const head = document.createElement("div");
+    head.className = "fb-card-head";
+
+    const user = document.createElement("div");
+    user.className = "fb-card-user";
+    const nameSpan = document.createElement("span");
+    nameSpan.textContent = item.nickname || "匿名设计师";
+    const platSpan = document.createElement("span");
+    platSpan.className = "fb-card-plat";
+    platSpan.textContent = item.platform || "macOS";
+    user.append(nameSpan, platSpan);
+
+    const stars = document.createElement("div");
+    stars.className = "fb-card-stars";
+    const r = Math.max(1, Math.min(5, Number(item.rating) || 5));
+    stars.textContent = "★".repeat(r) + "☆".repeat(5 - r);
+    stars.setAttribute("aria-label", `${r} 星`);
+
+    head.append(user, stars);
+
+    const text = document.createElement("p");
+    text.className = "fb-card-text";
+    text.textContent = item.content || "";
+
+    const date = document.createElement("div");
+    date.className = "fb-card-date";
+    date.textContent = formatDate(item.created_at);
+
+    card.append(head, text, date);
+    return card;
+  }
+
+  function updateSummary(count, avg) {
+    if (!summaryEl || !avgEl || !countEl) return;
+    if (count > 0) {
+      avgEl.textContent = Number(avg).toFixed(1);
+      countEl.textContent = String(count);
+      summaryEl.hidden = false;
+    } else {
+      summaryEl.hidden = true;
+    }
+  }
+
+  function renderList(items) {
+    listEl.innerHTML = "";
+    if (!Array.isArray(items) || items.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "fb-empty";
+      empty.textContent = "还没有人留言，欢迎成为第一位分享真实体验的用户 ✨";
+      listEl.appendChild(empty);
+      return;
+    }
+    items.forEach((item) => listEl.appendChild(createCard(item)));
+  }
+
+  async function loadFeedback() {
+    if (loaded) return;
+    loaded = true;
+    try {
+      const res = await fetch("/api/feedback", { headers: { Accept: "application/json" } });
+      if (!res.ok) throw new Error("fetch failed");
+      const data = await res.json();
+      updateSummary(data.count || 0, data.avgRating || 0);
+      renderList(data.items || []);
+    } catch {
+      renderList([]);
+    }
+  }
+
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          io.disconnect();
+          loadFeedback();
+        }
+      },
+      { rootMargin: "300px 0px" }
+    );
+    io.observe(section);
+  } else {
+    loadFeedback();
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const nickname = document.getElementById("fbNickname")?.value.trim() || "";
+    const content = document.getElementById("fbContent")?.value.trim() || "";
+    const website = document.getElementById("fbWebsite")?.value || "";
+
+    if (content.length < 2) {
+      if (msgEl) {
+        msgEl.textContent = "请至少输入 2 个字的真实评价或建议";
+        msgEl.className = "fb-msg err";
+      }
+      return;
+    }
+
+    if (submitBtn) submitBtn.disabled = true;
+    if (msgEl) {
+      msgEl.textContent = "正在提交…";
+      msgEl.className = "fb-msg";
+    }
+
+    try {
+      const res = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nickname,
+          platform: selectedPlatform,
+          rating: selectedRating,
+          content,
+          website,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "提交失败，请稍后再试");
+      }
+
+      if (msgEl) {
+        msgEl.textContent = "感谢你的真实反馈！评价已发布 ✓";
+        msgEl.className = "fb-msg ok";
+      }
+      form.reset();
+      selectedRating = 5;
+      renderStarsUI(5);
+
+      if (data.item) {
+        const emptyEl = listEl.querySelector(".fb-empty");
+        if (emptyEl) emptyEl.remove();
+        listEl.prepend(createCard(data.item));
+        updateSummary(data.count || 1, data.avgRating || 5);
+      } else {
+        loaded = false;
+        loadFeedback();
+      }
+    } catch (err) {
+      if (msgEl) {
+        msgEl.textContent = err?.message || "提交失败，请稍后再试";
+        msgEl.className = "fb-msg err";
+      }
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+})();
