@@ -245,10 +245,12 @@
     badges.appendChild(mkBadge(post.platform || "macOS", ""));
     if (post.is_admin) badges.appendChild(mkBadge("官方作者", "admin"));
 
+    const displayTitle = post.title || (post.content || "").slice(0, 36);
     const title = document.createElement("h2");
     title.className = "thread-title";
-    title.textContent = post.title || (post.content || "").slice(0, 36);
+    title.textContent = displayTitle;
 
+    const showExcerpt = Boolean(post.title) || (post.content || "").length > 36;
     const excerpt = document.createElement("p");
     excerpt.className = "thread-excerpt";
     excerpt.textContent = post.content || "";
@@ -267,7 +269,8 @@
       meta.appendChild(st);
     }
 
-    left.append(badges, title, excerpt, meta);
+    if (showExcerpt) left.append(badges, title, excerpt, meta);
+    else left.append(badges, title, meta);
 
     const right = document.createElement("div");
     right.className = "thread-right";
