@@ -161,7 +161,11 @@
         <a href="./compare.html">方案对比</a>
         <a href="./help.html">使用帮助</a>
         <a href="./changelog.html">更新日志</a>
-        <a href="https://github.com/kailous/FigCN" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/kailous/FigCN" target="_blank" rel="noopener noreferrer" class="nav-star-btn" id="navStarBtn" aria-label="在 GitHub 上为 FigCN 点 Star">
+          <svg class="star-ico" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          <span>Star</span>
+          <span class="nav-star-count" id="starCount" hidden>13</span>
+        </a>
       </nav>
     </div>
   </header>
@@ -434,6 +438,18 @@
         <a class="modal-btn modal-btn-primary" id="winModalConfirm" href="https://github.com/kailous/FigCN/releases/download/v3.0.1/FigCN-win-x64.zip" download>了解并继续下载 <span class="btn-ver" data-ver-badge>v3.0.1</span></a>
       </div>
     </div>
+  </div>
+
+  <div class="star-toast" id="starToast" role="status" aria-live="polite" hidden>
+    <div class="star-toast-body">
+      <div class="star-toast-title">已开始下载 FigCN v3.0.1</div>
+      <div class="star-toast-desc">开源免费，觉得好用欢迎去 GitHub 点颗 Star 支持</div>
+    </div>
+    <a class="star-toast-cta" href="https://github.com/kailous/FigCN" target="_blank" rel="noopener noreferrer" id="starToastCta">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+      去点 Star
+    </a>
+    <button type="button" class="star-toast-close" id="starToastClose" aria-label="关闭提示">×</button>
   </div>
 
   <script src="./app.js" defer></script>

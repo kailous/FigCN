@@ -459,3 +459,84 @@ document.querySelectorAll(".cmd-copy-btn").forEach((btn) => {
     }
   });
 });
+
+// GitHub 实时 Star 数 + 下载后引导 Star Toast
+(function initGitHubStarFeatures() {
+  const starCountEl = document.getElementById("starCount");
+  const starToast = document.getElementById("starToast");
+  const starToastClose = document.getElementById("starToastClose");
+  const starToastCta = document.getElementById("starToastCta");
+
+  // 1. Live Star Count with localStorage cache
+  if (starCountEl) {
+    const STAR_CACHE_KEY = "figcn_star_stats_v1";
+    const STAR_TTL_MS = 5 * 60 * 1000;
+
+    function renderStar(n) {
+      starCountEl.textContent = Number(n).toLocaleString("zh-CN");
+      starCountEl.hidden = false;
+    }
+
+    let cached = null;
+    try {
+      const raw = localStorage.getItem(STAR_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed?.stars === "number" && parsed.stars >= 0) {
+          cached = parsed;
+          renderStar(parsed.stars);
+        }
+      }
+    } catch {}
+
+    if (!cached || Date.now() - cached.ts > STAR_TTL_MS) {
+      fetch("https://api.github.com/repos/kailous/FigCN", {
+        headers: { Accept: "application/vnd.github+json" },
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((repo) => {
+          if (repo && typeof repo.stargazers_count === "number") {
+            try {
+              localStorage.setItem(
+                STAR_CACHE_KEY,
+                JSON.stringify({ stars: repo.stargazers_count, ts: Date.now() })
+              );
+            } catch {}
+            renderStar(repo.stargazers_count);
+          }
+        })
+        .catch(() => {});
+    }
+  }
+
+  // 2. Post-Download Star Toast
+  if (!starToast) return;
+  let hideTimer = 0;
+
+  function hideStarToast() {
+    window.clearTimeout(hideTimer);
+    starToast.classList.remove("open");
+    setTimeout(() => {
+      if (!starToast.classList.contains("open")) {
+        starToast.hidden = true;
+      }
+    }, 280);
+  }
+
+  function showStarToast() {
+    window.clearTimeout(hideTimer);
+    starToast.hidden = false;
+    requestAnimationFrame(() => starToast.classList.add("open"));
+    hideTimer = window.setTimeout(hideStarToast, 8000);
+  }
+
+  starToast.addEventListener("mouseenter", () => window.clearTimeout(hideTimer));
+  starToast.addEventListener("mouseleave", () => {
+    hideTimer = window.setTimeout(hideStarToast, 4000);
+  });
+  starToastClose?.addEventListener("click", hideStarToast);
+  starToastCta?.addEventListener("click", hideStarToast);
+
+  document.getElementById("macDownloadBtn")?.addEventListener("click", showStarToast);
+  document.getElementById("winModalConfirm")?.addEventListener("click", showStarToast);
+})();
