@@ -248,7 +248,16 @@
     const displayTitle = post.title || (post.content || "").slice(0, 36);
     const title = document.createElement("h2");
     title.className = "thread-title";
-    title.textContent = displayTitle;
+    const titleLink = document.createElement("a");
+    titleLink.className = "thread-title-link";
+    titleLink.href = `/post/${post.id}`;
+    titleLink.textContent = displayTitle;
+    titleLink.addEventListener("click", (e) => {
+      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
+        e.preventDefault();
+      }
+    });
+    title.appendChild(titleLink);
 
     const showExcerpt = Boolean(post.title) || (post.content || "").length > 36;
     const excerpt = document.createElement("p");
@@ -423,6 +432,21 @@
       }).catch(() => {});
     });
     actions.appendChild(likeBtn);
+
+    const shareBtn = document.createElement("button");
+    shareBtn.type = "button";
+    shareBtn.className = "action-btn";
+    shareBtn.textContent = "🔗 复制帖子链接";
+    shareBtn.addEventListener("click", () => {
+      const shareUrl = `${window.location.origin}/post/${post.id}`;
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(shareUrl).then(() => {
+          shareBtn.textContent = "✓ 已复制链接";
+          setTimeout(() => { shareBtn.textContent = "🔗 复制帖子链接"; }, 1800);
+        }).catch(() => {});
+      }
+    });
+    actions.appendChild(shareBtn);
 
     detailCard.append(badges, h1, meta, body, actions);
 

@@ -72,6 +72,16 @@ const VALID_CATEGORIES = ["review", "bug", "feature", "help", "chat"];
 const VALID_PLATFORMS = ["macOS", "Windows", "网页版"];
 const VALID_STATUSES = ["open", "resolved", "planned", "announcement"];
 
+const SPAM_REGEX = /(?:博彩|赌博|下注|六合彩|时时彩|色情|约炮|代开发票|刷单|兼职日结|网赚|加微[信]?|vx[:：\s]*[a-z0-9_-]{4,}|t\.me\/|telegram|casino|viagra|porn|crypto\s*signal)/i;
+
+function detectSpam(text) {
+  const s = String(text || "");
+  if (SPAM_REGEX.test(s)) return "内容包含疑似广告或违规关键词，无法发布";
+  const urls = s.match(/https?:\/\/[^\s]+/gi) || [];
+  if (urls.length > 2) return "单条内容最多包含 2 个外部链接，请精简后再发布";
+  return null;
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -252,11 +262,21 @@ export default async function handler(req, res) {
         if (content.length < 2 || content.length > 500) return res.status(400).json({ error: "回复内容需在 2 到 500 字之间" });
 
         if (!isAdmin) {
+          const spamErr = detectSpam(`${nickname} ${content}`);
+          if (spamErr) return res.status(400).json({ error: spamErr });
+
           const [recentR] = await sql`
             SELECT COUNT(*)::int AS c FROM figcn_replies
             WHERE ip_hash = ${ipHash} AND created_at > NOW() - INTERVAL '1 hour'
           `;
           if ((recentR?.c || 0) >= 12) return res.status(429).json({ error: "回复过于频繁，请稍后再试" });
+
+          const [dupR] = await sql`
+            SELECT id FROM figcn_replies
+            WHERE ip_hash = ${ipHash} AND content = ${content} AND created_at > NOW() - INTERVAL '10 minutes'
+            LIMIT 1
+          `;
+          if (dupR) return res.status(409).json({ error: "请勿重复提交相同内容" });
         }
 
         const [reply] = await sql`
@@ -281,11 +301,21 @@ export default async function handler(req, res) {
       if (content.length < 2 || content.length > 1500) return res.status(400).json({ error: "帖子内容需在 2 到 1500 字之间" });
 
       if (!isAdmin) {
+        const spamErr = detectSpam(`${title} ${nickname} ${content}`);
+        if (spamErr) return res.status(400).json({ error: spamErr });
+
         const [recent] = await sql`
           SELECT COUNT(*)::int AS c FROM figcn_feedback
           WHERE ip_hash = ${ipHash} AND created_at > NOW() - INTERVAL '1 hour'
         `;
         if ((recent?.c || 0) >= 5) return res.status(429).json({ error: "发帖过于频繁，请 1 小时后再试" });
+
+        const [dupP] = await sql`
+          SELECT id FROM figcn_feedback
+          WHERE ip_hash = ${ipHash} AND title = ${title} AND content = ${content} AND created_at > NOW() - INTERVAL '10 minutes'
+          LIMIT 1
+        `;
+        if (dupP) return res.status(409).json({ error: "请勿重复发布相同帖子" });
       }
 
       const [inserted] = await sql`
