@@ -41,7 +41,7 @@ function getIpHash(req) {
   return crypto.createHash("sha256").update(`figcn:${ip}`).digest("hex").slice(0, 32);
 }
 
-const VALID_CATEGORIES = ["review", "feature", "help", "chat"];
+const VALID_CATEGORIES = ["review", "bug", "feature", "help", "chat"];
 const VALID_PLATFORMS = ["macOS", "Windows", "网页版"];
 
 export default async function handler(req, res) {
@@ -167,8 +167,8 @@ export default async function handler(req, res) {
       if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
         return res.status(400).json({ error: "请选择 1 到 5 星评分" });
       }
-      if (content.length < 2 || content.length > 500) {
-        return res.status(400).json({ error: "帖子内容需在 2 到 500 字之间" });
+      if (content.length < 2 || content.length > 1000) {
+        return res.status(400).json({ error: "帖子内容需在 2 到 1000 字之间" });
       }
 
       const [recent] = await sql`

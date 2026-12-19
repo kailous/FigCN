@@ -205,9 +205,33 @@
     }
 
     .post-badge.cat-review { background: rgba(251, 191, 36, 0.12); border-color: rgba(251, 191, 36, 0.35); color: #fde68a; }
+    .post-badge.cat-bug { background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.42); color: #fda4af; }
     .post-badge.cat-feature { background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.35); color: #7dd3fc; }
-    .post-badge.cat-help { background: rgba(248, 113, 113, 0.12); border-color: rgba(248, 113, 113, 0.35); color: #fca5a5; }
+    .post-badge.cat-help { background: rgba(251, 146, 60, 0.14); border-color: rgba(251, 146, 60, 0.38); color: #fdba74; }
     .post-badge.cat-chat { background: rgba(167, 139, 250, 0.14); border-color: rgba(167, 139, 250, 0.35); color: #ddd6fe; }
+
+    .fb-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .tpl-btn {
+      padding: 4px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.1);
+      color: #7dd3fc;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .tpl-btn:hover {
+      background: rgba(56, 189, 248, 0.2);
+      color: #ffffff;
+    }
 
     .post-body {
       font-size: 15px;
@@ -361,8 +385,9 @@
             <label class="fb-label">选择板块</label>
             <div class="forum-cats" id="catPicker">
               <button type="button" class="forum-cat-btn active" data-cat="review">⭐ 使用评价</button>
+              <button type="button" class="forum-cat-btn" data-cat="bug">🐞 Bug 反馈</button>
               <button type="button" class="forum-cat-btn" data-cat="feature">💡 功能建议</button>
-              <button type="button" class="forum-cat-btn" data-cat="help">🐛 问题求助</button>
+              <button type="button" class="forum-cat-btn" data-cat="help">🙋 问题求助</button>
               <button type="button" class="forum-cat-btn" data-cat="chat">💬 经验交流</button>
             </div>
           </div>
@@ -395,8 +420,11 @@
         </div>
 
         <div class="fb-field">
-          <label class="fb-label" for="postContent">内容</label>
-          <textarea class="fb-textarea" id="postContent" rows="3" maxlength="500" required placeholder="分享你的真实使用体验、加速效果、遇到的问题或想要的功能…"></textarea>
+          <div class="fb-label-row">
+            <label class="fb-label" for="postContent">内容（已按板块提供引导模板）</label>
+            <button type="button" class="tpl-btn" id="applyTplBtn">一键填入本板块模板</button>
+          </div>
+          <textarea class="fb-textarea" id="postContent" rows="5" maxlength="1000" required placeholder="分享你的真实使用体验、加速效果、遇到的问题或想要的功能…"></textarea>
         </div>
 
         <input type="text" id="postWebsite" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;pointer-events:none;" aria-hidden="true" />
@@ -411,8 +439,9 @@
       <div class="forum-tabs" id="filterTabs" role="tablist" aria-label="板块筛选">
         <button type="button" class="forum-tab active" data-filter="all">全部帖子</button>
         <button type="button" class="forum-tab" data-filter="review">⭐ 使用评价</button>
+        <button type="button" class="forum-tab" data-filter="bug">🐞 Bug 反馈</button>
         <button type="button" class="forum-tab" data-filter="feature">💡 功能建议</button>
-        <button type="button" class="forum-tab" data-filter="help">🐛 问题求助</button>
+        <button type="button" class="forum-tab" data-filter="help">🙋 问题求助</button>
         <button type="button" class="forum-tab" data-filter="chat">💬 经验交流</button>
       </div>
 
@@ -434,6 +463,6 @@
     </span>
   </footer>
 
-  <script src="./community.js?v=306" defer></script>
+  <script src="./community.js?v=307" defer></script>
 </body>
 </html>
