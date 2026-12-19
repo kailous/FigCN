@@ -168,25 +168,23 @@ header::after {
 .hero-sub,
 .cta-group,
 .hero-metrics {
-  animation: heroReveal 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: heroReveal 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.eyebrow { animation-delay: 0.04s; }
-.hero-center h1 { animation-delay: 0.12s; }
-.hero-sub { animation-delay: 0.22s; }
-.cta-group { animation-delay: 0.3s; }
-.hero-metrics { animation-delay: 0.38s; }
+.eyebrow { animation-delay: 0s; }
+.hero-center h1 { animation-delay: 0s; }
+.hero-sub { animation-delay: 0.04s; }
+.cta-group { animation-delay: 0.08s; }
+.hero-metrics { animation-delay: 0.12s; }
 
 @keyframes heroReveal {
   from {
-    opacity: 0;
-    transform: translateY(18px);
-    filter: blur(6px);
+    opacity: 0.99;
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
-    filter: blur(0);
   }
 }
 
@@ -479,7 +477,6 @@ header::after {
   position: relative;
   transform-style: preserve-3d;
   will-change: transform;
-  animation: heroReveal 1s cubic-bezier(0.22, 1, 0.36, 1) 0.42s both;
   transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -559,21 +556,18 @@ section {
   color: var(--muted);
 }
 
-/* 滚动渐入动画 */
+/* 滚动渐入动画（纯 GPU 合成属性，零未合成动画警告） */
 .reveal-ready {
   opacity: 0;
-  transform: translateY(22px);
-  filter: blur(4px);
+  transform: translateY(18px);
   transition:
-    opacity 0.72s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.72s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .reveal-ready.is-visible {
   opacity: 1;
   transform: translateY(0);
-  filter: blur(0);
 }
 
 /* Bento 特性布局 + 鼠标聚光灯 */

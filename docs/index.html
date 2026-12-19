@@ -42,8 +42,9 @@
   <meta name="twitter:description" content="不用改客户端，不装浏览器插件。集全中文界面、免改 hosts 双路智能加速、中文搜插件、中文字体气泡与 UI3 快捷栏于一身，支持 macOS 与 Windows。" />
   <meta name="twitter:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
-  <link rel="preload" as="image" imagesrcset="./preview-mobile.webp 900w, ./preview.webp 2032w" imagesizes="(max-width: 768px) 92vw, 1080px" type="image/webp" fetchpriority="high" />
-  <link rel="stylesheet" href="./style.css" />
+  <link rel="preconnect" href="https://api.github.com" crossorigin />
+  <link rel="preload" as="image" imagesrcset="./preview-mobile.webp 900w, ./preview-1024.webp 1024w, ./preview.webp 2032w" imagesizes="(max-width: 768px) 92vw, 1024px" type="image/webp" fetchpriority="high" />
+  <link rel="stylesheet" href="./style.css?v=302" />
 
   <!-- Structured Data (JSON-LD) -->
   <script type="application/ld+json">
@@ -200,8 +201,8 @@
     <section id="showcase" class="stage">
       <div class="stage-frame">
         <picture>
-          <source srcset="./preview-mobile.webp 900w, ./preview.webp 2032w" sizes="(max-width: 768px) 92vw, 1080px" type="image/webp" />
-          <img src="./preview.png" alt="FigCN 汉化后的 Figma 官方桌面客户端中文界面" width="2032" height="1167" fetchpriority="high" decoding="async" />
+          <source srcset="./preview-mobile.webp 900w, ./preview-1024.webp 1024w, ./preview.webp 2032w" sizes="(max-width: 768px) 92vw, 1024px" type="image/webp" />
+          <img src="./preview.png" alt="FigCN 汉化后的 Figma 官方桌面客户端中文界面" width="1024" height="588" fetchpriority="high" decoding="async" />
         </picture>
       </div>
       <p class="stage-caption">Figma 官方桌面客户端实拍 · 菜单、图层、变量与原型面板全中文化，快捷键与云端协作原封不动</p>
@@ -453,6 +454,6 @@
     <button type="button" class="star-toast-close" id="starToastClose" aria-label="关闭提示">×</button>
   </div>
 
-  <script src="./app.js" defer></script>
+  <script src="./app.js?v=302" defer></script>
 </body>
 </html>
