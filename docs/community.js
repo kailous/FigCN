@@ -350,5 +350,12 @@
     }
   });
 
+  const initCat = new URLSearchParams(window.location.search).get("cat");
+  if (initCat && CAT_LABELS[initCat]) {
+    selectedCat = initCat;
+    catBtns.forEach((b) => b.classList.toggle("active", b.dataset.cat === initCat));
+    if (ratingRow) ratingRow.hidden = selectedCat !== "review";
+  }
+
   loadPosts();
 })();
