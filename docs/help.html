@@ -550,25 +550,6 @@
     </span>
   </footer>
 
-  <script>
-    document.querySelectorAll(".cmd-copy-btn").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const text = btn.getAttribute("data-copy") || "";
-        if (!text) return;
-        try {
-          await navigator.clipboard.writeText(text);
-          const original = btn.textContent;
-          btn.textContent = "已复制 ✓";
-          btn.classList.add("copied");
-          setTimeout(() => {
-            btn.textContent = original;
-            btn.classList.remove("copied");
-          }, 2000);
-        } catch {
-          btn.textContent = "请手动复制";
-        }
-      });
-    });
-  </script>
+  <script src="./app.js?v=303" defer></script>
 </body>
 </html>
