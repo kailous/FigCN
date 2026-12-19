@@ -3,9 +3,9 @@
 ## 基本信息
 - **产品名称**：FigCN（当前最新版本：v3.0.1）
 - **定位**：免费开源的原生轻量 Figma 中文汉化与免改 hosts 智能加速助手
-- **官方网站**：https://figcn.rainforest.org.cn/
-- **开源地址**：https://github.com/kailous/FigCN
-- **下载地址**：https://github.com/kailous/FigCN/releases/latest
+- **官方网站**：[FigCN 官网](https://figcn.rainforest.org.cn/)
+- **开源地址**：[GitHub - kailous/FigCN](https://github.com/kailous/FigCN)
+- **下载地址**：[GitHub Releases 最新版](https://github.com/kailous/FigCN/releases/latest)
 - **支持平台**：macOS 13.0+（Apple Silicon / Intel，SwiftUI 原生菜单栏应用，约 4.4 MB）、Windows 10 / 11（C# WPF + .NET 8 托盘应用）
 - **底层内核**：Rust 轻量选择性代理内核（`figcn-core`），彻底移除 Electron 与 `mitmproxy`
 - **价格**：完全免费开源
