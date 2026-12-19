@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigCN 3.0 — Figma 中文汉化与智能加速工具（2026 免费开源 · 4.4MB 零修改原版）</title>
-  <meta name="description" content="2026 免费开源的 Figma 中文汉化与免改 hosts 智能加速工具（仅 4.4MB）。零修改官方客户端、随官方升级同步生效，内置双路择优加速、中文搜插件、中文字体气泡与收藏，支持 macOS 与 Windows。" />
+  <title>FigCN — Figma 中文汉化与加速工具（免费开源 · 零修改原版）</title>
+  <meta name="application-name" content="FigCN" />
+  <meta name="apple-mobile-web-app-title" content="FigCN" />
+  <meta name="description" content="FigCN 3.0 是免费开源的 Figma 中文汉化与免改 hosts 智能加速工具（仅 4.4MB）。零修改官方客户端、网页与桌面端同步全中文，支持 macOS 与 Windows。" />
   <meta name="keywords" content="FigCN,Figma 汉化,Figma 中文版,Figma 加速,Figma 打不开,Figma 客户端汉化,Figma 桌面端汉化,Figma 汉化工具,Figma macOS 中文,Figma Windows 中文,Figma 中文字体,Figma 中文搜插件,Figma 汉化插件替代" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
@@ -48,11 +50,19 @@
     "@context": "https://schema.org",
     "@graph": [
       {
+        "@type": "Organization",
+        "@id": "https://figcn.rainforest.org.cn/#organization",
+        "name": "FigCN",
+        "url": "https://figcn.rainforest.org.cn/",
+        "logo": "https://figcn.rainforest.org.cn/favicon-192x192.png"
+      },
+      {
         "@type": "WebSite",
         "@id": "https://figcn.rainforest.org.cn/#website",
         "name": "FigCN",
-        "alternateName": "FigCN Figma 汉化代理助手",
+        "alternateName": ["FigCN 官网", "FigCN Figma 汉化助手"],
         "url": "https://figcn.rainforest.org.cn/",
+        "publisher": { "@id": "https://figcn.rainforest.org.cn/#organization" },
         "inLanguage": "zh-CN"
       },
       {
