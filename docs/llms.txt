@@ -9,6 +9,7 @@ FigCN 基于 Rust 轻量选择性代理内核（`figcn-core`），仅对 `www.fi
 - [FigCN 官网与下载](https://figcn.rainforest.org.cn/): 获取最新版 macOS 与 Windows 安装包、功能亮点与常见问题解答。
 - [Figma 汉化方案客观对比](https://figcn.rainforest.org.cn/compare.html): 对比 FigCN 3.0、旧版重打包桌面端与浏览器扩展（如 FigmaEX）的适用场景。
 - [使用帮助与常见问题排查](https://figcn.rainforest.org.cn/help.html): macOS / Windows 安装教程、本地证书信任、上游代理侦测与 `xattr` 命令说明。
+- [FigCN 社区论坛与用户评价](https://figcn.rainforest.org.cn/community.html): 免登录发表使用评价、功能建议、问题求助与经验交流。
 - [版本更新日志](https://figcn.rainforest.org.cn/changelog.html): 查看 v3.0.1、v3.0.0 及 v2.0 原生重构的完整迭代记录。
 
 ## 常见问题专题指南
