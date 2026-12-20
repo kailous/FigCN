@@ -422,6 +422,42 @@
       display: block;
     }
 
+    .inline-img-wrap {
+      margin: 14px 0;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      max-width: 100%;
+    }
+
+    .inline-img-wrap img {
+      max-width: 100%;
+      max-height: 520px;
+      width: auto;
+      height: auto;
+      display: block;
+      cursor: zoom-in;
+    }
+
+    .cover-input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .cover-input-row .fb-input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .tpl-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     .load-more-btn {
       width: 100%;
       padding: 12px;
@@ -869,14 +905,22 @@
       </div>
 
       <div class="fb-field">
-        <label class="fb-label" for="postCover">封面配图链接（选填，HTTPS 图片地址）</label>
-        <input class="fb-input" id="postCover" type="url" maxlength="500" placeholder="https://..." />
+        <label class="fb-label" for="postCover">封面配图（选填，支持本地上传或粘贴 HTTPS 链接）</label>
+        <div class="cover-input-row">
+          <input class="fb-input" id="postCover" type="text" maxlength="500" placeholder="https://... 或点击右侧上传图片" />
+          <button type="button" class="tpl-btn" id="uploadCoverBtn">📷 上传封面</button>
+          <input type="file" id="coverFileInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+        </div>
       </div>
 
       <div class="fb-field">
         <div class="fb-label-row">
-          <label class="fb-label" for="postContent">正文内容（支持按模板填写，最多 1500 字）</label>
-          <button type="button" class="tpl-btn" id="applyTplBtn">重置本板块模板</button>
+          <label class="fb-label" for="postContent">正文内容（支持直接粘贴截图 Cmd+V，最多 1500 字）</label>
+          <div class="tpl-actions">
+            <button type="button" class="tpl-btn" id="insertImgBtn">🖼 插入图片</button>
+            <input type="file" id="inlineFileInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+            <button type="button" class="tpl-btn" id="applyTplBtn">重置本板块模板</button>
+          </div>
         </div>
         <textarea class="fb-textarea" id="postContent" rows="6" maxlength="1500" required></textarea>
       </div>
@@ -901,6 +945,6 @@
     </span>
   </footer>
 
-  <script src="./community.js?v=314" defer></script>
+  <script src="./community.js?v=315" defer></script>
 </body>
 </html>

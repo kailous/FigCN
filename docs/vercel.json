@@ -4,6 +4,7 @@
   ],
   "rewrites": [
     { "source": "/post/:id", "destination": "/api/post?id=:id" },
+    { "source": "/img/:id", "destination": "/api/img?id=:id" },
     { "source": "/sitemap.xml", "destination": "/api/sitemap" }
   ],
   "headers": [

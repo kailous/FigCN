@@ -218,6 +218,169 @@
     contentEl?.focus();
   });
 
+  // Client-side image compression + upload helper
+  const uploadCoverBtn = document.getElementById("uploadCoverBtn");
+  const coverFileInput = document.getElementById("coverFileInput");
+  const insertImgBtn = document.getElementById("insertImgBtn");
+  const inlineFileInput = document.getElementById("inlineFileInput");
+  const coverInputEl = document.getElementById("postCover");
+
+  function compressImageToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type.startsWith("image/")) {
+        reject(new Error("请选择图片文件"));
+        return;
+      }
+      if (file.type === "image/gif" && file.size <= 850 * 1024) {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("读取图片失败"));
+        reader.readAsDataURL(file);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("读取图片失败"));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("无法解析该图片"));
+        img.onload = () => {
+          const maxW = 1280;
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
+          if (w > maxW) {
+            h = Math.round((h * maxW) / w);
+            w = maxW;
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          let out = canvas.toDataURL("image/webp", 0.82);
+          if (!out.startsWith("data:image/webp")) {
+            out = canvas.toDataURL("image/jpeg", 0.84);
+          }
+          resolve(out);
+        };
+        img.src = String(reader.result || "");
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function uploadImageFile(file) {
+    const dataUrl = await compressImageToDataUrl(file);
+    const res = await fetch("/api/upload", {
+      method: "POST",
+      headers: apiHeaders(),
+      body: JSON.stringify({ dataUrl }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.url) throw new Error(data.error || "图片上传失败");
+    return data.url;
+  }
+
+  function insertAtCursor(el, snippet) {
+    if (!el) return;
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? el.value.length;
+    const before = el.value.slice(0, start);
+    const after = el.value.slice(end);
+    el.value = before + snippet + after;
+    const pos = start + snippet.length;
+    el.setSelectionRange(pos, pos);
+    el.focus();
+  }
+
+  async function handleInlineUpload(file) {
+    if (!file) return;
+    const oldText = insertImgBtn ? insertImgBtn.textContent : "";
+    if (insertImgBtn) { insertImgBtn.disabled = true; insertImgBtn.textContent = "⏳ 上传中…"; }
+    if (postMsgEl) { postMsgEl.textContent = "正在压缩并上传图片…"; postMsgEl.className = "fb-msg"; }
+    try {
+      const url = await uploadImageFile(file);
+      const prefix = contentEl.value && !contentEl.value.endsWith("\n") ? "\n" : "";
+      insertAtCursor(contentEl, `${prefix}![截图](${url})\n`);
+      if (coverInputEl && !coverInputEl.value.trim()) {
+        coverInputEl.value = url;
+      }
+      if (postMsgEl) { postMsgEl.textContent = "✓ 图片已插入正文"; postMsgEl.className = "fb-msg ok"; }
+    } catch (err) {
+      if (postMsgEl) { postMsgEl.textContent = err?.message || "图片上传失败"; postMsgEl.className = "fb-msg err"; }
+    } finally {
+      if (insertImgBtn) { insertImgBtn.disabled = false; insertImgBtn.textContent = oldText || "🖼 插入图片"; }
+    }
+  }
+
+  uploadCoverBtn?.addEventListener("click", () => coverFileInput?.click());
+  coverFileInput?.addEventListener("change", async () => {
+    const file = coverFileInput.files?.[0];
+    coverFileInput.value = "";
+    if (!file) return;
+    const oldText = uploadCoverBtn.textContent;
+    uploadCoverBtn.disabled = true;
+    uploadCoverBtn.textContent = "⏳ 上传中…";
+    try {
+      const url = await uploadImageFile(file);
+      if (coverInputEl) coverInputEl.value = url;
+      if (postMsgEl) { postMsgEl.textContent = "✓ 封面图上传成功"; postMsgEl.className = "fb-msg ok"; }
+    } catch (err) {
+      if (postMsgEl) { postMsgEl.textContent = err?.message || "封面上传失败"; postMsgEl.className = "fb-msg err"; }
+    } finally {
+      uploadCoverBtn.disabled = false;
+      uploadCoverBtn.textContent = oldText;
+    }
+  });
+
+  insertImgBtn?.addEventListener("click", () => inlineFileInput?.click());
+  inlineFileInput?.addEventListener("change", () => {
+    const file = inlineFileInput.files?.[0];
+    inlineFileInput.value = "";
+    if (file) handleInlineUpload(file);
+  });
+
+  contentEl?.addEventListener("paste", (e) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type && item.type.startsWith("image/")) {
+        e.preventDefault();
+        const file = item.getAsFile();
+        if (file) handleInlineUpload(file);
+        break;
+      }
+    }
+  });
+
+  // Safe rich body renderer (renders ![alt](url) as images, everything else as plain text)
+  function renderRichBody(container, text) {
+    container.innerHTML = "";
+    const src = String(text || "");
+    const re = /!\[([^\]]*)\]\(((?:https:\/\/|\/img\/)[^\s)]+)\)/g;
+    let last = 0;
+    let m;
+    while ((m = re.exec(src)) !== null) {
+      if (m.index > last) {
+        container.appendChild(document.createTextNode(src.slice(last, m.index)));
+      }
+      const fig = document.createElement("figure");
+      fig.className = "inline-img-wrap";
+      const img = document.createElement("img");
+      img.src = m[2];
+      img.alt = m[1] || "帖子插图";
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.referrerPolicy = "no-referrer";
+      img.addEventListener("click", () => window.open(m[2], "_blank", "noopener,noreferrer"));
+      fig.appendChild(img);
+      container.appendChild(fig);
+      last = re.lastIndex;
+    }
+    if (last < src.length) {
+      container.appendChild(document.createTextNode(src.slice(last)));
+    }
+  }
+
   // Render badge helper
   function mkBadge(text, cls) {
     const s = document.createElement("span");
@@ -262,7 +425,7 @@
     const showExcerpt = Boolean(post.title) || (post.content || "").length > 36;
     const excerpt = document.createElement("p");
     excerpt.className = "thread-excerpt";
-    excerpt.textContent = post.content || "";
+    excerpt.textContent = (post.content || "").replace(/!\[[^\]]*\]\([^)]+\)/g, "[图片]");
 
     const meta = document.createElement("div");
     meta.className = "thread-meta";
@@ -416,7 +579,7 @@
 
     const body = document.createElement("div");
     body.className = "detail-body";
-    body.textContent = post.content || "";
+    renderRichBody(body, post.content || "");
 
     const actions = document.createElement("div");
     actions.className = "detail-actions";

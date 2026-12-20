@@ -29,6 +29,23 @@ function escJsonLd(obj) {
   return JSON.stringify(obj).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
 }
 
+function renderSsrBody(text) {
+  const src = String(text || "");
+  const re = /!\[([^\]]*)\]\(((?:https:\/\/|\/img\/)[^\s"'<>)]+)\)/g;
+  let out = "";
+  let last = 0;
+  let m;
+  while ((m = re.exec(src)) !== null) {
+    if (m.index > last) out += escHtml(src.slice(last, m.index));
+    const alt = escHtml(m[1] || "帖子插图");
+    const url = escHtml(m[2]);
+    out += `<figure class="ssr-inline-img"><img src="${url}" alt="${alt}" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></figure>`;
+    last = re.lastIndex;
+  }
+  if (last < src.length) out += escHtml(src.slice(last));
+  return out;
+}
+
 function formatDateCN(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
@@ -126,7 +143,7 @@ export default async function handler(req, res) {
     const catName = CAT_LABELS[catKey];
     const rawTitle = (post.title || "").trim() || (post.content || "").trim().slice(0, 42);
     const pageTitle = `${rawTitle} - ${catName} - FigCN 社区论坛`;
-    const cleanDesc = (post.content || "").replace(/\s+/g, " ").trim().slice(0, 155);
+    const cleanDesc = (post.content || "").replace(/!\[[^\]]*\]\([^)]+\)/g, "").replace(/\s+/g, " ").trim().slice(0, 155);
     const canonical = `${SITE}/post/${post.id}`;
     const coverUrl = (post.cover_image || "").trim();
     const ogImage = coverUrl
@@ -314,6 +331,8 @@ export default async function handler(req, res) {
     .ssr-stars { color: #fbbf24; letter-spacing: 1px; }
     .ssr-cover { margin: 20px 0 4px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); background: rgba(255,255,255,0.03); }
     .ssr-cover img { width: 100%; max-height: 460px; object-fit: cover; display: block; }
+    .ssr-inline-img { margin: 14px 0; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: rgba(255,255,255,0.03); }
+    .ssr-inline-img img { max-width: 100%; max-height: 520px; width: auto; height: auto; display: block; }
     .ssr-body { margin-top: 20px; font-size: 15.5px; line-height: 1.85; color: #e2e8f0; white-space: pre-wrap; word-break: break-word; }
     .ssr-actions {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
@@ -402,7 +421,7 @@ export default async function handler(req, res) {
 
       ${coverUrl ? `<figure class="ssr-cover"><img src="${escHtml(coverUrl)}" alt="${escHtml(rawTitle)}" loading="eager" decoding="async" referrerpolicy="no-referrer" /></figure>` : ""}
 
-      <div class="ssr-body">${escHtml(post.content || "")}</div>
+      <div class="ssr-body">${renderSsrBody(post.content || "")}</div>
 
       <div class="ssr-actions">
         <div class="ssr-stats">
