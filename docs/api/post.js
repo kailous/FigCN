@@ -94,7 +94,7 @@ export default async function handler(req, res) {
 
   try {
     const [post] = await sql`
-      SELECT id, title, nickname, platform, category, rating, content,
+      SELECT id, title, nickname, platform, category, rating, content, cover_image,
              likes, views, pinned, status, is_admin, last_reply_at, created_at
       FROM figcn_feedback
       WHERE id = ${id}
@@ -128,6 +128,10 @@ export default async function handler(req, res) {
     const pageTitle = `${rawTitle} - ${catName} - FigCN 社区论坛`;
     const cleanDesc = (post.content || "").replace(/\s+/g, " ").trim().slice(0, 155);
     const canonical = `${SITE}/post/${post.id}`;
+    const coverUrl = (post.cover_image || "").trim();
+    const ogImage = coverUrl
+      ? (coverUrl.startsWith("http") ? coverUrl : `${SITE}${coverUrl}`)
+      : `${SITE}/preview.png`;
     const createdIso = new Date(post.created_at).toISOString();
     const modifiedIso = new Date(post.last_reply_at || post.created_at).toISOString();
 
@@ -138,6 +142,7 @@ export default async function handler(req, res) {
       "url": canonical,
       "headline": rawTitle,
       "text": post.content || "",
+      "image": ogImage,
       "articleSection": catName,
       "inLanguage": "zh-CN",
       "datePublished": createdIso,
@@ -267,14 +272,14 @@ export default async function handler(req, res) {
   <meta property="og:title" content="${escHtml(pageTitle)}" />
   <meta property="og:description" content="${escHtml(cleanDesc)}" />
   <meta property="og:url" content="${canonical}" />
-  <meta property="og:image" content="${SITE}/preview.png" />
+  <meta property="og:image" content="${escHtml(ogImage)}" />
   <meta property="article:published_time" content="${createdIso}" />
   <meta property="article:modified_time" content="${modifiedIso}" />
 
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${escHtml(pageTitle)}" />
   <meta name="twitter:description" content="${escHtml(cleanDesc)}" />
-  <meta name="twitter:image" content="${SITE}/preview.png" />
+  <meta name="twitter:image" content="${escHtml(ogImage)}" />
 
   <link rel="stylesheet" href="/style.css?v=304" />
 
@@ -307,6 +312,8 @@ export default async function handler(req, res) {
     .ssr-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 13px; color: var(--muted); padding-bottom: 18px; border-bottom: 1px solid var(--border); }
     .ssr-meta strong { color: var(--text); }
     .ssr-stars { color: #fbbf24; letter-spacing: 1px; }
+    .ssr-cover { margin: 20px 0 4px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); background: rgba(255,255,255,0.03); }
+    .ssr-cover img { width: 100%; max-height: 460px; object-fit: cover; display: block; }
     .ssr-body { margin-top: 20px; font-size: 15.5px; line-height: 1.85; color: #e2e8f0; white-space: pre-wrap; word-break: break-word; }
     .ssr-actions {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
@@ -392,6 +399,8 @@ export default async function handler(req, res) {
         <span>发布于 <time datetime="${createdIso}">${escHtml(formatDateCN(post.created_at))}</time></span>
         ${starsHtml}
       </div>
+
+      ${coverUrl ? `<figure class="ssr-cover"><img src="${escHtml(coverUrl)}" alt="${escHtml(rawTitle)}" loading="eager" decoding="async" referrerpolicy="no-referrer" /></figure>` : ""}
 
       <div class="ssr-body">${escHtml(post.content || "")}</div>
 

@@ -33,6 +33,7 @@ async function ensureTables(sql) {
   await sql`ALTER TABLE figcn_feedback ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'open'`;
   await sql`ALTER TABLE figcn_feedback ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE`;
   await sql`ALTER TABLE figcn_feedback ADD COLUMN IF NOT EXISTS last_reply_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`;
+  await sql`ALTER TABLE figcn_feedback ADD COLUMN IF NOT EXISTS cover_image TEXT NOT NULL DEFAULT ''`;
 
   await sql`
     CREATE TABLE IF NOT EXISTS figcn_replies (
@@ -74,6 +75,13 @@ const VALID_STATUSES = ["open", "resolved", "planned", "announcement"];
 
 const SPAM_REGEX = /(?:博彩|赌博|下注|六合彩|时时彩|色情|约炮|代开发票|刷单|兼职日结|网赚|加微[信]?|vx[:：\s]*[a-z0-9_-]{4,}|t\.me\/|telegram|casino|viagra|porn|crypto\s*signal)/i;
 
+function sanitizeCoverImage(raw) {
+  const s = String(raw || "").trim().slice(0, 500);
+  if (!s) return "";
+  if (/^https:\/\/[^\s"'<>]+$/i.test(s) || /^\/[a-zA-Z0-9._/-]+$/.test(s)) return s;
+  return "";
+}
+
 function detectSpam(text) {
   const s = String(text || "");
   if (SPAM_REGEX.test(s)) return "内容包含疑似广告或违规关键词，无法发布";
@@ -108,7 +116,7 @@ export default async function handler(req, res) {
           UPDATE figcn_feedback
           SET views = views + 1
           WHERE id = ${postId}
-          RETURNING id, title, nickname, platform, category, rating, content, likes, views, pinned, status, is_admin, last_reply_at, created_at
+          RETURNING id, title, nickname, platform, category, rating, content, cover_image, likes, views, pinned, status, is_admin, last_reply_at, created_at
         `;
         if (!post) return res.status(404).json({ error: "帖子不存在或已被删除" });
         const replies = await sql`
@@ -146,7 +154,7 @@ export default async function handler(req, res) {
       let posts;
       if (sort === "likes") {
         posts = await sql`
-          SELECT f.id, f.title, f.nickname, f.platform, f.category, f.rating, f.content,
+          SELECT f.id, f.title, f.nickname, f.platform, f.category, f.rating, f.content, f.cover_image,
                  f.likes, f.views, f.pinned, f.status, f.is_admin, f.last_reply_at, f.created_at,
                  (SELECT COUNT(*)::int FROM figcn_replies r WHERE r.post_id = f.id) AS reply_count
           FROM figcn_feedback f
@@ -157,7 +165,7 @@ export default async function handler(req, res) {
         `;
       } else if (sort === "newest") {
         posts = await sql`
-          SELECT f.id, f.title, f.nickname, f.platform, f.category, f.rating, f.content,
+          SELECT f.id, f.title, f.nickname, f.platform, f.category, f.rating, f.content, f.cover_image,
                  f.likes, f.views, f.pinned, f.status, f.is_admin, f.last_reply_at, f.created_at,
                  (SELECT COUNT(*)::int FROM figcn_replies r WHERE r.post_id = f.id) AS reply_count
           FROM figcn_feedback f
@@ -168,7 +176,7 @@ export default async function handler(req, res) {
         `;
       } else {
         posts = await sql`
-          SELECT f.id, f.title, f.nickname, f.platform, f.category, f.rating, f.content,
+          SELECT f.id, f.title, f.nickname, f.platform, f.category, f.rating, f.content, f.cover_image,
                  f.likes, f.views, f.pinned, f.status, f.is_admin, f.last_reply_at, f.created_at,
                  (SELECT COUNT(*)::int FROM figcn_replies r WHERE r.post_id = f.id) AS reply_count
           FROM figcn_feedback f
@@ -214,8 +222,15 @@ export default async function handler(req, res) {
       }
 
       // Admin moderation actions
-      if (action === "admin_pin" || action === "admin_status" || action === "admin_delete_post" || action === "admin_delete_reply") {
+      if (action === "admin_pin" || action === "admin_status" || action === "admin_cover" || action === "admin_delete_post" || action === "admin_delete_reply") {
         if (!isAdmin) return res.status(403).json({ error: "需要管理员权限" });
+
+        if (action === "admin_cover") {
+          const postId = Number(body.postId);
+          const coverImage = sanitizeCoverImage(body.coverImage);
+          const [u] = await sql`UPDATE figcn_feedback SET cover_image = ${coverImage} WHERE id = ${postId} RETURNING id, cover_image`;
+          return res.status(200).json({ ok: true, post: u });
+        }
 
         if (action === "admin_pin") {
           const postId = Number(body.postId);
@@ -295,6 +310,7 @@ export default async function handler(req, res) {
       const content = String(body.content || "").trim();
       const nickname = String(body.nickname || "").trim().slice(0, 24) || (isAdmin ? "kailous" : "匿名设计师");
       const platform = VALID_PLATFORMS.includes(body.platform) ? body.platform : "macOS";
+      const coverImage = sanitizeCoverImage(body.coverImage);
 
       if (title.length < 2 || title.length > 80) return res.status(400).json({ error: "请输入 2 到 80 字的帖子标题" });
       if (!Number.isInteger(rating) || rating < 1 || rating > 5) return res.status(400).json({ error: "请选择 1 到 5 星评分" });
@@ -319,9 +335,9 @@ export default async function handler(req, res) {
       }
 
       const [inserted] = await sql`
-        INSERT INTO figcn_feedback (title, nickname, platform, category, rating, content, is_admin, ip_hash)
-        VALUES (${title}, ${nickname}, ${platform}, ${category}, ${rating}, ${content}, ${isAdmin}, ${ipHash})
-        RETURNING id, title, nickname, platform, category, rating, content, likes, views, pinned, status, is_admin, last_reply_at, created_at
+        INSERT INTO figcn_feedback (title, nickname, platform, category, rating, content, cover_image, is_admin, ip_hash)
+        VALUES (${title}, ${nickname}, ${platform}, ${category}, ${rating}, ${content}, ${coverImage}, ${isAdmin}, ${ipHash})
+        RETURNING id, title, nickname, platform, category, rating, content, cover_image, likes, views, pinned, status, is_admin, last_reply_at, created_at
       `;
 
       return res.status(201).json({

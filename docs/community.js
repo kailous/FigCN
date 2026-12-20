@@ -287,6 +287,16 @@
     stats.className = "thread-stat-row";
     stats.textContent = `👍 ${post.likes || 0}   💬 ${post.reply_count || 0}   👁 ${post.views || 0}`;
     right.appendChild(stats);
+    if (post.cover_image) {
+      const thumb = document.createElement("img");
+      thumb.className = "thread-thumb";
+      thumb.src = post.cover_image;
+      thumb.alt = displayTitle;
+      thumb.loading = "lazy";
+      thumb.decoding = "async";
+      thumb.referrerPolicy = "no-referrer";
+      right.appendChild(thumb);
+    }
 
     row.append(left, right);
     row.addEventListener("click", () => openPostDetail(post.id, true));
@@ -435,7 +445,7 @@
 
     const shareBtn = document.createElement("button");
     shareBtn.type = "button";
-    shareBtn.className = "action-btn";
+    shareBtn.className = "act-btn";
     shareBtn.textContent = "🔗 复制帖子链接";
     shareBtn.addEventListener("click", () => {
       const shareUrl = `${window.location.origin}/post/${post.id}`;
@@ -448,7 +458,20 @@
     });
     actions.appendChild(shareBtn);
 
-    detailCard.append(badges, h1, meta, body, actions);
+    if (post.cover_image) {
+      const fig = document.createElement("figure");
+      fig.className = "detail-cover";
+      const img = document.createElement("img");
+      img.src = post.cover_image;
+      img.alt = post.title || "帖子封面图";
+      img.loading = "eager";
+      img.decoding = "async";
+      img.referrerPolicy = "no-referrer";
+      fig.appendChild(img);
+      detailCard.append(badges, h1, meta, fig, body, actions);
+    } else {
+      detailCard.append(badges, h1, meta, body, actions);
+    }
 
     // Admin Controls Bar
     if (isAdminLoggedIn()) {
@@ -656,6 +679,7 @@
     const title = titleEl?.value.trim() || "";
     const content = contentEl?.value.trim() || "";
     const nickname = nickEl?.value.trim() || "";
+    const coverImage = document.getElementById("postCover")?.value.trim() || "";
     const website = document.getElementById("postWebsite")?.value || "";
 
     if (title.length < 2) {
@@ -685,6 +709,7 @@
           title,
           nickname,
           content,
+          coverImage,
           website,
         }),
       });
