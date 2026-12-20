@@ -48,7 +48,7 @@ function renderNotFound() {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>帖子不存在 - FigCN 社区论坛</title>
   <meta name="robots" content="noindex, follow" />
-  <link rel="icon" type="image/png" href="/icon.png" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="stylesheet" href="/style.css?v=304" />
 </head>
 <body>
@@ -56,7 +56,7 @@ function renderNotFound() {
   <header>
     <div class="container nav">
       <a class="brand" href="/">
-        <img src="/icon.png" alt="FigCN Logo" width="28" height="28" />
+        <img src="/icon.svg" alt="FigCN Logo" width="28" height="28" />
         <span>FigCN</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
@@ -155,7 +155,7 @@ export default async function handler(req, res) {
         "url": `${SITE}/`,
         "logo": {
           "@type": "ImageObject",
-          "url": `${SITE}/icon.png`,
+          "url": `${SITE}/apple-touch-icon.png`,
         },
       },
       "interactionStatistic": [
@@ -260,7 +260,7 @@ export default async function handler(req, res) {
   <meta name="description" content="${escHtml(cleanDesc)}" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="${canonical}" />
-  <link rel="icon" type="image/png" href="/icon.png" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
 
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="FigCN 社区论坛" />
@@ -352,7 +352,7 @@ export default async function handler(req, res) {
   <header>
     <div class="container nav">
       <a class="brand" href="/">
-        <img src="/icon.png" alt="FigCN Logo" width="28" height="28" />
+        <img src="/icon.svg" alt="FigCN Logo" width="28" height="28" />
         <span>FigCN</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
