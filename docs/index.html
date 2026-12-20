@@ -99,6 +99,14 @@
         "mainEntity": [
           {
             "@type": "Question",
+            "name": "FigCN 和浏览器插件 FigmaCN 有什么区别？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "FigCN 不是浏览器扩展，而是专为 Figma 官方桌面客户端（macOS / Windows）打造的免费开源本地代理汉化工具。像 FigmaCN、FigmaEX 等浏览器插件只作用于 Chrome/Edge 网页版，无法汉化桌面 App；而 FigCN 通过 Rust 轻量本地代理零修改官方客户端，让 Figma 官方桌面客户端与网页版都能同步显示中文并自动跟进官方更新。"
+            }
+          },
+          {
+            "@type": "Question",
             "name": "「Figma 智能加速」会修改系统的 hosts 文件吗？",
             "acceptedAnswer": {
               "@type": "Answer",
@@ -382,6 +390,10 @@
         <p>还有疑问？查看 <a class="inline-link" href="./help.html">完整使用帮助</a> · <a class="inline-link" href="./figma-slow-fix.html">Figma 国内加速指南</a> · <a class="inline-link" href="./figma-chinese-fonts.html">中文字体显示指南</a> · <a class="inline-link" href="./figma-version-outdated.html">提示版本太低解决</a>。</p>
       </div>
       <div class="faq-clean">
+        <details>
+          <summary>FigCN 和浏览器插件 FigmaCN 有什么区别？</summary>
+          <p><strong>FigCN 不是浏览器插件</strong>，而是专为 <strong>Figma 官方桌面客户端</strong>（macOS / Windows）打造的免费开源本地代理汉化与加速工具。像 FigmaCN、FigmaEX 这类浏览器扩展只在网页版生效，无法用于桌面 App；FigCN 通过轻量 Rust 本地代理零修改官方客户端，桌面端与网页版均可同步显示中文。</p>
+        </details>
         <details>
           <summary>「Figma 智能加速」会修改系统的 hosts 文件吗？</summary>
           <p>不会。FigCN 3.0 的智能加速完全运行在本地代理内核的虚拟路由层，不写入系统 <code>hosts</code>、不触发杀软拦截、退出即恢复；若同时开启上游代理，还会自动对比直连与代理延迟，按域名走更快的一侧。</p>
