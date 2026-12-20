@@ -145,6 +145,9 @@ export default async function handler(req, res) {
       "author": {
         "@type": "Person",
         "name": post.nickname || "匿名设计师",
+        "url": post.is_admin || String(post.nickname || "").toLowerCase() === "kailous"
+          ? "https://github.com/kailous"
+          : `${SITE}/community.html?q=${encodeURIComponent(post.nickname || "匿名设计师")}`,
       },
       "publisher": {
         "@type": "Organization",
@@ -179,6 +182,9 @@ export default async function handler(req, res) {
         "author": {
           "@type": "Person",
           "name": r.nickname || "热心网友",
+          "url": r.is_admin || String(r.nickname || "").toLowerCase() === "kailous"
+            ? "https://github.com/kailous"
+            : `${SITE}/community.html?q=${encodeURIComponent(r.nickname || "热心网友")}`,
         },
       })),
     };
