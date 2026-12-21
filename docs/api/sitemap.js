@@ -3,14 +3,14 @@ import { neon } from "@neondatabase/serverless";
 const SITE = "https://figcn.rainforest.org.cn";
 
 const STATIC_URLS = [
-  { loc: `${SITE}/`, lastmod: "2026-12-19", image: `${SITE}/preview.png` },
-  { loc: `${SITE}/compare.html`, lastmod: "2026-12-18" },
-  { loc: `${SITE}/help.html`, lastmod: "2026-12-18" },
-  { loc: `${SITE}/community.html`, lastmod: "2026-12-19" },
-  { loc: `${SITE}/changelog.html`, lastmod: "2026-12-18" },
-  { loc: `${SITE}/figma-slow-fix.html`, lastmod: "2026-12-18" },
-  { loc: `${SITE}/figma-chinese-fonts.html`, lastmod: "2026-12-18" },
-  { loc: `${SITE}/figma-version-outdated.html`, lastmod: "2026-12-18" },
+  { loc: `${SITE}/`, lastmod: "2026-12-21", image: `${SITE}/preview.png` },
+  { loc: `${SITE}/compare.html`, lastmod: "2026-12-21" },
+  { loc: `${SITE}/help.html`, lastmod: "2026-12-21" },
+  { loc: `${SITE}/community.html`, lastmod: "2026-12-21" },
+  { loc: `${SITE}/changelog.html`, lastmod: "2026-12-21" },
+  { loc: `${SITE}/figma-slow-fix.html`, lastmod: "2026-12-21" },
+  { loc: `${SITE}/figma-chinese-fonts.html`, lastmod: "2026-12-21" },
+  { loc: `${SITE}/figma-version-outdated.html`, lastmod: "2026-12-21" },
 ];
 
 function toDateStr(val) {
