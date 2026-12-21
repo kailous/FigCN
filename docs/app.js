@@ -794,3 +794,156 @@ document.querySelectorAll(".cmd-copy-btn").forEach((btn) => {
     }
   });
 })();
+
+
+// 新版本云端构建状态实时检测（构建中拦截 404 下载并展示实时构建进度）
+(function initReleaseBuildGuard() {
+  const card = document.getElementById("buildStatusCard");
+  const titleEl = document.getElementById("buildStatusTitle");
+  const pctEl = document.getElementById("buildStatusPct");
+  const fillEl = document.getElementById("buildProgressFill");
+  const stageEl = document.getElementById("buildStatusStage");
+  const jobsEl = document.getElementById("buildJobs");
+  const runLinkEl = document.getElementById("buildRunLink");
+  const fallbackEl = document.getElementById("buildFallback");
+  const macBtn = document.getElementById("macDownloadBtn");
+  const winBtn = document.getElementById("winDownloadBtn");
+  const winConfirmBtn = document.getElementById("winModalConfirm");
+
+  if (!card || !macBtn) return;
+
+  const badgeText = document.querySelector("[data-ver-badge]")?.textContent?.trim() || "";
+  const targetVersion = badgeText.replace(/^v/i, "");
+  if (!targetVersion) return;
+
+  let isReady = true;
+  let wasBuilding = false;
+  let lastProgress = 0;
+  let pollTimer = null;
+
+  function pulseCard(customMsg) {
+    card.hidden = false;
+    if (customMsg && stageEl) {
+      stageEl.textContent = customMsg;
+    }
+    card.classList.remove("pulse");
+    void card.offsetWidth;
+    card.classList.add("pulse");
+    card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    setTimeout(() => card.classList.remove("pulse"), 1400);
+  }
+
+  function renderBuildingState(data) {
+    isReady = false;
+    wasBuilding = true;
+    lastProgress = Number(data.progress) || 12;
+
+    card.hidden = false;
+    card.classList.remove("ready");
+    if (titleEl) {
+      titleEl.textContent = data.failed
+        ? `新版本 v${targetVersion} 构建异常`
+        : `新版本 v${targetVersion} 正在云端构建中，请稍等…`;
+    }
+    if (pctEl) pctEl.textContent = `${lastProgress}%`;
+    if (fillEl) fillEl.style.width = `${lastProgress}%`;
+    if (stageEl) stageEl.textContent = data.stage || "正在云端编译打包，完成后将自动开放下载";
+    if (runLinkEl && data.runUrl) runLinkEl.href = data.runUrl;
+
+    if (jobsEl) {
+      jobsEl.innerHTML = "";
+      const jobs = Array.isArray(data.jobs) ? data.jobs : [];
+      for (const job of jobs) {
+        const pill = document.createElement("span");
+        const isFailed = job.status === "completed" && job.conclusion && job.conclusion !== "success";
+        const cls = isFailed ? "failed" : job.status === "completed" ? "completed" : job.status === "in_progress" ? "in_progress" : "queued";
+        pill.className = `build-job-pill ${cls}`;
+        const icon = isFailed ? "✕" : job.status === "completed" ? "✓" : job.status === "in_progress" ? "⟳" : "○";
+        const suffix = job.status === "in_progress" ? ` ${job.percent}%` : "";
+        pill.textContent = `${icon} ${job.label}${suffix}`;
+        jobsEl.appendChild(pill);
+      }
+    }
+
+    if (fallbackEl) {
+      if (data.fallback && data.fallback.version) {
+        const links = [];
+        if (data.fallback.macUrl) {
+          links.push(`<a href="${data.fallback.macUrl}" download>macOS</a>`);
+        }
+        if (data.fallback.winUrl) {
+          links.push(`<a href="${data.fallback.winUrl}" download>Windows</a>`);
+        }
+        if (links.length > 0) {
+          fallbackEl.innerHTML = `急用可先下 v${data.fallback.version}：${links.join(" / ")}`;
+          fallbackEl.hidden = false;
+        } else {
+          fallbackEl.hidden = true;
+        }
+      } else {
+        fallbackEl.hidden = true;
+      }
+    }
+
+    macBtn.classList.add("is-building");
+    winBtn?.classList.add("is-building");
+  }
+
+  function renderReadyState(data) {
+    isReady = true;
+    macBtn.classList.remove("is-building");
+    winBtn?.classList.remove("is-building");
+    if (pollTimer) {
+      clearTimeout(pollTimer);
+      pollTimer = null;
+    }
+
+    if (wasBuilding) {
+      card.hidden = false;
+      card.classList.add("ready");
+      if (titleEl) titleEl.textContent = `FigCN v${targetVersion} 已构建完成，现在可以下载了！`;
+      if (pctEl) pctEl.textContent = "100%";
+      if (fillEl) fillEl.style.width = "100%";
+      if (stageEl) stageEl.textContent = "macOS 与 Windows 安装包均已就绪，点击上方按钮即可下载。";
+      if (jobsEl) jobsEl.innerHTML = "";
+      if (fallbackEl) fallbackEl.hidden = true;
+      if (runLinkEl && data.runUrl) {
+        runLinkEl.href = data.runUrl;
+        runLinkEl.textContent = "查看 Release 发布页 →";
+      }
+    } else {
+      card.hidden = true;
+    }
+  }
+
+  async function checkStatus() {
+    try {
+      const res = await fetch(`/api/release-status?version=${encodeURIComponent(targetVersion)}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.ready) {
+        renderReadyState(data);
+      } else {
+        renderBuildingState(data);
+        pollTimer = setTimeout(checkStatus, 12000);
+      }
+    } catch {
+      // 网络波动时静默忽略，不阻断正常下载
+    }
+  }
+
+  function guardDownloadClick(e) {
+    if (isReady) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    pulseCard(`新版本 v${targetVersion} 正在云端构建中（当前 ${lastProgress}%），预计 1~3 分钟完成，请稍候…`);
+  }
+
+  macBtn.addEventListener("click", guardDownloadClick, { capture: true });
+  winBtn?.addEventListener("click", guardDownloadClick, { capture: true });
+  winConfirmBtn?.addEventListener("click", guardDownloadClick, { capture: true });
+
+  checkStatus();
+})();
