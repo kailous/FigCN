@@ -43,7 +43,7 @@
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="FigCN" FontSize="15" FontWeight="SemiBold" />
-                    <TextBlock x:Name="VersionText" Text="v3.0.1" FontSize="11" Foreground="#888888" Margin="6,0,0,1" VerticalAlignment="Bottom" />
+                    <TextBlock x:Name="VersionText" Text="v3.0.2" FontSize="11" Foreground="#888888" Margin="6,0,0,1" VerticalAlignment="Bottom" />
                 </StackPanel>
                 <TextBlock Text="Figma 汉化代理助手" FontSize="11.5" Foreground="#A0A0A0" />
             </StackPanel>
@@ -54,6 +54,23 @@
                 </StackPanel>
             </Border>
         </Grid>
+
+        <!-- 版本更新横幅 -->
+        <Border x:Name="UpdateBanner" Visibility="Collapsed" Background="#1B2E3E" BorderBrush="#2C5675" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,0,0,8">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="UpdateTitleText" Text="发现新版本" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Button x:Name="InstallUpdateButton" Grid.Column="1" Content="立即更新" Click="OnInstallUpdateClick" Background="#0A66C2" BorderBrush="#0A66C2" Padding="8,3" Margin="8,0,0,0" />
+                    <Button Grid.Column="2" Content="×" Click="OnDismissUpdateClick" Background="Transparent" BorderThickness="0" Foreground="#A0A0A0" Padding="5,2" Margin="4,0,0,0" />
+                </Grid>
+                <TextBlock x:Name="UpdateNotesText" Visibility="Collapsed" FontSize="11" Foreground="#B8C8D8" Margin="0,4,0,0" TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
 
         <!-- 警告横幅 -->
         <Border x:Name="BackupBanner" Visibility="Collapsed" Background="#3D2B14" CornerRadius="6" Padding="8" Margin="0,0,0,8">
@@ -177,17 +194,27 @@
         </Border>
 
         <!-- 日志区 -->
-        <TextBox x:Name="LogBox"
-                 Visibility="Collapsed"
-                 Height="135"
-                 IsReadOnly="True"
-                 TextWrapping="Wrap"
-                 VerticalScrollBarVisibility="Auto"
-                 FontFamily="Consolas"
-                 FontSize="11"
-                 Background="#141414"
-                 Foreground="#BDBDBD"
-                 Margin="0,0,0,10" />
+        <StackPanel x:Name="LogPanel" Visibility="Collapsed" Margin="0,0,0,10">
+            <Grid Margin="0,0,0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="运行日志" FontSize="11" Foreground="#A0A0A0" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="复制日志" Click="OnCopyLogsClick" Background="Transparent" BorderThickness="0" Foreground="#5DADE2" FontSize="11" Padding="4,1" Margin="0,0,6,0" />
+                <Button Grid.Column="2" Content="清空" Click="OnClearLogsClick" Background="Transparent" BorderThickness="0" Foreground="#A0A0A0" FontSize="11" Padding="4,1" />
+            </Grid>
+            <TextBox x:Name="LogBox"
+                     Height="135"
+                     IsReadOnly="True"
+                     TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto"
+                     FontFamily="Consolas"
+                     FontSize="11"
+                     Background="#141414"
+                     Foreground="#BDBDBD" />
+        </StackPanel>
 
         <Separator Background="#333333" Margin="0,0,0,8" />
 
@@ -195,11 +222,15 @@
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Button x:Name="ToggleLogButton" Grid.Column="0" Content="查看日志" Background="Transparent" BorderThickness="0" Foreground="#A0A0A0" Padding="0" Click="OnToggleLogClick" />
-            <Button Grid.Column="2" Content="退出" Background="Transparent" BorderThickness="0" Foreground="#A0A0A0" Padding="0" Click="OnQuitClick" />
+            <Button x:Name="FooterCopyLogButton" Grid.Column="1" Content="复制日志" Background="Transparent" BorderThickness="0" Foreground="#A0A0A0" Padding="0" Margin="10,0,0,0" Click="OnCopyLogsClick" />
+            <Button x:Name="CheckUpdateButton" Grid.Column="3" Content="检查更新" Background="Transparent" BorderThickness="0" Foreground="#A0A0A0" Padding="0" Margin="0,0,10,0" Click="OnCheckUpdateClick" />
+            <Button Grid.Column="4" Content="退出" Background="Transparent" BorderThickness="0" Foreground="#A0A0A0" Padding="0" Click="OnQuitClick" />
         </Grid>
     </StackPanel>
 </Window>

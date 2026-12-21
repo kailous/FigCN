@@ -125,7 +125,7 @@ impl CaAuthority {
             .with_no_client_auth()
             .with_single_cert(cert_chain, key_der)
             .context("构建 TLS ServerConfig 失败")?;
-        cfg.alpn_protocols = vec![b"http/1.1".to_vec()];
+        cfg.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
 
         let arc_cfg = Arc::new(cfg);
         self.leaf_cache.insert(host.to_string(), Arc::clone(&arc_cfg));

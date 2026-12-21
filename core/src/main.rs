@@ -143,6 +143,11 @@ async fn main() -> Result<()> {
                 )
             });
 
+            let figma_pool = Arc::new(proxy::FigmaUpstreamPool::new(
+                Arc::clone(&upstream_mode),
+                Arc::clone(&fast_dns),
+            ));
+
             let state = Arc::new(proxy::ProxyState {
                 ca,
                 rules,
@@ -150,6 +155,7 @@ async fn main() -> Result<()> {
                 upstream: upstream_mode,
                 fast_dns,
                 tls_connector,
+                figma_pool,
             });
 
             println!(

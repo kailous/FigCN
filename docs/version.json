@@ -1,0 +1,8 @@
+{
+  "version": "3.0.2",
+  "download_url": "https://figcn.rainforest.org.cn/",
+  "release_url": "https://github.com/kailous/FigCN/releases/tag/v3.0.2",
+  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v3.0.2/FigCN-mac-arm64.zip",
+  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v3.0.2/FigCN-win-x64.zip",
+  "notes": "修复 Figma 126+ 编辑器空白转圈（WebSocket 协议升级透传）；升级双向 HTTP/2 与长连接复用池大幅提速；新增日志一键复制与客户端自动更新。"
+}

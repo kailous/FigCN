@@ -7,13 +7,15 @@ use anyhow::{Context, Result};
 use bytes::Bytes;
 use http_body_util::{combinators::BoxBody, BodyExt, Empty, Full};
 use hyper::body::Incoming;
-use hyper::server::conn::http1;
+use hyper::server::conn::{http1, http2};
 use hyper::service::service_fn;
 use hyper::{Method, Request, Response, StatusCode};
-use hyper_util::rt::TokioIo;
+use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use rustls::pki_types::ServerName;
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::net::TcpListener;
+use tokio::sync::{Mutex, RwLock};
 use tokio_rustls::{TlsAcceptor, TlsConnector};
 
 type BoxResp = Response<BoxBody<Bytes, hyper::Error>>;
@@ -27,16 +29,235 @@ pub struct ProxyState {
     pub upstream: Arc<UpstreamMode>,
     pub fast_dns: Arc<FastDnsMap>,
     pub tls_connector: TlsConnector,
+    pub figma_pool: Arc<FigmaUpstreamPool>,
 }
 
 pub fn build_tls_connector() -> TlsConnector {
+    build_tls_connector_with_alpn(vec![b"http/1.1".to_vec()])
+}
+
+pub fn build_h2_tls_connector() -> TlsConnector {
+    build_tls_connector_with_alpn(vec![b"h2".to_vec(), b"http/1.1".to_vec()])
+}
+
+fn build_tls_connector_with_alpn(alpn_protocols: Vec<Vec<u8>>) -> TlsConnector {
     let mut root_store = rustls::RootCertStore::empty();
     root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
     let mut cfg = rustls::ClientConfig::builder()
         .with_root_certificates(root_store)
         .with_no_client_auth();
-    cfg.alpn_protocols = vec![b"http/1.1".to_vec()];
+    cfg.alpn_protocols = alpn_protocols;
     TlsConnector::from(Arc::new(cfg))
+}
+
+/// 面向 www.figma.com 的长连接复用池：优先复用单条 HTTP/2 多路复用连接，
+/// 避免每个请求重复进行 TCP + TLS 握手；若上游仅支持 HTTP/1.1 则回退到 H1 空闲连接池。
+pub struct FigmaUpstreamPool {
+    upstream: Arc<UpstreamMode>,
+    fast_dns: Arc<FastDnsMap>,
+    tls_connector: TlsConnector,
+    h2_sender: RwLock<Option<hyper::client::conn::http2::SendRequest<Incoming>>>,
+    h2_connect_lock: Mutex<()>,
+    h1_idle: Mutex<Vec<hyper::client::conn::http1::SendRequest<Incoming>>>,
+}
+
+impl FigmaUpstreamPool {
+    pub fn new(upstream: Arc<UpstreamMode>, fast_dns: Arc<FastDnsMap>) -> Self {
+        Self {
+            upstream,
+            fast_dns,
+            tls_connector: build_h2_tls_connector(),
+            h2_sender: RwLock::new(None),
+            h2_connect_lock: Mutex::new(()),
+            h1_idle: Mutex::new(Vec::new()),
+        }
+    }
+
+    pub async fn send_request(&self, mut req: Request<Incoming>) -> Result<BoxResp> {
+        // 1. 快路径：直接复用已建立的 HTTP/2 多路复用连接（零握手、无锁并发）
+        if let Some(mut sender) = self.get_ready_h2_sender().await {
+            prepare_h2_request(&mut req, TARGET_HOST)?;
+            match sender.send_request(req).await {
+                Ok(resp) => return Ok(resp.map(|b| b.boxed())),
+                Err(e) => {
+                    if sender.is_closed() {
+                        *self.h2_sender.write().await = None;
+                    }
+                    return Err(e.into());
+                }
+            }
+        }
+
+        // 2. 若之前协商了 HTTP/1.1，尝试复用空闲 Keep-Alive 连接
+        if let Some(mut sender) = self.pop_ready_h1_sender().await {
+            prepare_h1_request(&mut req)?;
+            let resp = sender.send_request(req).await?;
+            self.return_h1_sender(sender).await;
+            return Ok(resp.map(|b| b.boxed()));
+        }
+
+        // 3. 串行化建连：首屏并发 50+ 请求只需 1 次 TCP + TLS + H2 握手
+        let connect_guard = self.h2_connect_lock.lock().await;
+        if let Some(mut sender) = self.get_ready_h2_sender().await {
+            drop(connect_guard);
+            prepare_h2_request(&mut req, TARGET_HOST)?;
+            match sender.send_request(req).await {
+                Ok(resp) => return Ok(resp.map(|b| b.boxed())),
+                Err(e) => {
+                    if sender.is_closed() {
+                        *self.h2_sender.write().await = None;
+                    }
+                    return Err(e.into());
+                }
+            }
+        }
+
+        let tcp = self
+            .upstream
+            .connect_with_dns(TARGET_HOST, 443, Some(&self.fast_dns))
+            .await?;
+        let server_name = ServerName::try_from(TARGET_HOST.to_string())?;
+        let tls = self.tls_connector.connect(server_name, tcp).await?;
+        let negotiated_h2 = tls.get_ref().1.alpn_protocol() == Some(b"h2");
+
+        if negotiated_h2 {
+            let (mut sender, conn) =
+                hyper::client::conn::http2::Builder::new(TokioExecutor::new())
+                    .timer(TokioTimer::new())
+                    .keep_alive_interval(Some(Duration::from_secs(20)))
+                    .keep_alive_while_idle(true)
+                    .handshake(TokioIo::new(tls))
+                    .await?;
+            tokio::spawn(async move {
+                if let Err(e) = conn.await {
+                    let msg = e.to_string().to_lowercase();
+                    if !msg.contains("connection closed")
+                        && !msg.contains("eof")
+                        && !msg.contains("reset")
+                    {
+                        eprintln!("[FigCN] 上游 H2 连接错误: {msg}");
+                    }
+                }
+            });
+            *self.h2_sender.write().await = Some(sender.clone());
+            drop(connect_guard);
+
+            prepare_h2_request(&mut req, TARGET_HOST)?;
+            let resp = sender.send_request(req).await?;
+            Ok(resp.map(|b| b.boxed()))
+        } else {
+            drop(connect_guard);
+            let (mut sender, conn) = hyper::client::conn::http1::Builder::new()
+                .preserve_header_case(true)
+                .title_case_headers(true)
+                .handshake(TokioIo::new(tls))
+                .await?;
+            tokio::spawn(async move {
+                if let Err(e) = conn.await {
+                    let msg = e.to_string().to_lowercase();
+                    if !msg.contains("connection closed") && !msg.contains("eof") {
+                        eprintln!("[FigCN] 上游 TLS 连接错误: {msg}");
+                    }
+                }
+            });
+            prepare_h1_request(&mut req)?;
+            let resp = sender.send_request(req).await?;
+            self.return_h1_sender(sender).await;
+            Ok(resp.map(|b| b.boxed()))
+        }
+    }
+
+    async fn get_ready_h2_sender(&self) -> Option<hyper::client::conn::http2::SendRequest<Incoming>> {
+        let guard = self.h2_sender.read().await;
+        if let Some(ref s) = *guard {
+            if s.is_ready() {
+                return Some(s.clone());
+            }
+        }
+        None
+    }
+
+    async fn pop_ready_h1_sender(&self) -> Option<hyper::client::conn::http1::SendRequest<Incoming>> {
+        let mut pool = self.h1_idle.lock().await;
+        while let Some(sender) = pool.pop() {
+            if sender.is_ready() {
+                return Some(sender);
+            }
+        }
+        None
+    }
+
+    async fn return_h1_sender(&self, sender: hyper::client::conn::http1::SendRequest<Incoming>) {
+        if sender.is_ready() {
+            let mut pool = self.h1_idle.lock().await;
+            if pool.len() < 8 {
+                pool.push(sender);
+            }
+        }
+    }
+}
+
+fn prepare_h1_request(req: &mut Request<Incoming>) -> Result<()> {
+    if req.uri().scheme().is_some() {
+        let pq = req
+            .uri()
+            .path_and_query()
+            .map(|p| p.as_str())
+            .unwrap_or("/");
+        *req.uri_mut() = pq.parse()?;
+    }
+    *req.version_mut() = hyper::Version::HTTP_11;
+    if !req.headers().contains_key(hyper::header::HOST) {
+        req.headers_mut().insert(
+            hyper::header::HOST,
+            hyper::header::HeaderValue::from_static(TARGET_HOST),
+        );
+    }
+    Ok(())
+}
+
+fn prepare_h2_request(req: &mut Request<Incoming>, host: &str) -> Result<()> {
+    let pq = req
+        .uri()
+        .path_and_query()
+        .map(|p| p.as_str())
+        .unwrap_or("/");
+    *req.uri_mut() = format!("https://{host}{pq}").parse()?;
+    *req.version_mut() = hyper::Version::HTTP_2;
+
+    // RFC 9113 §8.2.2: HTTP/2 禁止携带连接级 hop-by-hop 请求头
+    let extra_conn_headers: Vec<String> = req
+        .headers()
+        .get_all(hyper::header::CONNECTION)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|s| s.split(','))
+        .map(|t| t.trim().to_ascii_lowercase())
+        .filter(|t| !t.is_empty())
+        .collect();
+
+    let headers = req.headers_mut();
+    for h in extra_conn_headers {
+        if let Ok(name) = hyper::header::HeaderName::from_bytes(h.as_bytes()) {
+            headers.remove(name);
+        }
+    }
+    headers.remove(hyper::header::CONNECTION);
+    headers.remove("keep-alive");
+    headers.remove("proxy-connection");
+    headers.remove(hyper::header::TRANSFER_ENCODING);
+    headers.remove(hyper::header::UPGRADE);
+    headers.remove(hyper::header::HOST);
+    if let Some(te) = headers.get(hyper::header::TE) {
+        if !te
+            .to_str()
+            .map(|v| v.eq_ignore_ascii_case("trailers"))
+            .unwrap_or(false)
+        {
+            headers.remove(hyper::header::TE);
+        }
+    }
+    Ok(())
 }
 
 pub async fn run_server(host: &str, port: u16, state: Arc<ProxyState>) -> Result<()> {
@@ -201,23 +422,34 @@ async fn handle_figma_mitm(
     let server_cfg = state.ca.server_config_for(TARGET_HOST)?;
     let acceptor = TlsAcceptor::from(server_cfg);
     let tls_stream = acceptor.accept(TokioIo::new(upgraded)).await?;
+    let client_is_h2 = tls_stream.get_ref().1.alpn_protocol() == Some(b"h2");
 
     let svc = service_fn(move |req| {
         let state = Arc::clone(&state);
-        handle_figma_https_request(req, state)
+        handle_figma_https_request(req, state, client_is_h2)
     });
 
-    http1::Builder::new()
-        .preserve_header_case(true)
-        .title_case_headers(true)
-        .serve_connection(TokioIo::new(tls_stream), svc)
-        .await?;
+    if client_is_h2 {
+        http2::Builder::new(TokioExecutor::new())
+            .timer(TokioTimer::new())
+            .keep_alive_interval(Some(Duration::from_secs(20)))
+            .serve_connection(TokioIo::new(tls_stream), svc)
+            .await?;
+    } else {
+        http1::Builder::new()
+            .preserve_header_case(true)
+            .title_case_headers(true)
+            .serve_connection(TokioIo::new(tls_stream), svc)
+            .with_upgrades()
+            .await?;
+    }
     Ok(())
 }
 
 async fn handle_figma_https_request(
     mut req: Request<Incoming>,
     state: Arc<ProxyState>,
+    client_is_h2: bool,
 ) -> std::result::Result<BoxResp, hyper::Error> {
     let path = req
         .uri()
@@ -274,8 +506,10 @@ async fn handle_figma_https_request(
         }
     }
 
-    // 4. HTML 导航请求按需注入增强脚本（未开前端增强时完全透传）
-    let try_inject_html = state.enhance.flags().needs_html_injection()
+    // 4. HTML 导航请求按需注入增强脚本（未开前端增强或协议升级请求时完全透传）
+    let is_upgrade = is_upgrade_request(&req);
+    let try_inject_html = !is_upgrade
+        && state.enhance.flags().needs_html_injection()
         && is_html_navigation_request(&req, &path);
     if try_inject_html {
         req.headers_mut().remove(hyper::header::ACCEPT_ENCODING);
@@ -283,8 +517,18 @@ async fn handle_figma_https_request(
         req.headers_mut().remove(hyper::header::IF_MODIFIED_SINCE);
     }
 
-    match forward_http_over_upstream(req, TARGET_HOST, 443, true, &state).await {
-        Ok(resp) => {
+    // WebSocket / 协议升级走独立 HTTP/1.1 隧道；常规请求走 HTTP/2 长连接复用池
+    let upstream_result = if is_upgrade {
+        forward_http_over_upstream(req, TARGET_HOST, 443, true, &state).await
+    } else {
+        state.figma_pool.send_request(req).await
+    };
+
+    match upstream_result {
+        Ok(mut resp) => {
+            if !client_is_h2 && resp.version() == hyper::Version::HTTP_2 {
+                *resp.version_mut() = hyper::Version::HTTP_11;
+            }
             if try_inject_html {
                 Ok(maybe_inject_enhance_script(resp, &path).await)
             } else {
@@ -506,6 +750,55 @@ fn ensure_csp_allows_self(csp: &str) -> String {
         .join(", ")
 }
 
+fn is_upgrade_request(req: &Request<Incoming>) -> bool {
+    if !req.headers().contains_key(hyper::header::UPGRADE) {
+        return false;
+    }
+    req.headers()
+        .get_all(hyper::header::CONNECTION)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|s| s.split(','))
+        .any(|token| token.trim().eq_ignore_ascii_case("upgrade"))
+}
+
+fn maybe_bridge_upgrade(
+    client_upgrade: Option<hyper::upgrade::OnUpgrade>,
+    resp: &mut Response<Incoming>,
+) {
+    if resp.status() != StatusCode::SWITCHING_PROTOCOLS {
+        return;
+    }
+    let Some(client_on_upgrade) = client_upgrade else {
+        return;
+    };
+    let upstream_on_upgrade = hyper::upgrade::on(resp);
+    tokio::spawn(async move {
+        match tokio::try_join!(client_on_upgrade, upstream_on_upgrade) {
+            Ok((client_io, upstream_io)) => {
+                let mut client = TokioIo::new(client_io);
+                let mut upstream = TokioIo::new(upstream_io);
+                if let Err(e) = tokio::io::copy_bidirectional(&mut client, &mut upstream).await {
+                    let msg = e.to_string().to_lowercase();
+                    if !msg.contains("eof")
+                        && !msg.contains("reset")
+                        && !msg.contains("broken pipe")
+                        && !msg.contains("connection closed")
+                    {
+                        eprintln!("[FigCN] WebSocket 隧道转发错误: {e}");
+                    }
+                }
+            }
+            Err(e) => {
+                let msg = e.to_string().to_lowercase();
+                if !msg.contains("closed") && !msg.contains("reset") && !msg.contains("eof") {
+                    eprintln!("[FigCN] WebSocket 升级桥接失败: {e}");
+                }
+            }
+        }
+    });
+}
+
 async fn forward_http_over_upstream(
     mut req: Request<Incoming>,
     host: &str,
@@ -528,6 +821,12 @@ async fn forward_http_over_upstream(
         *req.uri_mut() = pq.parse()?;
     }
 
+    let client_upgrade = if is_upgrade_request(&req) {
+        Some(hyper::upgrade::on(&mut req))
+    } else {
+        None
+    };
+
     if use_tls {
         let server_name = ServerName::try_from(host.to_string())?;
         let tls = state.tls_connector.connect(server_name, tcp).await?;
@@ -537,14 +836,15 @@ async fn forward_http_over_upstream(
             .handshake(TokioIo::new(tls))
             .await?;
         tokio::spawn(async move {
-            if let Err(e) = conn.await {
+            if let Err(e) = conn.with_upgrades().await {
                 let msg = e.to_string();
                 if !msg.contains("connection closed") {
                     eprintln!("[FigCN] 上游 TLS 连接错误: {msg}");
                 }
             }
         });
-        let resp = sender.send_request(req).await?;
+        let mut resp = sender.send_request(req).await?;
+        maybe_bridge_upgrade(client_upgrade, &mut resp);
         Ok(resp.map(|b| b.boxed()))
     } else {
         let (mut sender, conn) = hyper::client::conn::http1::Builder::new()
@@ -553,9 +853,10 @@ async fn forward_http_over_upstream(
             .handshake(TokioIo::new(tcp))
             .await?;
         tokio::spawn(async move {
-            let _ = conn.await;
+            let _ = conn.with_upgrades().await;
         });
-        let resp = sender.send_request(req).await?;
+        let mut resp = sender.send_request(req).await?;
+        maybe_bridge_upgrade(client_upgrade, &mut resp);
         Ok(resp.map(|b| b.boxed()))
     }
 }
@@ -589,4 +890,151 @@ fn text_response(status: StatusCode, msg: &str) -> BoxResp {
         .header("Content-Type", "text/plain; charset=utf-8")
         .body(full_body(Bytes::from(msg.to_string())))
         .unwrap()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpStream;
+
+    #[tokio::test]
+    async fn forwards_http_websocket_upgrade_bidirectionally() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+
+        // 1. Mock upstream echo server supporting HTTP/1.1 Upgrade: websocket
+        let upstream_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let upstream_port = upstream_listener.local_addr().unwrap().port();
+
+        tokio::spawn(async move {
+            let (stream, _) = upstream_listener.accept().await.unwrap();
+            let svc = service_fn(|mut req: Request<Incoming>| async move {
+                assert!(is_upgrade_request(&req));
+                let on_upgrade = hyper::upgrade::on(&mut req);
+                tokio::spawn(async move {
+                    let upgraded = on_upgrade.await.unwrap();
+                    let mut io = TokioIo::new(upgraded);
+                    let mut buf = [0u8; 64];
+                    let n = io.read(&mut buf).await.unwrap();
+                    let mut reply = b"echo:".to_vec();
+                    reply.extend_from_slice(&buf[..n]);
+                    io.write_all(&reply).await.unwrap();
+                    let _ = io.shutdown().await;
+                });
+                Ok::<_, hyper::Error>(
+                    Response::builder()
+                        .status(StatusCode::SWITCHING_PROTOCOLS)
+                        .header(hyper::header::CONNECTION, "Upgrade")
+                        .header(hyper::header::UPGRADE, "websocket")
+                        .header("Sec-WebSocket-Accept", "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=")
+                        .body(empty_body())
+                        .unwrap(),
+                )
+            });
+            let _ = http1::Builder::new()
+                .serve_connection(TokioIo::new(stream), svc)
+                .with_upgrades()
+                .await;
+        });
+
+        // 2. Local proxy forwarding to mock upstream
+        let tmp_dir = std::env::temp_dir().join(format!("figcn-ws-test-{}", std::process::id()));
+        let ca_dir = tmp_dir.join("ca");
+        let cache_dir = tmp_dir.join("cache");
+        let upstream_mode = Arc::new(UpstreamMode::Direct);
+        let tls_connector = build_tls_connector();
+        let state = Arc::new(ProxyState {
+            ca: Arc::new(CaAuthority::load_or_create(&ca_dir).unwrap()),
+            rules: Arc::new(
+                RuleEngine::new(
+                    cache_dir.clone(),
+                    Arc::clone(&upstream_mode),
+                    tls_connector.clone(),
+                )
+                .unwrap(),
+            ),
+            enhance: Arc::new(
+                EnhanceEngine::new(
+                    crate::enhance::EnhanceFlags::default(),
+                    &tmp_dir,
+                    cache_dir.clone(),
+                    Arc::clone(&upstream_mode),
+                    tls_connector.clone(),
+                )
+                .unwrap(),
+            ),
+            upstream: Arc::clone(&upstream_mode),
+            fast_dns: Arc::new(FastDnsMap::disabled(
+                &cache_dir,
+                Arc::clone(&upstream_mode),
+                tls_connector.clone(),
+            )),
+            tls_connector: tls_connector.clone(),
+            figma_pool: Arc::new(FigmaUpstreamPool::new(
+                Arc::clone(&upstream_mode),
+                Arc::new(FastDnsMap::disabled(
+                    &cache_dir,
+                    upstream_mode,
+                    tls_connector,
+                )),
+            )),
+        });
+
+        let proxy_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let proxy_addr = proxy_listener.local_addr().unwrap();
+        let proxy_state = Arc::clone(&state);
+
+        tokio::spawn(async move {
+            let (stream, _) = proxy_listener.accept().await.unwrap();
+            let svc = service_fn(move |req| {
+                let st = Arc::clone(&proxy_state);
+                async move {
+                    Ok::<_, hyper::Error>(
+                        forward_http_over_upstream(req, "127.0.0.1", upstream_port, false, &st)
+                            .await
+                            .unwrap(),
+                    )
+                }
+            });
+            let _ = http1::Builder::new()
+                .preserve_header_case(true)
+                .title_case_headers(true)
+                .serve_connection(TokioIo::new(stream), svc)
+                .with_upgrades()
+                .await;
+        });
+
+        // 3. Client sends Upgrade: websocket through the proxy and verifies bidirectional frames
+        let client_stream = TcpStream::connect(proxy_addr).await.unwrap();
+        let (mut sender, conn) = hyper::client::conn::http1::Builder::new()
+            .handshake(TokioIo::new(client_stream))
+            .await
+            .unwrap();
+        tokio::spawn(async move {
+            let _ = conn.with_upgrades().await;
+        });
+
+        let req = Request::builder()
+            .method(Method::GET)
+            .uri("/api/multiplayer/test-file")
+            .header(hyper::header::HOST, "www.figma.com")
+            .header(hyper::header::CONNECTION, "keep-alive, Upgrade")
+            .header(hyper::header::UPGRADE, "websocket")
+            .header("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==")
+            .header("Sec-WebSocket-Version", "13")
+            .body(empty_body())
+            .unwrap();
+
+        let mut resp = sender.send_request(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::SWITCHING_PROTOCOLS);
+
+        let upgraded = hyper::upgrade::on(&mut resp).await.unwrap();
+        let mut ws_io = TokioIo::new(upgraded);
+        ws_io.write_all(b"ping-figma-ws").await.unwrap();
+        let mut reply = Vec::new();
+        ws_io.read_to_end(&mut reply).await.unwrap();
+        assert_eq!(reply, b"echo:ping-figma-ws");
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
 }

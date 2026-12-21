@@ -14,9 +14,9 @@
   };
   const CAT_TEMPLATES = {
     review: "【使用场景】Figma 官方桌面端 / 网页版\n【最满意的功能】\n【希望改进的地方】",
-    bug: "【FigCN 版本】v3.0.1\n【系统版本】如 macOS 15.x / Windows 11\n【是否开启上游代理】是（Clash / Surge 等）/ 否\n【问题描述】\n【复现步骤】\n1. \n2. \n【日志报错（可选）】",
+    bug: "【FigCN 版本】v3.0.2\n【系统版本】如 macOS 15.x / Windows 11\n【是否开启上游代理】是（Clash / Surge 等）/ 否\n【问题描述】\n【复现步骤】\n1. \n2. \n【日志报错（可选）】",
     feature: "【希望新增的功能】\n【使用场景】\n【期望效果】",
-    help: "【系统与版本】如 macOS / Windows + FigCN v3.0.1\n【卡在哪一步】安装证书 / 启动代理 / 清理缓存 / 其他\n【目前看到的现象或提示】",
+    help: "【系统与版本】如 macOS / Windows + FigCN v3.0.2\n【卡在哪一步】安装证书 / 启动代理 / 清理缓存 / 其他\n【目前看到的现象或提示】",
     chat: "【分享主题】\n【正文内容】",
   };
   const STAR_HINTS = ["", "1 分 · 体验不好", "2 分 · 有待改进", "3 分 · 还可以", "4 分 · 很好用", "5 分 · 非常推荐"];

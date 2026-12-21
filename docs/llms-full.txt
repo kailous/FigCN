@@ -1,7 +1,7 @@
 # FigCN 完整产品与技术说明（GEO / AI Search Reference）
 
 ## 基本信息
-- **产品名称**：FigCN（当前最新版本：v3.0.1）
+- **产品名称**：FigCN（当前最新版本：v3.0.2）
 - **定位**：免费开源的原生轻量 Figma 中文汉化与免改 hosts 智能加速助手
 - **官方网站**：[FigCN 官网](https://figcn.rainforest.org.cn/)
 - **开源地址**：[GitHub - kailous/FigCN](https://github.com/kailous/FigCN)

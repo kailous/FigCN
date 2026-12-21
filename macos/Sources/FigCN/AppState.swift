@@ -19,9 +19,13 @@ final class AppState: ObservableObject {
     @Published var actionFeedback: ActionFeedback?
     @Published var statusBanner: String?
     @Published var showLogs: Bool = false
+    @Published var availableUpdate: UpdateInfo?
+    @Published var isCheckingUpdate: Bool = false
+    @Published var isInstallingUpdate: Bool = false
+    @Published var updateProgressText: String?
 
     var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.0.1"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.0.2"
     }
 
     private let coreManager = CoreProcessManager()
@@ -30,12 +34,16 @@ final class AppState: ObservableObject {
     private var feedbackDismissWorkItem: DispatchWorkItem?
     private var hijackDebounceWorkItem: DispatchWorkItem?
     private var workspaceObserver: NSObjectProtocol?
+    private var updateCheckTimer: Timer?
     private var hijackMutedForCurrentSession = false
     private var lastHijackNotificationDate: Date?
+    private var lastNotifiedUpdateVersion: String?
 
     private static let hijackDebounceInterval: TimeInterval = 2.5
     private static let hijackNotifyCooldown: TimeInterval = 60
     private static let figmaReminderCooldown: TimeInterval = 15 * 60
+    private static let ignoredUpdateVersionKey = "FigCN.ignoredUpdateVersion"
+    private static let updateCheckInterval: TimeInterval = 12 * 3600
 
     private var configFileURL: URL {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -48,6 +56,7 @@ final class AppState: ObservableObject {
         checkLeftoverBackupOnLaunch()
         startProxyWatcher()
         startFigmaActivationWatcher()
+        startPeriodicUpdateChecks()
     }
 
     private func loadCachedSpeedSummary() {
@@ -88,6 +97,140 @@ final class AppState: ObservableObject {
         if logs.count > 300 {
             logs.removeFirst(logs.count - 300)
         }
+    }
+
+    func copyLogs() {
+        guard !logs.isEmpty else {
+            showFeedback(.info, "暂无可复制的日志")
+            return
+        }
+        let osVer = ProcessInfo.processInfo.operatingSystemVersionString
+        let header = "FigCN v\(appVersion) | macOS \(osVer)"
+        let payload = ([header] + logs).joined(separator: "\n")
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString(payload, forType: .string)
+        showFeedback(.success, "已复制 \(logs.count) 条日志到剪贴板")
+    }
+
+    func clearLogs() {
+        logs.removeAll()
+        showFeedback(.info, "已清空运行日志")
+    }
+
+    private func startPeriodicUpdateChecks() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
+            self?.checkForUpdates(manual: false)
+        }
+        updateCheckTimer?.invalidate()
+        updateCheckTimer = Timer.scheduledTimer(withTimeInterval: Self.updateCheckInterval, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.checkForUpdates(manual: false)
+            }
+        }
+    }
+
+    func checkForUpdates(manual: Bool = false) {
+        guard !isCheckingUpdate else { return }
+        isCheckingUpdate = true
+        let currentVer = appVersion
+        if manual {
+            appendLog("[更新] 正在检查新版本（当前 v\(currentVer)）…")
+        }
+
+        Task {
+            do {
+                let info = try await UpdateChecker.checkLatest(currentVersion: currentVer)
+                self.isCheckingUpdate = false
+                if let info {
+                    let ignored = UserDefaults.standard.string(forKey: Self.ignoredUpdateVersionKey)
+                    if manual || ignored != info.version {
+                        self.availableUpdate = info
+                    }
+                    self.appendLog("[更新] 发现新版本 v\(info.version)（当前 v\(currentVer)）")
+                    if manual {
+                        self.showFeedback(.info, "发现新版本 v\(info.version)，可点击顶部横幅前往下载")
+                    }
+                    if self.lastNotifiedUpdateVersion != info.version && (manual || ignored != info.version) {
+                        self.lastNotifiedUpdateVersion = info.version
+                        ProxyNotificationManager.shared.sendUpdateAvailableNotification(
+                            version: info.version,
+                            notes: info.notes
+                        )
+                    }
+                } else {
+                    self.availableUpdate = nil
+                    if manual {
+                        self.appendLog("[更新] 当前已是最新版本（v\(currentVer)）。")
+                        self.showFeedback(.success, "当前已是最新版本 v\(currentVer)")
+                    }
+                }
+            } catch {
+                self.isCheckingUpdate = false
+                if manual {
+                    self.appendLog("[更新] 检查更新失败：\(error.localizedDescription)")
+                    self.showFeedback(.error, "检查更新失败，请稍后重试")
+                }
+            }
+        }
+    }
+
+    func openUpdateDownloadPage() {
+        let url = availableUpdate?.downloadURL ?? URL(string: "https://figcn.rainforest.org.cn/")!
+        NSWorkspace.shared.open(url)
+    }
+
+    func installAvailableUpdate() {
+        guard !isInstallingUpdate, let update = availableUpdate else { return }
+        guard let pkgURL = update.packageURL else {
+            openUpdateDownloadPage()
+            return
+        }
+
+        isInstallingUpdate = true
+        updateProgressText = "正在下载 v\(update.version)…"
+        appendLog("[更新] 开始自动下载 v\(update.version)（\(pkgURL.absoluteString)）…")
+
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let prepared = try await UpdateChecker.downloadAndPrepareUpdate(packageURL: pkgURL) { [weak self] status in
+                    Task { @MainActor in
+                        self?.updateProgressText = status
+                    }
+                }
+                self.updateProgressText = "正在替换并重启…"
+                self.appendLog("[更新] 下载与校验完成，正在停止代理并替换应用…")
+
+                // 替换前先停止内核并恢复系统代理，避免残留进程或断网
+                if self.phase == .running || self.phase == .starting {
+                    self.coreManager.stop()
+                    self.clearHijackState(logRecovery: false)
+                    if SystemProxyManager.hasBackupFile {
+                        try? SystemProxyManager.restoreSystemProxy()
+                    }
+                    self.phase = .idle
+                }
+
+                try UpdateChecker.launchReplacementScript(
+                    newAppURL: prepared.newAppURL,
+                    tempDir: prepared.tempDir
+                )
+                NSApplication.shared.terminate(nil)
+            } catch {
+                self.isInstallingUpdate = false
+                self.updateProgressText = nil
+                self.appendLog("[更新] 自动更新失败：\(error.localizedDescription)")
+                self.showFeedback(.error, "自动更新失败：\(error.localizedDescription)，可点击“手动下载”")
+            }
+        }
+    }
+
+    func dismissAvailableUpdate() {
+        if let ver = availableUpdate?.version {
+            UserDefaults.standard.set(ver, forKey: Self.ignoredUpdateVersionKey)
+        }
+        availableUpdate = nil
     }
 
     func showFeedback(_ tone: FeedbackTone, _ message: String, autoDismissAfter seconds: TimeInterval? = nil) {

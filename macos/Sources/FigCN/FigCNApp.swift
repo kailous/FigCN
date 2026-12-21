@@ -61,6 +61,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notifier.onOpen = { [weak self] in
             self?.showPopover()
         }
+        notifier.onOpenUpdate = { [weak self] in
+            self?.showPopover()
+            self?.state.installAvailableUpdate()
+        }
         notifier.configure()
     }
 

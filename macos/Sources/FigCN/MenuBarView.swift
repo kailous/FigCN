@@ -8,6 +8,10 @@ struct MenuBarView: View {
         VStack(alignment: .leading, spacing: 12) {
             headerSection
 
+            if let update = state.availableUpdate {
+                updateBanner(update)
+            }
+
             if state.hasLeftoverBackup {
                 alertBanner(
                     text: "检测到上次异常退出未恢复系统代理",
@@ -307,32 +311,61 @@ struct MenuBarView: View {
     }
 
     private var logSection: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 3) {
-                    ForEach(Array(state.logs.enumerated()), id: \.offset) { idx, line in
-                        Text(line)
-                            .font(.system(size: 10.5, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
-                            .id(idx)
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 8) {
+                Text("运行日志 (\(state.logs.count))")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    state.copyLogs()
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "doc.on.doc")
+                            .font(.system(size: 10))
+                        Text("复制日志")
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(6)
+                .buttonStyle(.borderless)
+                .font(.caption2)
+                .disabled(state.logs.isEmpty)
+
+                Button("清空") {
+                    state.clearLogs()
+                }
+                .buttonStyle(.borderless)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .disabled(state.logs.isEmpty)
             }
-            .frame(height: 130)
-            .background(Color(NSColor.textBackgroundColor).opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
-            .onChange(of: state.logs.count) { count in
-                if count > 0 {
-                    proxy.scrollTo(count - 1, anchor: .bottom)
+
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 3) {
+                        ForEach(Array(state.logs.enumerated()), id: \.offset) { idx, line in
+                            Text(line)
+                                .font(.system(size: 10.5, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                                .textSelection(.enabled)
+                                .id(idx)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(6)
+                }
+                .frame(height: 130)
+                .background(Color(NSColor.textBackgroundColor).opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+                .onChange(of: state.logs.count) { count in
+                    if count > 0 {
+                        proxy.scrollTo(count - 1, anchor: .bottom)
+                    }
                 }
             }
         }
     }
 
     private var footerSection: some View {
-        HStack {
+        HStack(spacing: 6) {
             Button(state.showLogs ? "隐藏日志" : "查看日志") {
                 state.showLogs.toggle()
             }
@@ -340,9 +373,29 @@ struct MenuBarView: View {
             .font(.caption)
             .foregroundStyle(.secondary)
 
+            if !state.logs.isEmpty {
+                Text("·").foregroundStyle(.tertiary)
+                Button("复制日志") {
+                    state.copyLogs()
+                }
+                .buttonStyle(.plain)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+
             Spacer()
 
-            Button("打开钥匙串") {
+            Button(state.isCheckingUpdate ? "检查中…" : "检查更新") {
+                state.checkForUpdates(manual: true)
+            }
+            .buttonStyle(.plain)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .disabled(state.isCheckingUpdate)
+
+            Text("·").foregroundStyle(.tertiary)
+
+            Button("钥匙串") {
                 CertManager.openKeychainAccess()
             }
             .buttonStyle(.plain)
@@ -358,6 +411,57 @@ struct MenuBarView: View {
             .font(.caption)
             .foregroundStyle(.secondary)
         }
+    }
+
+    private func updateBanner(_ update: UpdateInfo) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: "arrow.down.circle.fill")
+                    .foregroundStyle(.blue)
+                    .font(.caption)
+                Text("发现新版本 v\(update.version)")
+                    .font(.caption.weight(.semibold))
+                Spacer()
+                if state.isInstallingUpdate {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Button("立即更新") {
+                        state.installAvailableUpdate()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+
+                    Button("网页") {
+                        state.openUpdateDownloadPage()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+
+                    Button {
+                        state.dismissAvailableUpdate()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("忽略此版本")
+                }
+            }
+            if let progress = state.updateProgressText, state.isInstallingUpdate {
+                Text(progress)
+                    .font(.caption2)
+                    .foregroundStyle(.blue)
+            } else if let notes = update.notes, !notes.isEmpty {
+                Text(notes)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(8)
+        .background(Color.blue.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
     }
 
     private func feedbackBanner(_ feedback: ActionFeedback) -> some View {

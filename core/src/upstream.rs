@@ -128,10 +128,10 @@ impl UpstreamMode {
     ) -> Result<TcpStream> {
         if let Some(dns) = fast_dns {
             if let crate::netopt::RouteDecision::PreferDirect(ips) = dns.decide(target_host).await {
-                for ip in ips {
+                for ip in ips.into_iter().take(2) {
                     let addr = SocketAddr::new(ip, target_port);
                     if let Ok(Ok(stream)) = tokio::time::timeout(
-                        Duration::from_millis(2500),
+                        Duration::from_millis(1200),
                         TcpStream::connect(addr),
                     )
                     .await

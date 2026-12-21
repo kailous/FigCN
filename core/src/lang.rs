@@ -30,6 +30,7 @@ pub struct RuleEngine {
     upstream: Arc<UpstreamMode>,
     tls_connector: TlsConnector,
     refreshing: RwLock<bool>,
+    mem_cache: RwLock<std::collections::HashMap<String, Bytes>>,
 }
 
 impl RuleEngine {
@@ -54,6 +55,7 @@ impl RuleEngine {
             upstream,
             tls_connector,
             refreshing: RwLock::new(false),
+            mem_cache: RwLock::new(std::collections::HashMap::new()),
         })
     }
 
@@ -75,12 +77,23 @@ impl RuleEngine {
         tokio::spawn(async move {
             for rule in &engine.rules {
                 let local_path = engine.cache_dir.join(rule.cache_file);
-                let has_valid_cache = fs::read(&local_path)
-                    .map(|d| Self::is_valid_json(&d))
-                    .unwrap_or(false);
+                let disk_bytes = fs::read(&local_path).ok().filter(|d| Self::is_valid_json(d));
+                let has_valid_cache = disk_bytes.is_some();
+                if let Some(d) = disk_bytes {
+                    engine
+                        .mem_cache
+                        .write()
+                        .await
+                        .insert(rule.cache_file.to_string(), Bytes::from(d));
+                }
 
                 match engine.fetch_valid_json(rule.remote_file).await {
                     Ok(bytes) => {
+                        engine
+                            .mem_cache
+                            .write()
+                            .await
+                            .insert(rule.cache_file.to_string(), bytes.clone());
                         if fs::write(&local_path, &bytes).is_ok() {
                             if has_valid_cache {
                                 println!(
@@ -110,19 +123,37 @@ impl RuleEngine {
     }
 
     pub async fn get_localized_json(self: &Arc<Self>, rule: &LangRule) -> Result<(Bytes, &'static str)> {
+        if let Some(cached) = self.mem_cache.read().await.get(rule.cache_file).cloned() {
+            let engine = Arc::clone(self);
+            let rule_clone = rule.clone();
+            tokio::spawn(async move {
+                let _ = engine.refresh_rule(&rule_clone).await;
+            });
+            return Ok((cached, "cache"));
+        }
+
         let local_path = self.cache_dir.join(rule.cache_file);
         if let Ok(data) = fs::read(&local_path) {
             if Self::is_valid_json(&data) {
+                let bytes = Bytes::from(data);
+                self.mem_cache
+                    .write()
+                    .await
+                    .insert(rule.cache_file.to_string(), bytes.clone());
                 let engine = Arc::clone(self);
                 let rule_clone = rule.clone();
                 tokio::spawn(async move {
                     let _ = engine.refresh_rule(&rule_clone).await;
                 });
-                return Ok((Bytes::from(data), "cache"));
+                return Ok((bytes, "cache"));
             }
         }
 
         let bytes = self.fetch_valid_json(rule.remote_file).await?;
+        self.mem_cache
+            .write()
+            .await
+            .insert(rule.cache_file.to_string(), bytes.clone());
         let _ = fs::write(&local_path, &bytes);
         Ok((bytes, "remote"))
     }
@@ -159,6 +190,10 @@ impl RuleEngine {
         }
 
         if let Ok(bytes) = self.fetch_valid_json(rule.remote_file).await {
+            self.mem_cache
+                .write()
+                .await
+                .insert(rule.cache_file.to_string(), bytes.clone());
             let local_path = self.cache_dir.join(rule.cache_file);
             let _ = fs::write(local_path, &bytes);
         }

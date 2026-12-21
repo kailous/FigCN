@@ -9,10 +9,14 @@ final class ProxyNotificationManager: NSObject, UNUserNotificationCenterDelegate
     private static let reclaimActionIdentifier = "FIGCN_RECLAIM_PROXY"
     private static let ignoreActionIdentifier = "FIGCN_IGNORE_HIJACK"
     private static let notificationIdentifier = "figcn.proxy.hijacked"
+    private static let updateCategoryIdentifier = "FIGCN_UPDATE_AVAILABLE"
+    private static let updateDownloadActionIdentifier = "FIGCN_UPDATE_DOWNLOAD"
+    private static let updateNotificationIdentifier = "figcn.update.available"
 
     var onReclaim: (() -> Void)?
     var onIgnore: (() -> Void)?
     var onOpen: (() -> Void)?
+    var onOpenUpdate: (() -> Void)?
 
     private var isConfigured = false
 
@@ -43,7 +47,18 @@ final class ProxyNotificationManager: NSObject, UNUserNotificationCenterDelegate
             intentIdentifiers: [],
             options: []
         )
-        center.setNotificationCategories([category])
+        let downloadAction = UNNotificationAction(
+            identifier: Self.updateDownloadActionIdentifier,
+            title: "立即更新",
+            options: [.foreground]
+        )
+        let updateCategory = UNNotificationCategory(
+            identifier: Self.updateCategoryIdentifier,
+            actions: [downloadAction],
+            intentIdentifiers: [],
+            options: []
+        )
+        center.setNotificationCategories([category, updateCategory])
 
         center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
@@ -64,6 +79,28 @@ final class ProxyNotificationManager: NSObject, UNUserNotificationCenterDelegate
 
         let request = UNNotificationRequest(
             identifier: Self.notificationIdentifier,
+            content: content,
+            trigger: nil
+        )
+        UNUserNotificationCenter.current().add(request) { _ in }
+    }
+
+    func sendUpdateAvailableNotification(version: String, notes: String?) {
+        guard isBundledApp else { return }
+        if !isConfigured {
+            configure()
+        }
+
+        let content = UNMutableNotificationContent()
+        content.title = "FigCN 发现新版本 v\(version)"
+        content.body = (notes?.isEmpty == false)
+            ? notes!
+            : "点击前往下载最新版 FigCN。"
+        content.sound = .default
+        content.categoryIdentifier = Self.updateCategoryIdentifier
+
+        let request = UNNotificationRequest(
+            identifier: Self.updateNotificationIdentifier,
             content: content,
             trigger: nil
         )
@@ -91,14 +128,21 @@ final class ProxyNotificationManager: NSObject, UNUserNotificationCenterDelegate
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         let actionId = response.actionIdentifier
+        let categoryId = response.notification.request.content.categoryIdentifier
         Task { @MainActor in
             switch actionId {
             case Self.reclaimActionIdentifier:
                 self.onReclaim?()
             case Self.ignoreActionIdentifier:
                 self.onIgnore?()
+            case Self.updateDownloadActionIdentifier:
+                self.onOpenUpdate?()
             case UNNotificationDefaultActionIdentifier:
-                self.onOpen?()
+                if categoryId == Self.updateCategoryIdentifier {
+                    self.onOpenUpdate?()
+                } else {
+                    self.onOpen?()
+                }
             default:
                 break
             }

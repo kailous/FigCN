@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -22,7 +24,28 @@ public record AppConfig(
     bool FastDirectEnabled = true,
     bool EnhancePluginSearch = true,
     bool EnhanceFontPicker = false,
-    bool EnhanceUi3Toolbar = false
+    bool EnhanceUi3Toolbar = false,
+    string? IgnoredUpdateVersion = null
+);
+
+public record VersionManifest(
+    string version,
+    string? download_url,
+    string? release_url,
+    string? win_x64_url,
+    string? notes
+);
+
+public record GitHubAssetInfo(
+    string name,
+    string browser_download_url
+);
+
+public record GitHubReleaseInfo(
+    string tag_name,
+    string? html_url,
+    string? body,
+    List<GitHubAssetInfo>? assets
 );
 
 public record DetectResult(
@@ -84,13 +107,21 @@ public partial class MainWindow : Window
     private readonly CoreProcessManager _core = new();
     private readonly DispatcherTimer _proxyWatchTimer;
     private readonly DispatcherTimer _feedbackTimer;
+    private readonly DispatcherTimer _updateCheckTimer;
+    private static readonly HttpClient UpdateHttp = new() { Timeout = TimeSpan.FromSeconds(8) };
     private AppConfig _config = new();
     private bool _isLoadingConfig = true;
     private bool _isRunning;
     private bool _isBusy;
     private bool _isTestingSpeed;
+    private bool _isCheckingUpdate;
+    private bool _isInstallingUpdate;
     private bool _isShuttingDown;
     private string? _lastSpeedtestLabel;
+    private string? _availableUpdateVersion;
+    private string _availableUpdateUrl = "https://figcn.rainforest.org.cn/";
+    private string? _availablePackageUrl;
+    private string _currentVersion = "3.0.2";
     private bool _proxyHijacked;
     private bool _hijackMutedForCurrentSession;
     private DateTime? _hijackPendingSince;
@@ -108,7 +139,8 @@ public partial class MainWindow : Window
         var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
         if (ver != null)
         {
-            VersionText.Text = $"v{ver.Major}.{ver.Minor}.{ver.Build}";
+            _currentVersion = $"{ver.Major}.{ver.Minor}.{ver.Build}";
+            VersionText.Text = $"v{_currentVersion}";
         }
         _proxyWatchTimer = new DispatcherTimer
         {
@@ -121,10 +153,21 @@ public partial class MainWindow : Window
             _feedbackTimer.Stop();
             FeedbackBanner.Visibility = Visibility.Collapsed;
         };
+        _updateCheckTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromHours(12)
+        };
+        _updateCheckTimer.Tick += (_, _) => _ = CheckForUpdatesAsync(manual: false);
+        _updateCheckTimer.Start();
         LoadConfig();
         LoadCachedSpeedSummary();
         UpdateFastDirectHint();
         RefreshBanners();
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(3000);
+            await Dispatcher.InvokeAsync(() => _ = CheckForUpdatesAsync(manual: false));
+        });
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -236,7 +279,8 @@ public partial class MainWindow : Window
             FastDirectEnabled: FastDirectCheck.IsChecked == true,
             EnhancePluginSearch: EnhancePluginSearchCheck.IsChecked == true,
             EnhanceFontPicker: EnhanceFontPickerCheck.IsChecked == true,
-            EnhanceUi3Toolbar: EnhanceUi3ToolbarCheck.IsChecked == true
+            EnhanceUi3Toolbar: EnhanceUi3ToolbarCheck.IsChecked == true,
+            IgnoredUpdateVersion: _config.IgnoredUpdateVersion
         );
         try
         {
@@ -815,9 +859,265 @@ public partial class MainWindow : Window
 
     private void OnToggleLogClick(object sender, RoutedEventArgs e)
     {
-        var show = LogBox.Visibility != Visibility.Visible;
-        LogBox.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        var show = LogPanel.Visibility != Visibility.Visible;
+        LogPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         ToggleLogButton.Content = show ? "隐藏日志" : "查看日志";
+    }
+
+    private void OnCopyLogsClick(object sender, RoutedEventArgs e)
+    {
+        var text = LogBox.Text.Trim();
+        if (string.IsNullOrEmpty(text))
+        {
+            ShowFeedback(FeedbackTone.Info, "暂无可复制的日志");
+            return;
+        }
+        try
+        {
+            var header = $"FigCN v{_currentVersion} | Windows {Environment.OSVersion.Version}";
+            System.Windows.Clipboard.SetText(header + Environment.NewLine + text);
+            ShowFeedback(FeedbackTone.Success, "已复制日志到剪贴板");
+        }
+        catch (Exception ex)
+        {
+            ShowFeedback(FeedbackTone.Error, $"复制失败：{ex.Message}");
+        }
+    }
+
+    private void OnClearLogsClick(object sender, RoutedEventArgs e)
+    {
+        LogBox.Clear();
+        ShowFeedback(FeedbackTone.Info, "已清空运行日志");
+    }
+
+    private async void OnCheckUpdateClick(object sender, RoutedEventArgs e) => await CheckForUpdatesAsync(manual: true);
+
+    private async void OnInstallUpdateClick(object sender, RoutedEventArgs e)
+    {
+        if (_isInstallingUpdate) return;
+        if (string.IsNullOrWhiteSpace(_availablePackageUrl))
+        {
+            OpenUpdatePage();
+            return;
+        }
+
+        _isInstallingUpdate = true;
+        InstallUpdateButton.IsEnabled = false;
+        InstallUpdateButton.Content = "下载中…";
+        AppendLog($"[更新] 开始自动下载 v{_availableUpdateVersion}（{_availablePackageUrl}）...");
+
+        var tempDir = Path.Combine(Path.GetTempPath(), "figcn-update-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(tempDir);
+            var zipPath = Path.Combine(tempDir, "FigCN-update.zip");
+            var extractDir = Path.Combine(tempDir, "extracted");
+
+            using (var dlClient = new HttpClient { Timeout = TimeSpan.FromMinutes(3) })
+            {
+                dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("FigCN-Windows");
+                using var resp = await dlClient.GetAsync(_availablePackageUrl, HttpCompletionOption.ResponseHeadersRead);
+                resp.EnsureSuccessStatusCode();
+                await using var stream = await resp.Content.ReadAsStreamAsync();
+                await using var file = File.Create(zipPath);
+                await stream.CopyToAsync(file);
+            }
+
+            InstallUpdateButton.Content = "安装中…";
+            ZipFile.ExtractToDirectory(zipPath, extractDir, overwriteFiles: true);
+
+            var exeFile = Directory.GetFiles(extractDir, "FigCN.exe", SearchOption.AllDirectories).FirstOrDefault();
+            if (exeFile == null)
+            {
+                throw new FileNotFoundException("更新包中未找到 FigCN.exe");
+            }
+            var sourceDir = Path.GetDirectoryName(exeFile)!;
+            var targetDir = AppContext.BaseDirectory.TrimEnd('\\');
+            var pid = Environment.ProcessId;
+            var scriptPath = Path.Combine(tempDir, "apply-update.cmd");
+            var script = $"""
+                @echo off
+                chcp 65001 >nul
+                :waitloop
+                tasklist /FI "PID eq {pid}" 2>nul | find "{pid}" >nul
+                if %ERRORLEVEL%==0 (
+                    timeout /t 1 /nobreak >nul
+                    goto waitloop
+                )
+                xcopy /E /Y /Q "{sourceDir}\*" "{targetDir}\" >nul
+                start "" "{Path.Combine(targetDir, "FigCN.exe")}"
+                rmdir /S /Q "{tempDir}" >nul 2>&1
+                """;
+            File.WriteAllText(scriptPath, script);
+
+            AppendLog("[更新] 下载与校验完成，正在停止代理并替换重启...");
+            ShutdownCleanup();
+
+            Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{scriptPath}\"")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+            ((App)System.Windows.Application.Current).QuitApplication();
+        }
+        catch (Exception ex)
+        {
+            try { Directory.Delete(tempDir, recursive: true); } catch { }
+            _isInstallingUpdate = false;
+            InstallUpdateButton.IsEnabled = true;
+            InstallUpdateButton.Content = "立即更新";
+            AppendLog($"[更新] 自动更新失败: {ex.Message}");
+            ShowFeedback(FeedbackTone.Error, $"自动更新失败：{ex.Message}，正在打开下载页");
+            OpenUpdatePage();
+        }
+    }
+
+    private void OpenUpdatePage()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(_availableUpdateUrl) { UseShellExecute = true });
+        }
+        catch { }
+    }
+
+    private void OnDismissUpdateClick(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrEmpty(_availableUpdateVersion))
+        {
+            _config = _config with { IgnoredUpdateVersion = _availableUpdateVersion };
+            SaveConfig();
+        }
+        UpdateBanner.Visibility = Visibility.Collapsed;
+    }
+
+    private async Task CheckForUpdatesAsync(bool manual)
+    {
+        if (_isCheckingUpdate) return;
+        _isCheckingUpdate = true;
+        CheckUpdateButton.Content = "检查中…";
+        CheckUpdateButton.IsEnabled = false;
+        if (manual)
+        {
+            AppendLog($"[更新] 正在检查新版本（当前 v{_currentVersion}）...");
+        }
+
+        try
+        {
+            var (remoteVer, url, pkgUrl, notes) = await FetchLatestVersionAsync();
+            if (!string.IsNullOrEmpty(remoteVer) && IsVersionNewer(remoteVer, _currentVersion))
+            {
+                _availableUpdateVersion = remoteVer;
+                _availableUpdateUrl = string.IsNullOrWhiteSpace(url) ? "https://figcn.rainforest.org.cn/" : url!;
+                _availablePackageUrl = pkgUrl;
+                AppendLog($"[更新] 发现新版本 v{remoteVer}（当前 v{_currentVersion}）");
+
+                if (manual || _config.IgnoredUpdateVersion != remoteVer)
+                {
+                    UpdateTitleText.Text = $"发现新版本 v{remoteVer}";
+                    if (!string.IsNullOrWhiteSpace(notes))
+                    {
+                        UpdateNotesText.Text = notes;
+                        UpdateNotesText.Visibility = Visibility.Visible;
+                    }
+                    else
+                    {
+                        UpdateNotesText.Visibility = Visibility.Collapsed;
+                    }
+                    UpdateBanner.Visibility = Visibility.Visible;
+                }
+
+                if (manual)
+                {
+                    ShowFeedback(FeedbackTone.Info, $"发现新版本 v{remoteVer}，可点击顶部横幅前往下载");
+                }
+            }
+            else if (manual)
+            {
+                UpdateBanner.Visibility = Visibility.Collapsed;
+                AppendLog($"[更新] 当前已是最新版本（v{_currentVersion}）。");
+                ShowFeedback(FeedbackTone.Success, $"当前已是最新版本 v{_currentVersion}");
+            }
+        }
+        catch (Exception ex)
+        {
+            if (manual)
+            {
+                AppendLog($"[更新] 检查更新失败: {ex.Message}");
+                ShowFeedback(FeedbackTone.Error, "检查更新失败，请稍后重试");
+            }
+        }
+        finally
+        {
+            _isCheckingUpdate = false;
+            CheckUpdateButton.Content = "检查更新";
+            CheckUpdateButton.IsEnabled = true;
+        }
+    }
+
+    private static async Task<(string? version, string? url, string? pkgUrl, string? notes)> FetchLatestVersionAsync()
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, "https://figcn.rainforest.org.cn/version.json");
+            req.Headers.UserAgent.ParseAdd("FigCN-Windows");
+            using var resp = await UpdateHttp.SendAsync(req);
+            if (resp.IsSuccessStatusCode)
+            {
+                var json = await resp.Content.ReadAsStringAsync();
+                var manifest = JsonSerializer.Deserialize<VersionManifest>(json);
+                if (manifest != null && !string.IsNullOrWhiteSpace(manifest.version))
+                {
+                    var v = manifest.version.Trim().TrimStart('v', 'V');
+                    var pkg = manifest.win_x64_url
+                        ?? $"https://github.com/kailous/FigCN/releases/download/v{v}/FigCN-win-x64.zip";
+                    return (
+                        v,
+                        manifest.download_url ?? manifest.release_url,
+                        pkg,
+                        manifest.notes?.Trim()
+                    );
+                }
+            }
+        }
+        catch { }
+
+        using var ghReq = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/kailous/FigCN/releases/latest");
+        ghReq.Headers.UserAgent.ParseAdd("FigCN-Windows");
+        ghReq.Headers.Accept.ParseAdd("application/vnd.github+json");
+        using var ghResp = await UpdateHttp.SendAsync(ghReq);
+        ghResp.EnsureSuccessStatusCode();
+        var ghJson = await ghResp.Content.ReadAsStringAsync();
+        var release = JsonSerializer.Deserialize<GitHubReleaseInfo>(ghJson);
+        var ver = release?.tag_name?.Trim().TrimStart('v', 'V');
+        var pkgUrl = release?.assets?
+            .FirstOrDefault(a => a.name.Contains("win", StringComparison.OrdinalIgnoreCase) && a.name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            ?.browser_download_url;
+        var firstLine = release?.body?
+            .Split('\n')
+            .Select(s => s.Trim())
+            .FirstOrDefault(s => !string.IsNullOrEmpty(s) && !s.StartsWith("#"));
+        return (ver, release?.html_url, pkgUrl, firstLine);
+    }
+
+    private static bool IsVersionNewer(string remote, string local)
+    {
+        static int[] Parse(string v) => v
+            .Trim().TrimStart('v', 'V')
+            .Split('-')[0]
+            .Split('.')
+            .Select(p => int.TryParse(p, out var n) ? n : 0)
+            .ToArray();
+        var r = Parse(remote);
+        var l = Parse(local);
+        var len = Math.Max(r.Length, l.Length);
+        for (var i = 0; i < len; i++)
+        {
+            var rv = i < r.Length ? r[i] : 0;
+            var lv = i < l.Length ? l[i] : 0;
+            if (rv != lv) return rv > lv;
+        }
+        return false;
     }
 
     private void OnQuitClick(object sender, RoutedEventArgs e)
@@ -829,6 +1129,7 @@ public partial class MainWindow : Window
     {
         _isShuttingDown = true;
         _proxyWatchTimer.Stop();
+        _updateCheckTimer.Stop();
         if (_isRunning)
         {
             _core.Stop();
