@@ -87,6 +87,27 @@ function renderSsrBody(text) {
       continue;
     }
 
+    if (
+      trimmed.includes("|") &&
+      i + 1 < lines.length &&
+      /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$/.test(lines[i + 1].trim())
+    ) {
+      const splitRow = (r) => r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+      const headers = splitRow(trimmed);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].trim() !== "" && lines[i].includes("|")) {
+        rows.push(splitRow(lines[i]));
+        i += 1;
+      }
+      const ths = headers.map((h) => `<th>${renderInlineMd(h)}</th>`).join("");
+      const trs = rows
+        .map((cols) => `<tr>${headers.map((_, idx) => `<td>${renderInlineMd(cols[idx] || "")}</td>`).join("")}</tr>`)
+        .join("");
+      out.push(`<div class="ssr-table-wrap"><table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`);
+      continue;
+    }
+
     if (trimmed.startsWith(">")) {
       const qLines = [];
       while (i < lines.length && lines[i].trim().startsWith(">")) {
@@ -127,7 +148,8 @@ function renderSsrBody(text) {
     while (
       i < lines.length &&
       lines[i].trim() !== "" &&
-      !/^(```|#{1,3}\s|>|[-*•]\s|\d+\.\s|[-*_]{3,}$|[一二三四五六七八九十]+、.{2,50}$)/.test(lines[i].trim())
+      !/^(```|#{1,3}\s|>|[-*•]\s|\d+\.\s|[-*_]{3,}$|[一二三四五六七八九十]+、.{2,50}$)/.test(lines[i].trim()) &&
+      !(lines[i].includes("|") && i + 1 < lines.length && /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$/.test(lines[i + 1].trim()))
     ) {
       pLines.push(renderInlineMd(lines[i].trim()));
       i += 1;
@@ -439,6 +461,12 @@ export default async function handler(req, res) {
     .ssr-body pre code { background: transparent; padding: 0; color: #e2e8f0; }
     .ssr-body hr { border: 0; border-top: 1px solid rgba(255,255,255,0.08); margin: 20px 0; }
     .ssr-body a { color: #7dd3fc; text-decoration: none; border-bottom: 1px solid rgba(125,211,252,0.35); }
+    .ssr-table-wrap { margin: 14px 0 18px; overflow-x: auto; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.02); }
+    .ssr-body table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.6; }
+    .ssr-body th, .ssr-body td { padding: 10px 14px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.07); }
+    .ssr-body th { background: rgba(255,255,255,0.05); color: #f8fafc; font-weight: 600; font-size: 13.5px; white-space: nowrap; }
+    .ssr-body td { color: #cbd5e1; }
+    .ssr-body tbody tr:last-child td { border-bottom: 0; }
     .ssr-actions {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
       gap: 12px; margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border);

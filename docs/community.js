@@ -439,6 +439,28 @@
         continue;
       }
 
+      // GFM Table: | a | b | followed by | --- | --- |
+      if (
+        trimmed.includes("|") &&
+        i + 1 < lines.length &&
+        /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$/.test(lines[i + 1].trim())
+      ) {
+        const splitRow = (r) => r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+        const headers = splitRow(trimmed);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].trim() !== "" && lines[i].includes("|")) {
+          rows.push(splitRow(lines[i]));
+          i += 1;
+        }
+        const ths = headers.map((h) => `<th>${renderInlineMd(h)}</th>`).join("");
+        const trs = rows
+          .map((cols) => `<tr>${headers.map((_, idx) => `<td>${renderInlineMd(cols[idx] || "")}</td>`).join("")}</tr>`)
+          .join("");
+        out.push(`<div class="md-table-wrap"><table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`);
+        continue;
+      }
+
       // Blockquote >
       if (trimmed.startsWith(">")) {
         const qLines = [];
@@ -484,7 +506,8 @@
       while (
         i < lines.length &&
         lines[i].trim() !== "" &&
-        !/^(```|#{1,3}\s|>|[-*•]\s|\d+\.\s|[-*_]{3,}$|[一二三四五六七八九十]+、.{2,50}$)/.test(lines[i].trim())
+        !/^(```|#{1,3}\s|>|[-*•]\s|\d+\.\s|[-*_]{3,}$|[一二三四五六七八九十]+、.{2,50}$)/.test(lines[i].trim()) &&
+        !(lines[i].includes("|") && i + 1 < lines.length && /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$/.test(lines[i + 1].trim()))
       ) {
         pLines.push(renderInlineMd(lines[i].trim()));
         i += 1;
