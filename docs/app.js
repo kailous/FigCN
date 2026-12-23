@@ -947,3 +947,34 @@ document.querySelectorAll(".cmd-copy-btn").forEach((btn) => {
 
   checkStatus();
 })();
+
+// 微信交流群二维码弹窗
+(() => {
+  const modal = document.getElementById("wechatModal");
+  const closeBtn = document.getElementById("wechatModalClose");
+  if (!modal) return;
+
+  function openWechatModal(e) {
+    if (e) e.preventDefault();
+    modal.hidden = false;
+    requestAnimationFrame(() => modal.classList.add("open"));
+  }
+
+  function closeWechatModal() {
+    modal.classList.remove("open");
+    setTimeout(() => {
+      if (!modal.classList.contains("open")) modal.hidden = true;
+    }, 200);
+  }
+
+  document.querySelectorAll("[data-open-wechat]").forEach((el) => {
+    el.addEventListener("click", openWechatModal);
+  });
+  closeBtn?.addEventListener("click", closeWechatModal);
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeWechatModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !modal.hidden) closeWechatModal();
+  });
+})();
