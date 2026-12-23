@@ -57,6 +57,8 @@ struct MenuBarView: View {
 
             enhanceSection
 
+            launchAtLoginSection
+
             listenSection
 
             Divider()
@@ -204,17 +206,36 @@ struct MenuBarView: View {
                 Toggle("中文搜插件", isOn: $state.config.enhancePluginSearch)
                     .disabled(state.phase == .running || state.phase.isBusy)
                     .onChange(of: state.config.enhancePluginSearch) { _ in state.saveConfig() }
+                    .help("代理层将插件搜索中文关键词自动映射为英文")
 
                 Toggle("中文字体", isOn: $state.config.enhanceFontPicker)
                     .disabled(state.phase == .running || state.phase.isBusy)
                     .onChange(of: state.config.enhanceFontPicker) { _ in state.saveConfig() }
+                    .help("字体中文名显示、中文/拼音搜索候选与常用字体收藏")
 
                 Toggle("UI3 快捷栏", isOn: $state.config.enhanceUi3Toolbar)
                     .disabled(state.phase == .running || state.phase.isBusy)
                     .onChange(of: state.config.enhanceUi3Toolbar) { _ in state.saveConfig() }
+                    .help("画布悬浮高频操作快捷栏")
             }
             .toggleStyle(.checkbox)
             .font(.caption)
+        }
+    }
+
+    private var launchAtLoginSection: some View {
+        HStack {
+            Toggle("开机自启动", isOn: Binding(
+                get: { state.config.launchAtLogin },
+                set: { state.toggleLaunchAtLogin($0) }
+            ))
+            .font(.caption)
+            Spacer()
+            if state.config.launchAtLogin {
+                Text("开机自动开启代理")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 

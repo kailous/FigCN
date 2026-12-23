@@ -1,8 +1,8 @@
 {
-  "version": "3.0.2",
+  "version": "3.0.3",
   "download_url": "https://figcn.rainforest.org.cn/",
-  "release_url": "https://github.com/kailous/FigCN/releases/tag/v3.0.2",
-  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v3.0.2/FigCN-mac-arm64.zip",
-  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v3.0.2/FigCN-win-x64.zip",
-  "notes": "修复 Figma 126+ 编辑器空白转圈（WebSocket 协议升级透传）；升级双向 HTTP/2 与长连接复用池大幅提速；新增日志一键复制与客户端自动更新。"
+  "release_url": "https://github.com/kailous/FigCN/releases/tag/v3.0.3",
+  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v3.0.3/FigCN-mac-arm64.zip",
+  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v3.0.3/FigCN-win-x64.zip",
+  "notes": "新增 macOS / Windows 原生开机自启动（支持开机静默自动开启汉化代理）；中文字体增强全新整合中文与拼音搜索候选列表，支持方向键/回车快速定位字体。"
 }

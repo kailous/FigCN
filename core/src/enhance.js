@@ -129,6 +129,65 @@
         background: rgba(13, 153, 255, 0.28);
         border-color: rgba(13, 153, 255, 0.6);
       }
+      #figcn-font-search-results {
+        position: fixed;
+        z-index: 100005;
+        display: none;
+        flex-direction: column;
+        gap: 2px;
+        box-sizing: border-box;
+        padding: 6px;
+        max-height: 240px;
+        overflow-y: auto;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(32, 32, 32, 0.98);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+        color: #f2f2f2;
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      }
+      #figcn-font-search-results.is-open {
+        display: flex;
+      }
+      #figcn-font-search-results .figcn-fs-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 10px;
+        opacity: 0.65;
+        padding: 0 2px 3px;
+      }
+      #figcn-font-search-results .figcn-fs-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 4px 7px;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 11.5px;
+        line-height: 1.3;
+        transition: background 0.1s;
+      }
+      #figcn-font-search-results .figcn-fs-item:hover,
+      #figcn-font-search-results .figcn-fs-item.is-active {
+        background: rgba(13, 153, 255, 0.28);
+      }
+      #figcn-font-search-results .figcn-fs-zh {
+        font-weight: 500;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #figcn-font-search-results .figcn-fs-en {
+        font-size: 10px;
+        opacity: 0.65;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        flex-shrink: 0;
+        max-width: 48%;
+      }
       #figcn-ui3-bar {
         position: fixed;
         left: 50%;
@@ -235,19 +294,23 @@
     (document.head || document.documentElement).appendChild(style);
   }
 
-  // ==================== 1. 中文字体选择器增强（精准单弹窗定位） ====================
+  // ==================== 1. 中文字体选择器增强（中文名显示 + 中文/拼音搜索候选 + 收藏） ====================
   function initFontPickerEnhancer() {
     const aliases = (rules && rules.fonts && rules.fonts.aliases) || {};
+    const pinyinMap = (rules && rules.fonts && rules.fonts.pinyin) || {};
     const domCfg = (rules && rules.dom_selectors && rules.dom_selectors.font_picker) || {};
     const dropdownSelectors = domCfg.dropdown_containers || [];
     const optionSelectors = domCfg.option_items || ["[role='option']"];
     const searchInputSelectors = domCfg.search_inputs || ["input[type='search']", "input[type='text']"];
 
     const lowerAliasMap = new Map();
-    const zhToEnList = [];
+    const fontSearchIndex = [];
     for (const [en, zh] of Object.entries(aliases)) {
-      lowerAliasMap.set(en.toLowerCase(), { en, zh });
-      zhToEnList.push({ en, zh, zhLower: zh.toLowerCase() });
+      const enLower = en.toLowerCase();
+      const zhLower = zh.toLowerCase();
+      const pyLower = String(pinyinMap[en] || '').toLowerCase();
+      lowerAliasMap.set(enLower, { en, zh });
+      fontSearchIndex.push({ en, zh, enLower, zhLower, pyLower });
     }
 
     function lookupChineseAlias(rawText) {
@@ -338,10 +401,14 @@
       for (const el of candidates) {
         if (el.offsetParent === null) continue;
         const rect = el.getBoundingClientRect();
-        if (rect.width < 180 || rect.width > 460 || rect.height < 220) continue;
+        if (rect.width < 180 || rect.width > 480 || rect.height < 120) continue;
         const input = findSearchInput(el);
         if (!input) continue;
-        if (countOptionItems(el) < 2) continue;
+        // 注意：当用户输入中文搜字体时，Figma 原生过滤结果可能为 0 条，
+        // 不能因 option 数量 < 2 就判定弹窗已关闭，否则会立刻销毁中文搜索候选面板！
+        const hasSearchVal = (input.value || '').trim().length > 0;
+        const isFocused = document.activeElement === input;
+        if (!hasSearchVal && !isFocused && countOptionItems(el) < 1) continue;
         valid.push({ el, area: rect.width * rect.height });
       }
 
@@ -351,29 +418,174 @@
       return valid[0].el;
     }
 
-    function attachChineseSearch(searchInput) {
+    let activeFontSearchIdx = 0;
+    let currentFontCandidates = [];
+
+    function searchChineseFonts(rawQuery) {
+      const q = (rawQuery || '').trim().toLowerCase();
+      if (!q) return [];
+      const hasCjk = /[\u4e00-\u9fff]/.test(q);
+      // 仅在输入中文，或输入 >=2 位纯字母且命中拼音词典时弹出中文搜索候选，避免干扰普通英文字体搜索
+      if (!hasCjk && (!/^[a-z0-9\s-]{2,}$/.test(q))) return [];
+
+      const scored = [];
+      for (const item of fontSearchIndex) {
+        let score = 0;
+        if (hasCjk) {
+          if (item.zhLower === q) score = 100;
+          else if (item.zhLower.startsWith(q)) score = 85;
+          else if (item.zhLower.includes(q)) score = 70;
+        } else {
+          if (item.pyLower) {
+            const tokens = item.pyLower.split(/\s+/);
+            if (tokens.includes(q)) score = 95;
+            else if (tokens.some((t) => t.startsWith(q))) score = 80;
+            else if (item.pyLower.includes(q)) score = 60;
+          }
+        }
+        if (score > 0) {
+          scored.push({ item, score });
+        }
+      }
+
+      scored.sort((a, b) => b.score - a.score || a.item.zh.length - b.item.zh.length);
+      const seen = new Set();
+      const out = [];
+      for (const entry of scored) {
+        if (seen.has(entry.item.en)) continue;
+        seen.add(entry.item.en);
+        out.push(entry.item);
+        if (out.length >= 8) break;
+      }
+      return out;
+    }
+
+    function hideFontSearchResults() {
+      currentFontCandidates = [];
+      activeFontSearchIdx = 0;
+      const box = document.getElementById('figcn-font-search-results');
+      if (box) {
+        box.classList.remove('is-open');
+        box.innerHTML = '';
+      }
+    }
+
+    function applyFontCandidate(searchInput, candidate) {
+      if (!searchInput || !candidate) return;
+      searchInput.dataset.figcnSkipSearchOnce = '1';
+      searchInput.focus();
+      setNativeInputValue(searchInput, candidate.en);
+      hideFontSearchResults();
+    }
+
+    function renderFontSearchResults(popup, searchInput, query) {
+      const matches = searchChineseFonts(query);
+      let box = document.getElementById('figcn-font-search-results');
+      if (matches.length === 0 || !searchInput || searchInput.offsetParent === null) {
+        hideFontSearchResults();
+        return;
+      }
+
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'figcn-font-search-results';
+        document.body.appendChild(box);
+      }
+
+      currentFontCandidates = matches;
+      if (activeFontSearchIdx >= matches.length) activeFontSearchIdx = 0;
+
+      box.innerHTML = '';
+      const head = document.createElement('div');
+      head.className = 'figcn-fs-head';
+      head.innerHTML = `<span>中文字体搜索（${matches.length}）</span><span>↑↓ / 回车选择</span>`;
+      box.appendChild(head);
+
+      matches.forEach((cand, idx) => {
+        const row = document.createElement('div');
+        row.className = 'figcn-fs-item' + (idx === activeFontSearchIdx ? ' is-active' : '');
+        const zhSpan = document.createElement('span');
+        zhSpan.className = 'figcn-fs-zh';
+        zhSpan.textContent = cand.zh;
+        const enSpan = document.createElement('span');
+        enSpan.className = 'figcn-fs-en';
+        enSpan.textContent = cand.en;
+        row.appendChild(zhSpan);
+        row.appendChild(enSpan);
+        row.addEventListener('mouseenter', () => {
+          activeFontSearchIdx = idx;
+          box.querySelectorAll('.figcn-fs-item').forEach((n, i) => {
+            n.classList.toggle('is-active', i === idx);
+          });
+        });
+        row.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          applyFontCandidate(searchInput, cand);
+        });
+        box.appendChild(row);
+      });
+
+      const ir = searchInput.getBoundingClientRect();
+      const pr = popup && popup.getBoundingClientRect ? popup.getBoundingClientRect() : ir;
+      const width = Math.max(210, Math.min(320, Math.round(Math.max(ir.width, pr.width - 16))));
+      const left = Math.max(8, Math.min(window.innerWidth - width - 8, Math.round(pr.left + (pr.width - width) / 2)));
+      const top = Math.min(window.innerHeight - 160, Math.round(ir.bottom + 6));
+      box.style.width = `${width}px`;
+      box.style.left = `${left}px`;
+      box.style.top = `${top}px`;
+      box.classList.add('is-open');
+    }
+
+    function attachChineseSearch(popup, searchInput) {
       if (!searchInput || searchInput.dataset.figcnZhBound) return;
       searchInput.dataset.figcnZhBound = '1';
 
       let composing = false;
+      const onQueryUpdate = () => {
+        if (searchInput.dataset.figcnSkipSearchOnce === '1') {
+          delete searchInput.dataset.figcnSkipSearchOnce;
+          return;
+        }
+        const activePopup = findActiveFontPickerPopup() || popup;
+        renderFontSearchResults(activePopup, searchInput, searchInput.value);
+      };
+
       searchInput.addEventListener('compositionstart', () => { composing = true; });
       searchInput.addEventListener('compositionend', () => {
         composing = false;
-        tryTranslateFontSearch(searchInput);
+        onQueryUpdate();
       });
       searchInput.addEventListener('input', () => {
-        if (!composing) tryTranslateFontSearch(searchInput);
+        if (!composing) onQueryUpdate();
       });
-    }
+      searchInput.addEventListener('keydown', (e) => {
+        if (!currentFontCandidates.length) return;
+        const box = document.getElementById('figcn-font-search-results');
+        if (!box || !box.classList.contains('is-open')) return;
 
-    function tryTranslateFontSearch(input) {
-      const val = (input.value || '').trim();
-      if (!val || !/[\u4e00-\u9fff]/.test(val)) return;
-      const lower = val.toLowerCase();
-      const matched = zhToEnList.find((item) => item.zhLower.includes(lower));
-      if (matched) {
-        setNativeInputValue(input, matched.en);
-      }
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          e.stopPropagation();
+          activeFontSearchIdx = (activeFontSearchIdx + 1) % currentFontCandidates.length;
+          box.querySelectorAll('.figcn-fs-item').forEach((n, i) => {
+            n.classList.toggle('is-active', i === activeFontSearchIdx);
+          });
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          e.stopPropagation();
+          activeFontSearchIdx = (activeFontSearchIdx - 1 + currentFontCandidates.length) % currentFontCandidates.length;
+          box.querySelectorAll('.figcn-fs-item').forEach((n, i) => {
+            n.classList.toggle('is-active', i === activeFontSearchIdx);
+          });
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          e.stopPropagation();
+          applyFontCandidate(searchInput, currentFontCandidates[activeFontSearchIdx] || currentFontCandidates[0]);
+        } else if (e.key === 'Escape') {
+          hideFontSearchResults();
+        }
+      }, true);
     }
 
     /**
@@ -525,7 +737,7 @@
       fixHeaderWrap(popup);
       const searchInput = findSearchInput(popup);
       if (searchInput) {
-        attachChineseSearch(searchInput);
+        attachChineseSearch(popup, searchInput);
         renderFavBar(popup, searchInput);
       }
 
@@ -584,6 +796,7 @@
           decorateFontPopup(popup);
         } else {
           hideFontTooltip();
+          hideFontSearchResults();
           const stale = document.getElementById('figcn-fav-bar');
           if (stale) stale.remove();
         }
@@ -595,6 +808,30 @@
       childList: true,
       subtree: true,
     });
+
+    // 兜底监听：即便 Figma UI3 改了外层容器类名，只要光标在字体选择器的输入框内输入中文/拼音，依然立即弹出候选
+    const handleGlobalFontInput = (e) => {
+      const target = e.target;
+      if (!target || target.tagName !== 'INPUT') return;
+      const fontContainer =
+        target.closest("[class*='font_picker'], [class*='fontPicker'], [data-testid*='font']");
+      if (!fontContainer) return;
+      attachChineseSearch(fontContainer, target);
+      if (e.type === 'input' && e.isComposing) return;
+      if (target.dataset.figcnSkipSearchOnce === '1') {
+        delete target.dataset.figcnSkipSearchOnce;
+        return;
+      }
+      renderFontSearchResults(fontContainer, target, target.value);
+    };
+    document.addEventListener('input', handleGlobalFontInput, true);
+    document.addEventListener('compositionend', handleGlobalFontInput, true);
+    document.addEventListener('mousedown', (e) => {
+      if (!e.target.closest('#figcn-font-search-results') && !e.target.closest("[class*='font_picker'], [class*='fontPicker'], [data-testid*='font']")) {
+        hideFontSearchResults();
+      }
+    }, true);
+
     scheduleScan();
   }
 
@@ -753,6 +990,7 @@
       }
     }, 1000);
   }
+
 
   function bootstrap() {
     if (!flags.font_picker && !flags.ui3_toolbar) return;

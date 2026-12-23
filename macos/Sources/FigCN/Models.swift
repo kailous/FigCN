@@ -42,12 +42,13 @@ struct AppConfig: Codable, Equatable {
     var upstreamEnabled: Bool = false
     var upstream: String = ""
     var fastDirectEnabled: Bool = true
+    var launchAtLogin: Bool = false
     var enhancePluginSearch: Bool = true
     var enhanceFontPicker: Bool = false
     var enhanceUi3Toolbar: Bool = false
 
     enum CodingKeys: String, CodingKey {
-        case listenHost, port, upstreamEnabled, upstream, fastDirectEnabled
+        case listenHost, port, upstreamEnabled, upstream, fastDirectEnabled, launchAtLogin
         case enhancePluginSearch, enhanceFontPicker, enhanceUi3Toolbar
     }
 
@@ -57,6 +58,7 @@ struct AppConfig: Codable, Equatable {
         upstreamEnabled: Bool = false,
         upstream: String = "",
         fastDirectEnabled: Bool = true,
+        launchAtLogin: Bool = false,
         enhancePluginSearch: Bool = true,
         enhanceFontPicker: Bool = false,
         enhanceUi3Toolbar: Bool = false
@@ -66,6 +68,7 @@ struct AppConfig: Codable, Equatable {
         self.upstreamEnabled = upstreamEnabled
         self.upstream = upstream
         self.fastDirectEnabled = fastDirectEnabled
+        self.launchAtLogin = launchAtLogin
         self.enhancePluginSearch = enhancePluginSearch
         self.enhanceFontPicker = enhanceFontPicker
         self.enhanceUi3Toolbar = enhanceUi3Toolbar
@@ -78,6 +81,7 @@ struct AppConfig: Codable, Equatable {
         upstreamEnabled = try c.decodeIfPresent(Bool.self, forKey: .upstreamEnabled) ?? false
         upstream = try c.decodeIfPresent(String.self, forKey: .upstream) ?? ""
         fastDirectEnabled = try c.decodeIfPresent(Bool.self, forKey: .fastDirectEnabled) ?? true
+        launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
         enhancePluginSearch = try c.decodeIfPresent(Bool.self, forKey: .enhancePluginSearch) ?? true
         enhanceFontPicker = try c.decodeIfPresent(Bool.self, forKey: .enhanceFontPicker) ?? false
         enhanceUi3Toolbar = try c.decodeIfPresent(Bool.self, forKey: .enhanceUi3Toolbar) ?? false

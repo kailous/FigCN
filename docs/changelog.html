@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigCN 更新日志 — 最新版本 v3.0.2 下载与功能迭代记录</title>
-  <meta name="description" content="查看 FigCN（Figma 中文汉化与智能加速助手）完整版本更新日志：v3.0.2 修复 Figma 126+ 编辑器 WebSocket 空白加载、升级双向 HTTP/2 连接池提速，并新增日志一键复制与客户端自动更新。" />
+  <title>FigCN 更新日志 — 最新版本 v3.0.3 下载与功能迭代记录</title>
+  <meta name="description" content="查看 FigCN（Figma 中文汉化与智能加速助手）完整版本更新日志：v3.0.3 新增 macOS/Windows 开机自启动，并升级中文字体中文/拼音搜索候选体验。" />
   <meta name="keywords" content="FigCN 更新日志,FigCN 3.0,FigCN 下载,Figma 汉化最新版本,Figma 智能加速,Figma 中文搜插件,Figma UI3" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
@@ -24,7 +24,7 @@
   <meta property="og:site_name" content="FigCN" />
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/changelog.html" />
-  <meta property="og:title" content="FigCN 更新日志 — v3.0.2 HTTP/2 极速连接池 + 自动更新" />
+  <meta property="og:title" content="FigCN 更新日志 — v3.0.3 开机自启动 + 中文字体搜索升级" />
   <meta property="og:description" content="记录 FigCN 从原生 2.0 架构重构到 3.0 智能双路加速与效率增强模块的每一次演进。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
@@ -224,11 +224,30 @@
       </div>
 
       <div class="release-list">
-        <article class="release-card latest" id="v3.0.2">
+        <article class="release-card latest" id="v3.0.3">
+          <div class="release-head">
+            <div class="release-ver">
+              <h2>v3.0.3</h2>
+              <span class="badge-latest">最新版</span>
+            </div>
+            <time class="release-date" datetime="2026-12-23">2026-12-23</time>
+          </div>
+          <ul>
+            <li><strong>双端原生开机自启动</strong>：macOS 采用原生 <code>SMAppService</code> 登录项（并支持 LaunchAgent 自动回退），Windows 写入当前用户启动项 <code>HKCU\...\Run</code>（免管理员权限，开机静默驻留托盘），开机后自动开启汉化代理。</li>
+            <li><strong>中文字体搜索全面升级（整合至「中文字体」）</strong>：在 Figma 字体选择器输入中文（如「思源」「苹方」「得意黑」）或拼音/首字母（如 <code>dyh</code>、<code>wryh</code>、<code>syht</code>）时，在搜索框下方实时弹出中英对照候选列表，支持 <code>↑↓</code> 方向键、回车或点击精准定位字体；新增 60+ 常用中文字体拼音索引。</li>
+            <li><strong>增强规则智能合并</strong>：内置最新规则与本地/远程缓存按 <code>updated_at</code> 深度合并，避免旧缓存覆盖新版词典规则。</li>
+          </ul>
+          <div class="release-links">
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v3.0.3/FigCN-mac-arm64.zip" download>下载 macOS 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v3.0.3/FigCN-win-x64.zip" download>下载 Windows 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/tag/v3.0.3" target="_blank" rel="noopener noreferrer">查看 Release 说明 →</a>
+          </div>
+        </article>
+
+        <article class="release-card" id="v3.0.2">
           <div class="release-head">
             <div class="release-ver">
               <h2>v3.0.2</h2>
-              <span class="badge-latest">最新版</span>
             </div>
             <time class="release-date" datetime="2026-12-21">2026-12-21</time>
           </div>

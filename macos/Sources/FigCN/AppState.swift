@@ -25,7 +25,7 @@ final class AppState: ObservableObject {
     @Published var updateProgressText: String?
 
     var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.0.2"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.0.3"
     }
 
     private let coreManager = CoreProcessManager()
@@ -52,11 +52,51 @@ final class AppState: ObservableObject {
 
     init() {
         loadConfig()
+        config.launchAtLogin = LaunchAtLoginManager.isEnabled
         loadCachedSpeedSummary()
         checkLeftoverBackupOnLaunch()
         startProxyWatcher()
         startFigmaActivationWatcher()
         startPeriodicUpdateChecks()
+        autoStartProxyIfNeeded()
+    }
+
+    private func autoStartProxyIfNeeded() {
+        let isAutoStartArg = ProcessInfo.processInfo.arguments.contains("--autostart")
+        let isFreshBootLogin = config.launchAtLogin && ProcessInfo.processInfo.systemUptime < 180
+        guard (isAutoStartArg || isFreshBootLogin), caInstalled, !hasLeftoverBackup else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+            guard let self, self.phase == .idle else { return }
+            self.appendLog("[自启动] 已随系统开机启动，正在自动开启汉化代理…")
+            self.startProxy()
+        }
+    }
+
+    func toggleLaunchAtLogin(_ enabled: Bool) {
+        do {
+            let result = try LaunchAtLoginManager.setEnabled(enabled)
+            config.launchAtLogin = enabled
+            saveConfig()
+            switch result {
+            case .enabled:
+                appendLog("[自启动] 已开启开机自启动（macOS 登录项）。")
+                showFeedback(.success, "已开启开机自启动")
+            case .requiresApproval:
+                appendLog("[自启动] 已注册登录项，需在「系统设置 → 通用 → 登录项」中允许 FigCN。")
+                showFeedback(.info, "请在系统设置 → 登录项中允许 FigCN 自启动")
+                LaunchAtLoginManager.openSystemLoginItemsSettings()
+            case .enabledViaLaunchAgent:
+                appendLog("[自启动] 已开启开机自启动（用户级 LaunchAgent）。")
+                showFeedback(.success, "已开启开机自启动")
+            case .disabled:
+                appendLog("[自启动] 已关闭开机自启动。")
+                showFeedback(.info, "已关闭开机自启动")
+            }
+        } catch {
+            config.launchAtLogin = LaunchAtLoginManager.isEnabled
+            appendLog("[自启动] 设置失败：\(error.localizedDescription)")
+            showFeedback(.error, "开机自启动设置失败：\(error.localizedDescription)")
+        }
     }
 
     private func loadCachedSpeedSummary() {

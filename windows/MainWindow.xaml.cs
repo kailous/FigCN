@@ -121,7 +121,7 @@ public partial class MainWindow : Window
     private string? _availableUpdateVersion;
     private string _availableUpdateUrl = "https://figcn.rainforest.org.cn/";
     private string? _availablePackageUrl;
-    private string _currentVersion = "3.0.2";
+    private string _currentVersion = "3.0.3";
     private bool _proxyHijacked;
     private bool _hijackMutedForCurrentSession;
     private DateTime? _hijackPendingSince;
@@ -202,6 +202,9 @@ public partial class MainWindow : Window
         EnhancePluginSearchCheck.IsChecked = _config.EnhancePluginSearch;
         EnhanceFontPickerCheck.IsChecked = _config.EnhanceFontPicker;
         EnhanceUi3ToolbarCheck.IsChecked = _config.EnhanceUi3Toolbar;
+        var autoStartOn = AutoStartManager.IsEnabled();
+        AutoStartCheck.IsChecked = autoStartOn;
+        AutoStartHint.Visibility = autoStartOn ? Visibility.Visible : Visibility.Collapsed;
         UpdateInputEnabledState();
         _isLoadingConfig = false;
     }
@@ -483,6 +486,39 @@ public partial class MainWindow : Window
     }
 
     private void OnConfigInputChanged(object sender, RoutedEventArgs e) => SaveConfig();
+
+    private void OnAutoStartToggleChanged(object sender, RoutedEventArgs e)
+    {
+        if (_isLoadingConfig) return;
+        var enabled = AutoStartCheck.IsChecked == true;
+        try
+        {
+            AutoStartManager.SetEnabled(enabled);
+            AutoStartHint.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+            AppendLog(enabled ? "[自启动] 已开启开机自启动（Windows 当前用户启动项）。" : "[自启动] 已关闭开机自启动。");
+            ShowFeedback(enabled ? FeedbackTone.Success : FeedbackTone.Info, enabled ? "已开启开机自启动" : "已关闭开机自启动");
+        }
+        catch (Exception ex)
+        {
+            _isLoadingConfig = true;
+            AutoStartCheck.IsChecked = AutoStartManager.IsEnabled();
+            _isLoadingConfig = false;
+            AppendLog($"[自启动] 设置失败: {ex.Message}");
+            ShowFeedback(FeedbackTone.Error, $"开机自启动设置失败：{ex.Message}");
+        }
+    }
+
+    public void TriggerAutoStartIfReady()
+    {
+        Dispatcher.InvokeAsync(async () =>
+        {
+            await Task.Delay(1000);
+            if (_isRunning || _isBusy) return;
+            if (!CertAndCacheManager.IsCATrusted() || SystemProxyManager.HasBackupFile) return;
+            AppendLog("[自启动] 已随 Windows 开机启动，正在自动开启汉化代理...");
+            StartProxy();
+        });
+    }
 
     private void OnFastDirectToggleChanged(object sender, RoutedEventArgs e)
     {

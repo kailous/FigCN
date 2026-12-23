@@ -235,11 +235,26 @@ impl EnhanceEngine {
     }
 
     fn compile_rules(raw: &str) -> Result<LoadedRules> {
-        let val: serde_json::Value =
+        let parsed: serde_json::Value =
             serde_json::from_str(raw).context("增强规则 JSON 解析失败")?;
-        if val.get("schema_version").is_none() {
+        if parsed.get("schema_version").is_none() {
             bail!("增强规则缺少 schema_version 字段");
         }
+        // 以内置最新规则为底、叠加外部规则；若外部规则 updated_at 更旧，则只补充缺失字段，防止旧缓存覆盖新功能规则
+        let val = if let Ok(mut builtin) = serde_json::from_str::<serde_json::Value>(DEFAULT_RULES_JSON) {
+            let builtin_date = builtin.get("updated_at").and_then(|v| v.as_str()).unwrap_or("");
+            let remote_date = parsed.get("updated_at").and_then(|v| v.as_str()).unwrap_or("");
+            if remote_date >= builtin_date {
+                merge_json_values(&mut builtin, &parsed);
+                builtin
+            } else {
+                let mut merged = parsed;
+                merge_json_values(&mut merged, &builtin);
+                merged
+            }
+        } else {
+            parsed
+        };
         let ps_cfg: PluginSearchConfig = val
             .get("plugin_search")
             .cloned()
@@ -323,6 +338,24 @@ impl EnhanceEngine {
         }
 
         bail!("https://{host}{path} 重定向次数过多");
+    }
+}
+
+fn merge_json_values(base: &mut serde_json::Value, overlay: &serde_json::Value) {
+    match (base, overlay) {
+        (serde_json::Value::Object(base_map), serde_json::Value::Object(overlay_map)) => {
+            for (k, v) in overlay_map {
+                match base_map.get_mut(k) {
+                    Some(existing) => merge_json_values(existing, v),
+                    None => {
+                        base_map.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+        }
+        (base_slot, overlay_val) => {
+            *base_slot = overlay_val.clone();
+        }
     }
 }
 

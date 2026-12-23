@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Windows;
 using Forms = System.Windows.Forms;
@@ -27,7 +28,16 @@ public partial class App : System.Windows.Application
 
         _mainWindow = new MainWindow();
         SetupTrayIcon();
-        _mainWindow.Show();
+
+        var isAutoStart = e.Args.Any(a => a.Equals("--autostart", StringComparison.OrdinalIgnoreCase));
+        if (isAutoStart)
+        {
+            _mainWindow.TriggerAutoStartIfReady();
+        }
+        else
+        {
+            _mainWindow.Show();
+        }
     }
 
     private void SetupTrayIcon()
