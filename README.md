@@ -1,8 +1,26 @@
 # FigCN — 开源 Figma 中文汉化与智能加速助手（macOS / Windows）
 
-**FigCN** 是一款免费开源的 **Figma 汉化与加速工具**，支持 **macOS 13+** 与 **Windows 10/11**。它通过轻量级本地选择性代理（Rust 内核 `figcn-core`）实时替换 Figma 语言包，**无需修改官方客户端安装包，也无需安装浏览器扩展**，可让 100% 官方原版 Figma 桌面端与网页版随官方版本自动同步保持最新中文界面。
+**FigCN** 是一款**永久免费开源**的 **Figma 官方桌面客户端中文汉化与智能加速工具**，支持 **macOS 13+** 与 **Windows 10/11**。区别于仅支持网页版的浏览器插件（如 FigmaCN / FigmaEX），FigCN 通过轻量级本地选择性代理（Rust 内核 `figcn-core`）实时替换语言包，**零修改 Figma 官方安装包**，让 100% 官方原版桌面端与网页版随官方版本自动保持最新中文界面，并依托自动化汉化工作流快速同步最新词条。
 
-> 🌐 **官网与下载**：[https://figcn.rainforest.org.cn/](https://figcn.rainforest.org.cn/) · 💬 [社区论坛与反馈](https://figcn.rainforest.org.cn/community.html) · ⚖️ [汉化方案对比](https://figcn.rainforest.org.cn/compare.html) · 📖 [使用帮助](https://figcn.rainforest.org.cn/help.html) · 📦 [GitHub Releases](https://github.com/kailous/FigCN/releases/latest)
+> ⭐ 如果 FigCN 帮到了你，欢迎点一下右上角 **Star** 支持开源维护！
+
+### 立即免费下载（最新版）
+
+| 平台 | 直接下载 | 说明 |
+| :--- | :--- | :--- |
+| **macOS（Apple Silicon / macOS 13+）** | **[直接下载 FigCN-mac-arm64.zip](https://github.com/kailous/FigCN/releases/latest/download/FigCN-mac-arm64.zip)** | 原生 SwiftUI 菜单栏应用，约 4.9 MB，支持客户端自动更新 |
+| **Windows（Windows 10 / 11 测试版）** | **[直接下载 FigCN-win-x64.zip](https://github.com/kailous/FigCN/releases/latest/download/FigCN-win-x64.zip)** | 原生 C# WPF 托盘应用（早期测试版，欢迎在社区或 Issues 反馈） |
+
+> 🌐 [官网主页](https://figcn.rainforest.org.cn/) · 📦 [全部历史版本 (Releases)](https://github.com/kailous/FigCN/releases/latest) · 💬 [社区论坛与漏译反馈](https://figcn.rainforest.org.cn/community.html) · ⚖️ [汉化方案对比](https://figcn.rainforest.org.cn/compare.html) · 📖 [使用帮助与排查](https://figcn.rainforest.org.cn/help.html)
+
+![FigCN 汉化后的 Figma 官方桌面客户端全中文界面](docs/preview.png)
+
+## 3 步快速上手（一分钟开启中文界面）
+
+1. **下载安装**：点击上方对应系统链接直接下载安装包（先确保已安装 Figma 官方最新版桌面端）。
+   - *macOS 首次打开若提示「已损坏」或「无法验证开发者」*：因个人免费开源项目未购苹果商业签名，将 `FigCN.app` 拖入「应用程序」后，在终端执行 `xattr -cr /Applications/FigCN.app` 即可正常打开。
+2. **安装证书并启动**：打开 FigCN 点击 **「安装证书」** 完成首次本地信任授权；若同时使用其他代理工具，勾选 **「使用上游代理」** 并点击 **「侦测」**，随后点击启动。
+3. **清理缓存并重启 Figma**：完全退出 Figma（macOS 按 `Cmd + Q`，Windows 从右下角托盘彻底退出），在 FigCN 点击 **「清理 Figma 缓存」**，重新打开 Figma 即可看到完整中文界面。
 
 ## 常见 Figma 汉化方案客观对比
 
@@ -11,16 +29,10 @@
 | **支持端** | 官方桌面客户端 + 网页版 | 仅浏览器网页版 | 仅桌面客户端 |
 | **是否修改官方安装包** | 否（100% 官方原版） | 否（运行在浏览器内） | 是（基于旧版客户端修改打包） |
 | **跟进官方桌面端更新** | 自动同步，支持官方全部性能与功能更新 | 随网页版自动更新 | 无法直接跟进，偶发「版本太低」强制更新提示 |
+| **语言包更新速度** | 自动化汉化工作流，免重装云端热更新 | 随扩展商店更新 | 需等待作者重新打包并手动重装 |
 | **安装包体积** | macOS 约 4.9 MB（原生 SwiftUI）/ Windows 原生 WPF | 浏览器插件 | 完整客户端体积（数百 MB） |
 | **附加功能** | 双向 HTTP/2 极速连接池、免改 hosts 双路智能加速、中文字体气泡与收藏、中文搜插件、UI3 快捷栏、自动更新 | FigmaEX 等提供非常丰富的网页端增强功能 | 以汉化为主 |
 | **适用场景** | 主要使用 **Figma 官方桌面端** 的设计师 | 习惯在 Chrome / Edge **网页端** 使用 Figma | 临时应急使用 |
-
-## 快速上手（3 步开启中文界面）
-
-1. **下载安装**：前往 [官网](https://figcn.rainforest.org.cn/) 或 [Releases](https://github.com/kailous/FigCN/releases/latest) 下载 macOS / Windows 版本。
-   - *macOS 首次打开若提示「已损坏」或「无法验证开发者」*：将 `FigCN.app` 拖入「应用程序」后，在终端运行 `xattr -cr /Applications/FigCN.app` 即可。
-2. **安装证书并启动**：打开 FigCN 点击「安装证书」完成本地信任授权；若同时使用 Clash / Surge / v2rayN 等代理软件，勾选「使用上游代理」并点击「侦测」，随后点击启动。
-3. **清理缓存并重启 Figma**：完全退出 Figma（macOS 按 `Cmd + Q`，Windows 从托盘彻底退出），在 FigCN 点击「清理 Figma 缓存」，重新打开 Figma 即可看到全中文界面。
 
 ## 特性亮点
 
