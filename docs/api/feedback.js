@@ -69,7 +69,7 @@ function checkAdmin(req) {
   return crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(secret));
 }
 
-const VALID_CATEGORIES = ["review", "bug", "feature", "help", "chat"];
+const VALID_CATEGORIES = ["review", "bug", "feature", "help", "news", "chat"];
 const VALID_PLATFORMS = ["macOS", "Windows", "网页版"];
 const VALID_STATUSES = ["open", "resolved", "planned", "announcement"];
 
@@ -222,8 +222,15 @@ export default async function handler(req, res) {
       }
 
       // Admin moderation actions
-      if (action === "admin_pin" || action === "admin_status" || action === "admin_cover" || action === "admin_delete_post" || action === "admin_delete_reply") {
+      if (action === "admin_pin" || action === "admin_status" || action === "admin_cover" || action === "admin_category" || action === "admin_delete_post" || action === "admin_delete_reply") {
         if (!isAdmin) return res.status(403).json({ error: "需要管理员权限" });
+
+        if (action === "admin_category") {
+          const postId = Number(body.postId);
+          const category = VALID_CATEGORIES.includes(body.category) ? body.category : "chat";
+          const [u] = await sql`UPDATE figcn_feedback SET category = ${category} WHERE id = ${postId} RETURNING id, category`;
+          return res.status(200).json({ ok: true, post: u });
+        }
 
         if (action === "admin_cover") {
           const postId = Number(body.postId);

@@ -341,6 +341,7 @@
     .t-badge.cat-bug { background: rgba(244, 63, 94, 0.13); border-color: rgba(244, 63, 94, 0.38); color: #fda4af; }
     .t-badge.cat-feature { background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.34); color: #7dd3fc; }
     .t-badge.cat-help { background: rgba(251, 146, 60, 0.13); border-color: rgba(251, 146, 60, 0.36); color: #fdba74; }
+    .t-badge.cat-news { background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.42); color: #6ee7b7; }
     .t-badge.cat-chat { background: rgba(167, 139, 250, 0.13); border-color: rgba(167, 139, 250, 0.34); color: #ddd6fe; }
 
     .thread-title {
@@ -879,6 +880,7 @@
         <aside class="forum-side">
           <nav class="side-nav" id="sideNav" aria-label="论坛板块">
             <button type="button" class="side-item active" data-filter="all"><span>📋 全部帖子</span><span class="side-count" data-cnt="all">0</span></button>
+            <button type="button" class="side-item" data-filter="news"><span>📰 官方动态</span><span class="side-count" data-cnt="news">0</span></button>
             <button type="button" class="side-item" data-filter="bug"><span>🐞 Bug 反馈</span><span class="side-count" data-cnt="bug">0</span></button>
             <button type="button" class="side-item" data-filter="feature"><span>💡 功能建议</span><span class="side-count" data-cnt="feature">0</span></button>
             <button type="button" class="side-item" data-filter="help"><span>🙋 问题求助</span><span class="side-count" data-cnt="help">0</span></button>
@@ -964,6 +966,7 @@
           <button type="button" class="forum-cat-btn" data-cat="bug">🐞 Bug 反馈</button>
           <button type="button" class="forum-cat-btn" data-cat="feature">💡 功能建议</button>
           <button type="button" class="forum-cat-btn" data-cat="help">🙋 问题求助</button>
+          <button type="button" class="forum-cat-btn" data-cat="news">📰 官方动态</button>
           <button type="button" class="forum-cat-btn" data-cat="chat">💬 经验交流</button>
         </div>
       </div>
@@ -1041,6 +1044,6 @@
     </span>
   </footer>
 
-  <script src="./community.js?v=316" defer></script>
+  <script src="./community.js?v=317" defer></script>
 </body>
 </html>

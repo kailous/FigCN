@@ -3,6 +3,7 @@ import { neon } from "@neondatabase/serverless";
 const SITE = "https://figcn.rainforest.org.cn";
 
 const CAT_LABELS = {
+  news: "官方动态",
   bug: "Bug 反馈",
   feature: "功能建议",
   help: "问题求助",
