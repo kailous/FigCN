@@ -222,8 +222,20 @@ export default async function handler(req, res) {
       }
 
       // Admin moderation actions
-      if (action === "admin_pin" || action === "admin_status" || action === "admin_cover" || action === "admin_category" || action === "admin_delete_post" || action === "admin_delete_reply") {
+      if (action === "admin_pin" || action === "admin_status" || action === "admin_cover" || action === "admin_category" || action === "admin_edit_post" || action === "admin_delete_post" || action === "admin_delete_reply") {
         if (!isAdmin) return res.status(403).json({ error: "需要管理员权限" });
+
+        if (action === "admin_edit_post") {
+          const postId = Number(body.postId);
+          const nextContent = String(body.content || "").trim();
+          const nextTitle = body.title !== undefined ? String(body.title || "").trim().slice(0, 80) : null;
+          if (!Number.isInteger(postId) || postId <= 0) return res.status(400).json({ error: "无效的帖子 ID" });
+          if (nextContent.length < 2 || nextContent.length > 1500) return res.status(400).json({ error: "帖子内容需在 2 到 1500 字之间" });
+          const [u] = nextTitle !== null
+            ? await sql`UPDATE figcn_feedback SET title = ${nextTitle}, content = ${nextContent} WHERE id = ${postId} RETURNING id, title`
+            : await sql`UPDATE figcn_feedback SET content = ${nextContent} WHERE id = ${postId} RETURNING id, title`;
+          return res.status(200).json({ ok: true, post: u });
+        }
 
         if (action === "admin_category") {
           const postId = Number(body.postId);
