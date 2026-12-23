@@ -223,6 +223,133 @@
       font-weight: 600;
     }
 
+    .sub-delta {
+      font-size: 11.5px;
+      color: #6ee7b7;
+      margin-left: 4px;
+      font-weight: 500;
+    }
+
+    .kpi-grid-sub {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 900px) {
+      .kpi-grid-sub { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 520px) {
+      .kpi-grid-sub { grid-template-columns: 1fr; }
+    }
+
+    .kpi-mini {
+      padding: 15px 18px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border);
+    }
+
+    .kpi-mini-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .kpi-mini-value {
+      font-size: 21px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+
+    .kpi-mini-sub {
+      margin-top: 5px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .insight-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 960px) {
+      .insight-grid { grid-template-columns: 1fr; }
+    }
+
+    .bar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .bar-row-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 5px;
+    }
+
+    .bar-row-label { color: #e2e8f0; }
+    .bar-row-val {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      font-size: 12.5px;
+    }
+
+    .bar-track {
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    .rel-share-track {
+      width: 66px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    .rel-share-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+      border-radius: 999px;
+    }
+
+    .legend-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+
     .notice-bar {
       margin-bottom: 20px;
       padding: 12px 16px;
@@ -260,6 +387,7 @@
       </div>
       <div class="stats-head-actions">
         <span class="sync-time" id="syncTime">正在拉取快照…</span>
+        <button type="button" class="btn" id="exportBtn">📥 导出报告</button>
         <button type="button" class="btn btn-white" id="refreshBtn">🔄 立即刷新快照</button>
       </div>
     </div>
@@ -292,6 +420,29 @@
       </div>
     </div>
 
+    <div class="kpi-grid-sub">
+      <div class="kpi-mini">
+        <div class="kpi-mini-label">近 7 日日均下载 · 历史峰值</div>
+        <div class="kpi-mini-value" id="kpiAvg7d">—</div>
+        <div class="kpi-mini-sub" id="kpiPeak">峰值 —</div>
+      </div>
+      <div class="kpi-mini">
+        <div class="kpi-mini-label">Star 转化率 · GitHub Issues</div>
+        <div class="kpi-mini-value" id="kpiStarRate">—</div>
+        <div class="kpi-mini-sub" id="kpiIssues">Open Issues —</div>
+      </div>
+      <div class="kpi-mini">
+        <div class="kpi-mini-label">官网访问 PV（近 7 日 / 今日）</div>
+        <div class="kpi-mini-value" id="kpiSitePv">—</div>
+        <div class="kpi-mini-sub" id="kpiSiteConv">下载点击转化 —</div>
+      </div>
+      <div class="kpi-mini">
+        <div class="kpi-mini-label">社区健康度（评分 · Bug）</div>
+        <div class="kpi-mini-value" id="kpiCommHealth">—</div>
+        <div class="kpi-mini-sub" id="kpiCommMeta">回复 / 浏览 —</div>
+      </div>
+    </div>
+
     <div class="chart-grid">
       <section class="panel" aria-label="下载量趋势图">
         <div class="panel-head">
@@ -299,6 +450,7 @@
           <div class="seg-tabs" role="tablist">
             <button type="button" class="seg-btn active" data-mode="total">累计曲线</button>
             <button type="button" class="seg-btn" data-mode="delta">每日新增</button>
+            <button type="button" class="seg-btn" data-mode="split">双端日增</button>
           </div>
         </div>
         <div class="chart-box" id="dlChart"></div>
@@ -309,6 +461,36 @@
           <h2>GitHub Star 增长曲线</h2>
         </div>
         <div class="chart-box" id="starChart"></div>
+      </section>
+    </div>
+
+    <div class="insight-grid">
+      <section class="panel" aria-label="官网点击转化漏斗">
+        <div class="panel-head">
+          <h2>官网转化漏斗（近 7 日）</h2>
+          <span class="legend-row" id="funnelTodayTag">今日 PV 0</span>
+        </div>
+        <div class="bar-list" id="funnelList">
+          <div style="color: var(--muted); font-size: 13px;">正在加载…</div>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="官网来源渠道分布">
+        <div class="panel-head">
+          <h2>来源渠道（自动识别 · 近 7 日）</h2>
+        </div>
+        <div class="bar-list" id="referrerList">
+          <div style="color: var(--muted); font-size: 13px;">正在加载…</div>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="社区帖子分类分布">
+        <div class="panel-head">
+          <h2>社区内容分类分布</h2>
+        </div>
+        <div class="bar-list" id="communityCatList">
+          <div style="color: var(--muted); font-size: 13px;">正在加载…</div>
+        </div>
       </section>
     </div>
 
@@ -348,12 +530,14 @@
                 <th>版本</th>
                 <th>发布日期</th>
                 <th>合计</th>
+                <th>占比</th>
+                <th>日均</th>
                 <th>macOS</th>
                 <th>Windows</th>
               </tr>
             </thead>
             <tbody id="releaseTbody">
-              <tr><td colspan="5" style="color: var(--muted);">正在加载…</td></tr>
+              <tr><td colspan="7" style="color: var(--muted);">正在加载…</td></tr>
             </tbody>
           </table>
         </div>
@@ -370,6 +554,6 @@
     </span>
   </footer>
 
-  <script src="./stats.js?v=100" defer></script>
+  <script src="./stats.js?v=101" defer></script>
 </body>
 </html>

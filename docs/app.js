@@ -978,3 +978,45 @@ document.querySelectorAll(".cmd-copy-btn").forEach((btn) => {
     if (e.key === "Escape" && !modal.hidden) closeWechatModal();
   });
 })();
+
+// 轻量无 Cookie 官网事件与来源统计（不依赖 URL 参数，自动通过 referrer 归类）
+(() => {
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") return;
+
+  function sendTrack(event, extra) {
+    const payload = JSON.stringify(Object.assign({ event }, extra || {}));
+    try {
+      if (navigator.sendBeacon) {
+        const blob = new Blob([payload], { type: "application/json" });
+        navigator.sendBeacon("/api/track", blob);
+        return;
+      }
+    } catch {}
+    fetch("/api/track", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload,
+      keepalive: true,
+    }).catch(() => {});
+  }
+
+  try {
+    if (!sessionStorage.getItem("figcn_pv_sent")) {
+      sessionStorage.setItem("figcn_pv_sent", "1");
+      sendTrack("pv", { referrer: document.referrer || "" });
+    }
+  } catch {
+    sendTrack("pv", { referrer: document.referrer || "" });
+  }
+
+  document.getElementById("macDownloadBtn")?.addEventListener("click", () => sendTrack("dl_mac"));
+  document.getElementById("winModalConfirm")?.addEventListener("click", () => sendTrack("dl_win"));
+  document.querySelectorAll("[data-open-wechat]").forEach((el) => {
+    el.addEventListener("click", () => sendTrack("open_wechat"));
+  });
+  document.getElementById("navStarBtn")?.addEventListener("click", () => sendTrack("click_star"));
+  document.getElementById("starToastCta")?.addEventListener("click", () => sendTrack("click_star"));
+  document.querySelectorAll('a[href*="community.html"]').forEach((el) => {
+    el.addEventListener("click", () => sendTrack("click_community"));
+  });
+})();
