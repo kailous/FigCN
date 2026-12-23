@@ -29,21 +29,111 @@ function escJsonLd(obj) {
   return JSON.stringify(obj).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
 }
 
+function renderInlineMd(raw) {
+  let s = escHtml(raw);
+  const codes = [];
+  s = s.replace(/`([^`\n]+)`/g, (_, c) => {
+    codes.push(`<code>${c}</code>`);
+    return `\u0000CODE${codes.length - 1}\u0000`;
+  });
+  s = s.replace(/!\[([^\]]*)\]\(((?:https:\/\/|\/img\/)[^\s"'<>)]+)\)/g, (_, alt, url) =>
+    `<figure class="ssr-inline-img"><img src="${url}" alt="${alt || "帖子插图"}" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></figure>`
+  );
+  s = s.replace(/\[([^\]]+)\]\((https:\/\/[^\s"'<>)]+)\)/g, (_, label, url) =>
+    `<a href="${url}" target="_blank" rel="noopener noreferrer nofollow">${label}</a>`
+  );
+  s = s.replace(/(^|[\s(>：:])(https:\/\/[^\s<)"']+)/g, (_, pre, url) =>
+    `${pre}<a href="${url}" target="_blank" rel="noopener noreferrer nofollow">${url}</a>`
+  );
+  s = s.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/\u0000CODE(\d+)\u0000/g, (_, i) => codes[Number(i)] || "");
+  return s;
+}
+
 function renderSsrBody(text) {
-  const src = String(text || "");
-  const re = /!\[([^\]]*)\]\(((?:https:\/\/|\/img\/)[^\s"'<>)]+)\)/g;
-  let out = "";
-  let last = 0;
-  let m;
-  while ((m = re.exec(src)) !== null) {
-    if (m.index > last) out += escHtml(src.slice(last, m.index));
-    const alt = escHtml(m[1] || "帖子插图");
-    const url = escHtml(m[2]);
-    out += `<figure class="ssr-inline-img"><img src="${url}" alt="${alt}" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></figure>`;
-    last = re.lastIndex;
+  const lines = String(text || "").replace(/\r\n/g, "\n").split("\n");
+  const out = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const trimmed = lines[i].trim();
+    if (!trimmed) { i += 1; continue; }
+
+    if (trimmed.startsWith("```")) {
+      const codeLines = [];
+      i += 1;
+      while (i < lines.length && !lines[i].trim().startsWith("```")) {
+        codeLines.push(escHtml(lines[i]));
+        i += 1;
+      }
+      i += 1;
+      out.push(`<pre><code>${codeLines.join("\n")}</code></pre>`);
+      continue;
+    }
+
+    if (/^[-*_]{3,}$/.test(trimmed)) { out.push("<hr />"); i += 1; continue; }
+
+    const hm = /^(#{1,3})\s+(.+)$/.exec(trimmed);
+    if (hm) {
+      const lvl = hm[1].length <= 2 ? "h2" : "h3";
+      out.push(`<${lvl}>${renderInlineMd(hm[2])}</${lvl}>`);
+      i += 1;
+      continue;
+    }
+    if (/^[一二三四五六七八九十]+、.{2,50}$/.test(trimmed)) {
+      out.push(`<h2>${renderInlineMd(trimmed)}</h2>`);
+      i += 1;
+      continue;
+    }
+
+    if (trimmed.startsWith(">")) {
+      const qLines = [];
+      while (i < lines.length && lines[i].trim().startsWith(">")) {
+        qLines.push(renderInlineMd(lines[i].trim().replace(/^>\s?/, "")));
+        i += 1;
+      }
+      out.push(`<blockquote>${qLines.join("<br />")}</blockquote>`);
+      continue;
+    }
+
+    if (/^[-*•]\s+/.test(trimmed)) {
+      const items = [];
+      while (i < lines.length && /^[-*•]\s+/.test(lines[i].trim())) {
+        items.push(`<li>${renderInlineMd(lines[i].trim().replace(/^[-*•]\s+/, ""))}</li>`);
+        i += 1;
+      }
+      out.push(`<ul>${items.join("")}</ul>`);
+      continue;
+    }
+
+    if (/^\d+\.\s+/.test(trimmed)) {
+      const items = [];
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+        items.push(`<li>${renderInlineMd(lines[i].trim().replace(/^\d+\.\s+/, ""))}</li>`);
+        i += 1;
+      }
+      out.push(`<ol>${items.join("")}</ol>`);
+      continue;
+    }
+
+    if (/^!\[([^\]]*)\]\(((?:https:\/\/|\/img\/)[^\s"'<>)]+)\)$/.test(trimmed)) {
+      out.push(renderInlineMd(trimmed));
+      i += 1;
+      continue;
+    }
+
+    const pLines = [];
+    while (
+      i < lines.length &&
+      lines[i].trim() !== "" &&
+      !/^(```|#{1,3}\s|>|[-*•]\s|\d+\.\s|[-*_]{3,}$|[一二三四五六七八九十]+、.{2,50}$)/.test(lines[i].trim())
+    ) {
+      pLines.push(renderInlineMd(lines[i].trim()));
+      i += 1;
+    }
+    out.push(`<p>${pLines.join("<br />")}</p>`);
   }
-  if (last < src.length) out += escHtml(src.slice(last));
-  return out;
+  return out.join("\n");
 }
 
 function formatDateCN(iso) {
@@ -333,7 +423,21 @@ export default async function handler(req, res) {
     .ssr-cover img { width: 100%; max-height: 460px; object-fit: cover; display: block; }
     .ssr-inline-img { margin: 14px 0; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: rgba(255,255,255,0.03); }
     .ssr-inline-img img { max-width: 100%; max-height: 520px; width: auto; height: auto; display: block; }
-    .ssr-body { margin-top: 20px; font-size: 15.5px; line-height: 1.85; color: #e2e8f0; white-space: pre-wrap; word-break: break-word; }
+    .ssr-body { margin-top: 22px; font-size: 15.5px; line-height: 1.85; color: #cbd5e1; word-break: break-word; }
+    .ssr-body > :first-child { margin-top: 0; }
+    .ssr-body > :last-child { margin-bottom: 0; }
+    .ssr-body h2 { font-size: 19.5px; font-weight: 700; color: #f8fafc; margin: 26px 0 12px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.08); line-height: 1.4; }
+    .ssr-body h3 { font-size: 16.8px; font-weight: 700; color: #f1f5f9; margin: 20px 0 8px; line-height: 1.45; }
+    .ssr-body p { margin: 0 0 13px; color: #cbd5e1; }
+    .ssr-body strong { color: #f8fafc; font-weight: 600; }
+    .ssr-body ul, .ssr-body ol { margin: 6px 0 14px; padding-left: 22px; }
+    .ssr-body li { margin-bottom: 7px; line-height: 1.78; color: #cbd5e1; }
+    .ssr-body blockquote { margin: 14px 0; padding: 10px 16px; border-left: 3px solid #38bdf8; background: rgba(56,189,248,0.06); border-radius: 0 12px 12px 0; font-size: 14.5px; }
+    .ssr-body code { font-family: ui-monospace, Menlo, monospace; font-size: 13.5px; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,0.08); color: #7dd3fc; }
+    .ssr-body pre { margin: 14px 0; padding: 14px 16px; border-radius: 12px; background: rgba(0,0,0,0.42); border: 1px solid rgba(255,255,255,0.09); overflow-x: auto; }
+    .ssr-body pre code { background: transparent; padding: 0; color: #e2e8f0; }
+    .ssr-body hr { border: 0; border-top: 1px solid rgba(255,255,255,0.08); margin: 20px 0; }
+    .ssr-body a { color: #7dd3fc; text-decoration: none; border-bottom: 1px solid rgba(125,211,252,0.35); }
     .ssr-actions {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
       gap: 12px; margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border);

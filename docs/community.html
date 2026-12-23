@@ -519,14 +519,110 @@
     }
 
     .detail-body {
-      font-size: 15.2px;
-      line-height: 1.8;
-      color: #e2e8f0;
-      white-space: pre-wrap;
+      font-size: 15.5px;
+      line-height: 1.85;
+      color: #cbd5e1;
       word-break: break-word;
-      padding: 14px 0;
+      padding: 16px 0;
       border-top: 1px solid rgba(255, 255, 255, 0.07);
       border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .md-prose > :first-child { margin-top: 0; }
+    .md-prose > :last-child { margin-bottom: 0; }
+
+    .md-prose h2 {
+      font-size: 19.5px;
+      font-weight: 700;
+      color: #f8fafc;
+      letter-spacing: -0.015em;
+      line-height: 1.4;
+      margin: 26px 0 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .md-prose h3 {
+      font-size: 16.8px;
+      font-weight: 700;
+      color: #f1f5f9;
+      line-height: 1.45;
+      margin: 20px 0 8px;
+    }
+
+    .md-prose p {
+      margin: 0 0 13px;
+      color: #cbd5e1;
+    }
+
+    .md-prose strong {
+      color: #f8fafc;
+      font-weight: 600;
+    }
+
+    .md-prose ul,
+    .md-prose ol {
+      margin: 6px 0 14px;
+      padding-left: 22px;
+    }
+
+    .md-prose li {
+      margin-bottom: 7px;
+      line-height: 1.78;
+      color: #cbd5e1;
+    }
+
+    .md-prose blockquote {
+      margin: 14px 0;
+      padding: 10px 16px;
+      border-left: 3px solid #38bdf8;
+      background: rgba(56, 189, 248, 0.06);
+      border-radius: 0 12px 12px 0;
+      color: #cbd5e1;
+      font-size: 14.5px;
+    }
+
+    .md-prose code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13.5px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #7dd3fc;
+    }
+
+    .md-prose pre {
+      margin: 14px 0;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      overflow-x: auto;
+    }
+
+    .md-prose pre code {
+      background: transparent;
+      padding: 0;
+      color: #e2e8f0;
+      font-size: 13.5px;
+      line-height: 1.6;
+    }
+
+    .md-prose hr {
+      border: 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      margin: 20px 0;
+    }
+
+    .md-prose a {
+      color: #7dd3fc;
+      text-decoration: none;
+      border-bottom: 1px solid rgba(125, 211, 252, 0.35);
+    }
+
+    .md-prose a:hover {
+      color: #bae6fd;
+      border-bottom-color: #bae6fd;
     }
 
     .detail-actions {
@@ -915,7 +1011,7 @@
 
       <div class="fb-field">
         <div class="fb-label-row">
-          <label class="fb-label" for="postContent">正文内容（支持直接粘贴截图 Cmd+V，最多 1500 字）</label>
+          <label class="fb-label" for="postContent">正文内容（支持 Markdown 排版与 Cmd+V 粘贴截图，最多 1500 字）</label>
           <div class="tpl-actions">
             <button type="button" class="tpl-btn" id="insertImgBtn">🖼 插入图片</button>
             <input type="file" id="inlineFileInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
@@ -945,6 +1041,6 @@
     </span>
   </footer>
 
-  <script src="./community.js?v=315" defer></script>
+  <script src="./community.js?v=316" defer></script>
 </body>
 </html>

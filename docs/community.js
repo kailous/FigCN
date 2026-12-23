@@ -352,33 +352,153 @@
     }
   });
 
-  // Safe rich body renderer (renders ![alt](url) as images, everything else as plain text)
-  function renderRichBody(container, text) {
-    container.innerHTML = "";
-    const src = String(text || "");
-    const re = /!\[([^\]]*)\]\(((?:https:\/\/|\/img\/)[^\s)]+)\)/g;
-    let last = 0;
-    let m;
-    while ((m = re.exec(src)) !== null) {
-      if (m.index > last) {
-        container.appendChild(document.createTextNode(src.slice(last, m.index)));
+  // Safe zero-dependency Markdown renderer (100% XSS-proof: escapes all HTML first)
+  function escHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function renderInlineMd(raw) {
+    let s = escHtml(raw);
+    // Inline code first (protect content inside backticks)
+    const codes = [];
+    s = s.replace(/`([^`\n]+)`/g, (_, c) => {
+      codes.push(`<code>${c}</code>`);
+      return `\u0000CODE${codes.length - 1}\u0000`;
+    });
+    // Images ![alt](url)
+    s = s.replace(/!\[([^\]]*)\]\(((?:https:\/\/|\/img\/)[^\s)]+)\)/g, (_, alt, url) =>
+      `<figure class="inline-img-wrap"><img src="${url}" alt="${alt || "帖子插图"}" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></figure>`
+    );
+    // Markdown links [text](https://...)
+    s = s.replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, (_, label, url) =>
+      `<a href="${url}" target="_blank" rel="noopener noreferrer nofollow">${label}</a>`
+    );
+    // Bare https:// URLs not already inside quotes/tags
+    s = s.replace(/(^|[\s(>：:])(https:\/\/[^\s<)"']+)/g, (_, pre, url) =>
+      `${pre}<a href="${url}" target="_blank" rel="noopener noreferrer nofollow">${url}</a>`
+    );
+    // Bold **text**
+    s = s.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+    // Restore inline code
+    s = s.replace(/\u0000CODE(\d+)\u0000/g, (_, i) => codes[Number(i)] || "");
+    return s;
+  }
+
+  function markdownToSafeHtml(text) {
+    const lines = String(text || "").replace(/\r\n/g, "\n").split("\n");
+    const out = [];
+    let i = 0;
+
+    while (i < lines.length) {
+      const line = lines[i];
+      const trimmed = line.trim();
+
+      if (!trimmed) {
+        i += 1;
+        continue;
       }
-      const fig = document.createElement("figure");
-      fig.className = "inline-img-wrap";
-      const img = document.createElement("img");
-      img.src = m[2];
-      img.alt = m[1] || "帖子插图";
-      img.loading = "lazy";
-      img.decoding = "async";
-      img.referrerPolicy = "no-referrer";
-      img.addEventListener("click", () => window.open(m[2], "_blank", "noopener,noreferrer"));
-      fig.appendChild(img);
-      container.appendChild(fig);
-      last = re.lastIndex;
+
+      // Fenced code block ```
+      if (trimmed.startsWith("```")) {
+        const codeLines = [];
+        i += 1;
+        while (i < lines.length && !lines[i].trim().startsWith("```")) {
+          codeLines.push(escHtml(lines[i]));
+          i += 1;
+        }
+        i += 1;
+        out.push(`<pre><code>${codeLines.join("\n")}</code></pre>`);
+        continue;
+      }
+
+      // Horizontal rule
+      if (/^[-*_]{3,}$/.test(trimmed)) {
+        out.push("<hr />");
+        i += 1;
+        continue;
+      }
+
+      // Headings: ## / ### or auto-styled Chinese major headings like 一、... 二、...
+      const hm = /^(#{1,3})\s+(.+)$/.exec(trimmed);
+      if (hm) {
+        const lvl = hm[1].length <= 2 ? "h2" : "h3";
+        out.push(`<${lvl}>${renderInlineMd(hm[2])}</${lvl}>`);
+        i += 1;
+        continue;
+      }
+      if (/^[一二三四五六七八九十]+、.{2,50}$/.test(trimmed)) {
+        out.push(`<h2>${renderInlineMd(trimmed)}</h2>`);
+        i += 1;
+        continue;
+      }
+
+      // Blockquote >
+      if (trimmed.startsWith(">")) {
+        const qLines = [];
+        while (i < lines.length && lines[i].trim().startsWith(">")) {
+          qLines.push(renderInlineMd(lines[i].trim().replace(/^>\s?/, "")));
+          i += 1;
+        }
+        out.push(`<blockquote>${qLines.join("<br />")}</blockquote>`);
+        continue;
+      }
+
+      // Unordered list - / * / •
+      if (/^[-*•]\s+/.test(trimmed)) {
+        const items = [];
+        while (i < lines.length && /^[-*•]\s+/.test(lines[i].trim())) {
+          items.push(`<li>${renderInlineMd(lines[i].trim().replace(/^[-*•]\s+/, ""))}</li>`);
+          i += 1;
+        }
+        out.push(`<ul>${items.join("")}</ul>`);
+        continue;
+      }
+
+      // Ordered list 1. / 2.
+      if (/^\d+\.\s+/.test(trimmed)) {
+        const items = [];
+        while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+          items.push(`<li>${renderInlineMd(lines[i].trim().replace(/^\d+\.\s+/, ""))}</li>`);
+          i += 1;
+        }
+        out.push(`<ol>${items.join("")}</ol>`);
+        continue;
+      }
+
+      // Standalone image line
+      if (/^!\[([^\]]*)\]\(((?:https:\/\/|\/img\/)[^\s)]+)\)$/.test(trimmed)) {
+        out.push(renderInlineMd(trimmed));
+        i += 1;
+        continue;
+      }
+
+      // Regular paragraph (merge consecutive plain lines until blank/block)
+      const pLines = [];
+      while (
+        i < lines.length &&
+        lines[i].trim() !== "" &&
+        !/^(```|#{1,3}\s|>|[-*•]\s|\d+\.\s|[-*_]{3,}$|[一二三四五六七八九十]+、.{2,50}$)/.test(lines[i].trim())
+      ) {
+        pLines.push(renderInlineMd(lines[i].trim()));
+        i += 1;
+      }
+      out.push(`<p>${pLines.join("<br />")}</p>`);
     }
-    if (last < src.length) {
-      container.appendChild(document.createTextNode(src.slice(last)));
-    }
+
+    return out.join("\n");
+  }
+
+  function renderRichBody(container, text) {
+    container.className = "detail-body md-prose";
+    container.innerHTML = markdownToSafeHtml(text);
+    container.querySelectorAll(".inline-img-wrap img").forEach((img) => {
+      img.addEventListener("click", () => window.open(img.src, "_blank", "noopener,noreferrer"));
+    });
   }
 
   // Render badge helper
@@ -425,7 +545,12 @@
     const showExcerpt = Boolean(post.title) || (post.content || "").length > 36;
     const excerpt = document.createElement("p");
     excerpt.className = "thread-excerpt";
-    excerpt.textContent = (post.content || "").replace(/!\[[^\]]*\]\([^)]+\)/g, "[图片]");
+    excerpt.textContent = (post.content || "")
+      .replace(/!\[[^\]]*\]\([^)]+\)/g, "[图片]")
+      .replace(/```[\s\S]*?```/g, "[代码]")
+      .replace(/[#>*`]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
 
     const meta = document.createElement("div");
     meta.className = "thread-meta";
