@@ -52,18 +52,30 @@ public static class CertAndCacheManager
     public static (int clearedCount, List<string> errors) ClearFigmaCache()
     {
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        var baseDir = Path.Combine(appData, "Figma", "DesktopProfile");
+        var figmaRoot = Path.Combine(appData, "Figma");
+        var profileRoot = Path.Combine(figmaRoot, "DesktopProfile");
         var cleared = 0;
         var errors = new List<string>();
 
-        if (!Directory.Exists(baseDir))
-            return (0, errors);
+        var searchRoots = new List<string>();
+        if (Directory.Exists(figmaRoot))
+            searchRoots.Add(figmaRoot);
+        if (Directory.Exists(profileRoot))
+            searchRoots.AddRange(Directory.GetDirectories(profileRoot));
 
-        foreach (var profileDir in Directory.GetDirectories(baseDir))
+        var cacheSubpaths = new[]
         {
-            foreach (var sub in new[] { "Cache", "Code Cache" })
+            "Cache",
+            "Code Cache",
+            Path.Combine("Service Worker", "CacheStorage"),
+            Path.Combine("Service Worker", "ScriptCache"),
+        };
+
+        foreach (var root in searchRoots)
+        {
+            foreach (var sub in cacheSubpaths)
             {
-                var target = Path.Combine(profileDir, sub);
+                var target = Path.Combine(root, sub);
                 if (!Directory.Exists(target)) continue;
                 try
                 {

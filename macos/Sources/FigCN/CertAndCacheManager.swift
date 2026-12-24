@@ -90,37 +90,54 @@ enum FigmaCacheManager {
     }
 
     static func clearCache() -> ClearResult {
-        let baseDir = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Figma/DesktopProfile")
+        let fm = FileManager.default
+        let figmaRoot = fm.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Figma")
+        let profileRoot = figmaRoot.appendingPathComponent("DesktopProfile")
 
-        guard let entries = try? FileManager.default.contentsOfDirectory(
-            at: baseDir,
+        var searchRoots: [URL] = []
+        var isRootDir: ObjCBool = false
+        if fm.fileExists(atPath: figmaRoot.path, isDirectory: &isRootDir), isRootDir.boolValue {
+            searchRoots.append(figmaRoot)
+        }
+
+        if let entries = try? fm.contentsOfDirectory(
+            at: profileRoot,
             includingPropertiesForKeys: [.isDirectoryKey],
             options: [.skipsHiddenFiles]
-        ) else {
-            return ClearResult(clearedCount: 0, failedMessages: [])
+        ) {
+            for entry in entries {
+                let isDir = (try? entry.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+                if isDir {
+                    searchRoots.append(entry)
+                }
+            }
         }
+
+        let cacheSubpaths = [
+            "Cache",
+            "Code Cache",
+            "Service Worker/CacheStorage",
+            "Service Worker/ScriptCache",
+        ]
 
         var cleared = 0
         var failed: [String] = []
 
-        for entry in entries {
-            let isDir = (try? entry.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
-            guard isDir else { continue }
-
-            let cacheDir = entry.appendingPathComponent("Cache")
-            var isCacheDir: ObjCBool = false
-            guard FileManager.default.fileExists(atPath: cacheDir.path, isDirectory: &isCacheDir),
-                  isCacheDir.boolValue else {
-                continue
-            }
-
-            do {
-                try FileManager.default.removeItem(at: cacheDir)
-                try FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
-                cleared += 1
-            } catch {
-                failed.append("\(cacheDir.path): \(error.localizedDescription)")
+        for root in searchRoots {
+            for sub in cacheSubpaths {
+                let target = root.appendingPathComponent(sub)
+                var isDir: ObjCBool = false
+                guard fm.fileExists(atPath: target.path, isDirectory: &isDir), isDir.boolValue else {
+                    continue
+                }
+                do {
+                    try fm.removeItem(at: target)
+                    try fm.createDirectory(at: target, withIntermediateDirectories: true)
+                    cleared += 1
+                } catch {
+                    failed.append("\(target.path): \(error.localizedDescription)")
+                }
             }
         }
 

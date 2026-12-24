@@ -9,7 +9,7 @@
     <AssemblyName>FigCN</AssemblyName>
     <RootNamespace>FigCN</RootNamespace>
     <ApplicationIcon>..\icon\icon.ico</ApplicationIcon>
-    <Version>3.0.4</Version>
+    <Version>3.0.5</Version>
     <Product>FigCN(Beta)</Product>
   </PropertyGroup>
 
