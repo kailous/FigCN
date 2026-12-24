@@ -23,3 +23,6 @@ __MACOSX/
 # OS 临时文件
 Thumbs.db
 Desktop.ini
+
+# 推广与运营素材（本地保留，不提交进代码库）
+marketing/
