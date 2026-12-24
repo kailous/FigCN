@@ -1,8 +1,8 @@
 {
-  "version": "4.0.0",
+  "version": "4.1.0",
   "download_url": "https://figcn.rainforest.org.cn/",
-  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.0.0",
-  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.0.0/FigCN-mac-arm64.zip",
-  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.0.0/FigCN-win-x64.zip",
-  "notes": "里程碑大版本：原生内置本地双协议 Figma MCP（全兼容 DeepSeek Harness / Cherry Studio / Trae / 通义灵码 / Cursor），配套开源 FigCN Bridge 桥接插件支持画布读写；macOS 全面重做 SaaS 级左右分栏设置界面与极简菜单栏状态卡片。"
+  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.1.0",
+  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.0/FigCN-mac-arm64.zip",
+  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.0/FigCN-win-x64.zip",
+  "notes": "全新常用插件侧边栏：右侧贴边 0ms 秒开常用插件，支持从 Figma「工具」面板一键固定；FigCN Bridge 常驻置顶并深度整合，收起后后台保持 AI MCP 连接。"
 }
