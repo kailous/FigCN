@@ -133,7 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         win.titleVisibility = .hidden
         win.isMovableByWindowBackground = true
         win.isReleasedWhenClosed = false
-        win.setContentSize(NSSize(width: 740, height: 520))
+        win.setContentSize(NSSize(width: 760, height: 590))
         win.center()
         settingsWindow = win
 

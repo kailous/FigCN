@@ -101,7 +101,7 @@ enum McpClientPreset: String, CaseIterable, Identifiable {
     case deepseekCursor = "DeepSeek / Cursor"
     case cherryStudio = "Cherry Studio"
     case trae = "Trae / 通义灵码"
-    case mcpUrl = "仅复制 /mcp 地址"
+    case mcpUrl = "仅 /mcp 地址"
 
     var id: String { rawValue }
 

@@ -49,7 +49,8 @@ struct SettingsView: View {
             Divider()
             detailPane
         }
-        .frame(width: 740, height: 520)
+        .frame(width: 760, height: 590)
+        .ignoresSafeArea(.container, edges: .top)
         .onAppear {
             portText = String(state.config.port)
             mcpPortText = String(state.config.mcpPort)
@@ -146,8 +147,8 @@ struct SettingsView: View {
             Divider()
                 .opacity(0.6)
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+            ScrollView(.vertical, showsIndicators: true) {
+                VStack(alignment: .leading, spacing: 14) {
                     switch selectedTab {
                     case .general:
                         generalTab
@@ -162,8 +163,9 @@ struct SettingsView: View {
                     }
                 }
                 .padding(.horizontal, 24)
-                .padding(.vertical, 18)
+                .padding(.vertical, 16)
             }
+            .clipped()
 
             if let fb = state.actionFeedback {
                 Divider()
@@ -406,7 +408,7 @@ struct SettingsView: View {
             }
 
             settingsSection(title: "快速接入 AI 客户端") {
-                // 简洁 SaaS 分段按钮（无左侧竖排标签）
+                // 简洁 SaaS 分段按钮（强制单行等高，绝不折行）
                 HStack(spacing: 6) {
                     ForEach(McpClientPreset.allCases) { preset in
                         let active = selectedMcpPreset == preset
@@ -415,6 +417,8 @@ struct SettingsView: View {
                         } label: {
                             Text(preset.rawValue)
                                 .font(.system(size: 11.5, weight: active ? .semibold : .regular))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
                                 .background(
@@ -425,7 +429,7 @@ struct SettingsView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    Spacer()
+                    Spacer(minLength: 0)
                 }
 
                 VStack(alignment: .leading, spacing: 0) {
