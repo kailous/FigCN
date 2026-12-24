@@ -23,6 +23,11 @@ struct MenuBarView: View {
             Divider()
                 .opacity(0.45)
 
+            upstreamQuickToggle
+
+            Divider()
+                .opacity(0.45)
+
             actionRows
 
             Divider()
@@ -152,6 +157,54 @@ struct MenuBarView: View {
             .fill(active ? Color(red: 0.35, green: 0.88, blue: 0.48).opacity(0.75) : Color.primary.opacity(0.12))
             .frame(height: 1.5)
             .padding(.bottom, 16)
+    }
+
+    // MARK: - 快捷串联代理开关（兼容 Surge 增强模式 / Clash TUN 等不写系统代理的场景）
+
+    private var upstreamQuickToggle: some View {
+        let locked = state.phase == .running || state.phase.isBusy
+        return HStack(spacing: 10) {
+            Image(systemName: "network")
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(state.config.upstreamEnabled ? Color.accentColor : .secondary)
+                .frame(width: 18, alignment: .center)
+
+            VStack(alignment: .leading, spacing: 1.5) {
+                Text("串联本地代理工具")
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(.primary)
+                Text(upstreamQuickSubtitle)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+
+            Spacer(minLength: 6)
+
+            Toggle("", isOn: Binding(
+                get: { state.config.upstreamEnabled },
+                set: { state.toggleUpstream($0) }
+            ))
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .disabled(locked)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+    }
+
+    private var upstreamQuickSubtitle: String {
+        if state.isDetectingUpstream { return "正在自动扫描本地代理端口…" }
+        if state.config.upstreamEnabled {
+            let trimmed = state.config.upstream.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                return trimmed.replacingOccurrences(of: "http://", with: "")
+            }
+            return "未检测到端口，可在设置中手动填写"
+        }
+        return "使用 Clash / Surge 时请开启"
     }
 
     // MARK: - 主操作行（极简原生菜单项）
