@@ -66,7 +66,7 @@
         "description": "新版原生 FigCN（Figma 汉化代理助手）的功能说明、macOS/Windows 安装步骤、上游代理配置与常见问题排查。",
         "url": "https://figcn.rainforest.org.cn/help.html",
         "inLanguage": "zh-CN",
-        "dateModified": "2026-12-15",
+        "dateModified": "2026-12-25",
         "author": {
           "@type": "Person",
           "name": "kailous",
@@ -369,6 +369,7 @@
           <a href="#requirements">2. 系统要求</a>
           <a href="#install">3. 安装与首次使用</a>
           <a href="#controls">4. 控制面板功能说明</a>
+          <a href="#ai">4.7 连接 AI 助手</a>
           <a href="#faq">5. 常见问题排查</a>
           <a href="#privacy">6. 隐私与安全说明</a>
         </nav>
@@ -389,11 +390,11 @@
         <section id="intro" class="doc-section">
           <h2>1. 项目简介与汉化原理</h2>
           <ul>
-            <li><strong>核心原理</strong>：FigCN 通过轻量级 Rust 内核（<code>figcn-core</code>）监听本地代理，仅对 <code>www.figma.com</code> 的英文语言包资源（<code>figma_app-*.min.en.json(.br)</code>）进行拦截并替换为社区维护的中文语言包，其余域名流量全部直接 TCP 隧道透传。</li>
+            <li><strong>核心原理</strong>：FigCN 通过本地代理替换 Figma 语言包，并按设置启用中文搜索、上下文菜单和插件侧边栏。无需修改 Figma 安装包。</li>
             <li><strong>零修改官方客户端</strong>：不篡改官方安装包、不装浏览器插件，Figma 每次升级后无需等待汉化补丁即可自动同步最新中文界面。</li>
             <li><strong>双端原生外壳</strong>：
               <ul>
-                <li><strong>macOS</strong>：SwiftUI + 原生 <code>NSPopover</code> 菜单栏应用（macOS 13+，打包体积约 3.9 MB）。</li>
+                <li><strong>macOS</strong>：SwiftUI + 原生 <code>NSPopover</code> 菜单栏应用（macOS 13+，解压后 10 MB 以内）。</li>
                 <li><strong>Windows</strong>：C# WPF + .NET 8 系统托盘应用（Windows 10/11）。</li>
               </ul>
             </li>
@@ -413,11 +414,11 @@
               <tbody>
                 <tr>
                   <td><strong>macOS</strong></td>
-                  <td>macOS 13.0 (Ventura) 及以上（支持 Apple Silicon 与 Intel）</td>
+                  <td>macOS 13.0 (Ventura) 及以上（当前安装包适用于 Apple Silicon）</td>
                 </tr>
                 <tr>
                   <td><strong>Windows</strong></td>
-                  <td>Windows 10 / 11（需安装 .NET 8 Desktop Runtime，或使用独立发布包）</td>
+                  <td>Windows 10 / 11 x64 测试版（需安装 .NET 8 Desktop Runtime）</td>
                 </tr>
               </tbody>
             </table>
@@ -483,6 +484,18 @@
             <li><strong>安装 / 重装证书</strong>：调用 <code>figcn-core init-ca</code> 生成 <code>~/.figcn/ca/figcn-ca.cer</code> 并导入系统信任库。</li>
             <li><strong>清理 Figma 缓存</strong>：一键清理 Figma 桌面端 <code>DesktopProfile</code> 下的 <code>Cache</code> 与 <code>Code Cache</code> 目录，避免旧的英文缓存阻挡汉化生效。</li>
           </ul>
+          <h3>4.5 中文搜索与上下文菜单</h3>
+          <p>在字体选择器里输入「思源」或 pingfang，用方向键选中候选项，回车确认。点星号收藏常用字体。搜索只帮助定位字体，不会安装缺失的字体。</p>
+          <p>在插件搜索框输入「抠图」或「样机」，FigCN 会匹配对应的英文关键词。选中文字时，上下文菜单显示文字操作；多选图层时，可直接对齐。</p>
+          <h3>4.6 常用插件侧边栏</h3>
+          <p>打开 Figma 的「工具」面板，点击插件旁的图钉。也可以点侧边栏的「＋」搜索并固定插件。右键图标可调整顺序或移除。</p>
+          <p>如果没有看到侧边栏，请检查 FigCN 的「常用插件侧边栏」开关，再打开设计文件。</p>
+          <h3 id="ai" style="scroll-margin-top:90px">4.7 连接 AI 助手</h3>
+          <p>在 FigCN 开启 MCP 服务，复制 Bridge 插件的 manifest.json 路径。在 Figma 桌面端的「插件 → 开发」中选择从清单导入插件，首次导入后在目标文件里运行 FigCN Bridge。</p>
+          <p>在 AI 助手中添加 MCP 服务，粘贴 FigCN 显示的地址。默认使用 http://127.0.0.1:18456/mcp；仅支持 SSE 的客户端可使用 http://127.0.0.1:18456/sse。修改过端口时以应用显示为准。</p>
+          <p>看到「已连接」后，先开启只读保护，选中一张卡片，试着问「这张卡片用了哪些颜色？」需要改稿时再关闭只读保护。</p>
+          <p>收起后 Bridge 会在后台保持连接。要结束连接，请右键它的图标，选择「停止 FigCN Bridge」。其他插件点 × 仍会正常关闭。</p>
+          <p>支持连接本地 MCP 服务的 Agent 都可接入，例如 WorkBuddy、DeepSeek Harness 和 Cursor。FigCN 不限制 MCP 调用次数，外部工具与模型的额度和费用由服务商决定。</p>
         </section>
 
         <section id="faq" class="doc-section">
@@ -518,8 +531,8 @@
           <h2>6. 隐私与安全说明</h2>
           <div class="doc-callout">
             <ul>
-              <li>所有代理与语言包替换均在<strong>你的本机</strong>完成，FigCN 不会向任何第三方服务器上传你的账号、设计稿或网络请求数据。</li>
-              <li><code>figcn-core</code> 仅对 <code>www.figma.com</code> 发起选择性 TLS 解密以替换语言包，其他所有网站的 HTTPS 流量均直接 TCP 透传，不经过解密。</li>
+              <li>汉化在本机完成。连接外部 Agent 后，它可以通过 Bridge 读取设计内容，所用模型可能在云端处理这些内容。只读保护可阻止修改画布，但不会阻止读取。</li>
+              <li>只连接可信的 Agent。处理团队文件前，请确认团队允许将设计内容交给所选模型。</li>
               <li>项目代码完全开源透明，可随时在 <a class="inline-link" href="https://github.com/kailous/FigCN" target="_blank" rel="noopener noreferrer">GitHub 仓库</a> 审查源码或自行编译。</li>
             </ul>
           </div>

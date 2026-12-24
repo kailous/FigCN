@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>2026 Figma 汉化方案深度对比：客户端补丁 vs 浏览器插件 vs FigCN</title>
-  <meta name="description" content="全面对比 2026 年主流 Figma 中文汉化方案：传统客户端汉化补丁、Chrome 浏览器汉化插件与 FigCN 3.0 本地代理助手，解决 Figma 官方更新后汉化失效、桌面端无法汉化及国内访问慢等痛点。" />
+  <meta name="description" content="全面对比 2026 年主流 Figma 中文汉化方案：传统客户端汉化补丁、Chrome 浏览器汉化插件与 FigCN 本地代理助手，解决 Figma 官方更新后汉化失效、桌面端无法汉化及国内访问慢等痛点。" />
   <meta name="keywords" content="Figma 汉化对比,Figma 桌面端汉化,Figma 更新后汉化失效,Figma 汉化插件替代,Figma 汉化安全吗,Figma 加速,FigCN,Figma 中文版" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
@@ -25,7 +25,7 @@
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/compare.html" />
   <meta property="og:title" content="2026 Figma 汉化方案深度对比：为什么推荐零修改客户端的 FigCN？" />
-  <meta property="og:description" content="从桌面端支持、官方更新兼容性、账号安全性与网络加速四个维度，对比客户端补丁、浏览器插件与 FigCN 3.0。" />
+  <meta property="og:description" content="从桌面端支持、官方更新兼容性、账号安全性与网络加速四个维度，对比客户端补丁、浏览器插件与 FigCN。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
   <meta name="twitter:card" content="summary_large_image" />
@@ -63,7 +63,7 @@
         "url": "https://figcn.rainforest.org.cn/compare.html",
         "inLanguage": "zh-CN",
         "datePublished": "2026-12-18",
-        "dateModified": "2026-12-18",
+        "dateModified": "2026-12-25",
         "author": {
           "@type": "Person",
           "name": "kailous",
@@ -287,7 +287,7 @@
             <thead>
               <tr>
                 <th>对比维度</th>
-                <th class="col-highlight">FigCN 3.0（本地代理）</th>
+                <th class="col-highlight">FigCN（本地代理）</th>
                 <th>传统客户端汉化补丁</th>
                 <th>浏览器汉化插件</th>
               </tr>
@@ -325,13 +325,19 @@
               </tr>
               <tr>
                 <td><strong>常用效率增强</strong></td>
-                <td class="col-highlight"><span class="cmp-good">✓</span> 轻量内置：中文搜插件、中文字体气泡、UI3 快捷栏</td>
+                <td class="col-highlight"><span class="cmp-good">✓</span> 中文搜插件、字体搜索与收藏、上下文菜单、常用插件侧边栏</td>
                 <td>视具体打包版本而定</td>
                 <td>部分扩展非常丰富（如 FigmaEX），但仅限网页版</td>
               </tr>
               <tr>
-                <td><strong>内存与体积开销</strong></td>
-                <td class="col-highlight"><span class="cmp-good">✓</span> Rust 内核 + 原生外壳（4.4 MB）</td>
+                <td><strong>AI 设计协作</strong></td>
+                <td class="col-highlight">通过 FigCN MCP 连接外部 Agent，支持只读保护，FigCN 不限调用次数</td>
+                <td>取决于具体版本</td>
+                <td>取决于所用扩展</td>
+              </tr>
+              <tr>
+                <td><strong>应用体积</strong></td>
+                <td class="col-highlight"><span class="cmp-good">✓</span> Rust 内核 + 原生外壳（解压后 10 MB 以内）</td>
                 <td>需重装修改版或运行脚本</td>
                 <td>常驻浏览器扩展进程</td>
               </tr>
@@ -354,8 +360,8 @@
             <p><strong>主要痛点</strong>：无法用于 macOS / Windows 官方桌面客户端；没有本地字体直连管理体验，且无法解决国内访问 Figma 卡顿、图片加载慢的问题。</p>
           </div>
           <div class="pc-card featured">
-            <h3>3. FigCN 3.0 本地代理</h3>
-            <p><strong>原理</strong>：Rust 轻量内核仅对 <code>www.figma.com</code> 语言包进行本地替换，其余流量直连透传。</p>
+            <h3>3. FigCN 本地代理</h3>
+            <p>FigCN 通过本地代理替换 Figma 语言包，并按设置启用中文搜索、上下文菜单和插件侧边栏。无需修改 Figma 安装包。</p>
             <p><strong>核心优势</strong>：不改官方客户端、桌面端与网页版全覆盖、官方更新自动同步，同时内置免改 hosts 的智能双路加速与中文搜插件/字体增强。</p>
           </div>
         </div>
@@ -366,15 +372,15 @@
         <p>修改旧版客户端重打包虽然短期省事，但吃不到官方桌面壳子的底层性能优化，偶尔遇到 Figma 强制更新还会弹出「版本太低」提示；而直接覆盖文件的补丁又会在官方自动升级后失效。FigCN 采用的是<strong>请求层选择性拦截 + 规则云端热更新</strong>架构：</p>
         <ul>
           <li><strong>动态匹配语言包</strong>：无论 Figma 桌面端升级到哪个版本，只要它向官方拉取英文语言包，FigCN 都会在本地实时返回经过校验的最新中文语言包缓存。</li>
-          <li><strong>增强模块免发版热更新</strong>：FigCN 3.0 的中文搜插件、中文字体悬浮气泡与 UI3 快捷操作栏均支持云端规则热更新，就算 Figma 调整界面 DOM 结构，也无需重新下载软件。</li>
-          <li><strong>完全兼容 Clash / Surge 等代理工具</strong>：开启「使用上游代理」自动侦测后，FigCN 只处理 Figma 相关流量，并且智能加速会自动对比直连优选节点与上游代理的延迟，哪条更快走哪条。</li>
+          <li><strong>把常用工具留在手边</strong>：把常用插件固定在画布旁，收起 Bridge 后仍可继续使用 AI。<a class="inline-link" href="./#agents">查看 AI 协作演示 →</a></li>
+          <li><strong>搭配 Clash / Surge 等代理工具使用</strong>：开启「使用上游代理」自动侦测后，FigCN 只处理 Figma 相关流量，并且智能加速会自动对比直连优选节点与上游代理的延迟，哪条更快走哪条。</li>
         </ul>
       </section>
 
       <section class="article-section">
         <h2>不同人群怎么选？</h2>
         <ul>
-          <li><strong>主力使用 macOS / Windows 官方桌面客户端的设计师</strong>：直接选择 <strong>FigCN 3.0</strong>，一次配置长期免折腾，还能一并解决中文字体识别与网络加载慢问题。</li>
+          <li><strong>主力使用 macOS / Windows 官方桌面客户端的设计师</strong>：直接选择 <strong>FigCN</strong>，一次配置长期免折腾，还能一并解决中文字体识别与网络加载慢问题。</li>
           <li><strong>只在公司受限电脑用网页版、无法安装任何软件</strong>：可以考虑浏览器汉化插件作为临时替代。</li>
           <li><strong>希望彻底零学习成本、不依赖海外网络</strong>：也可以评估即时设计、MasterGo 等国产工具；但若团队协作强依赖官方 Figma 生态与插件库，FigCN 是兼顾原版体验与中文界面的最佳方案。</li>
         </ul>
@@ -382,8 +388,8 @@
 
       <div class="cta-panel">
         <div>
-          <h3>免费开源，4.4 MB 即刻体验 FigCN 3.0</h3>
-          <p>支持 macOS 13+ 与 Windows 10/11，零修改官方正版 Figma 客户端。</p>
+          <h3>免费开源，解压后 10 MB 以内</h3>
+          <p>支持 macOS 13 及以上（Apple Silicon）或 Windows 10/11 x64（测试版），零修改官方正版 Figma 客户端。</p>
         </div>
         <div class="cta-panel-actions">
           <a class="btn btn-white" href="./">前往首页下载</a>

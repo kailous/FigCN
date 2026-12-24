@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Figma 国内打开很慢、图片加载不出来怎么办？2026 免改 hosts 加速方案 — FigCN</title>
-  <meta name="description" content="国内访问 Figma 卡顿、画布一直转圈或图片加载失败？本文对比修改 hosts、传统代理与 FigCN 3.0 免改 hosts 双路智能加速方案，通过多源 DoH 自动测速优选节点，兼容 Clash/Surge，macOS 与 Windows 开箱即用。" />
-  <meta name="keywords" content="Figma 打开很慢,Figma 国内加速,Figma 图片加载不出来,Figma 免改 hosts,Figma 加速工具,Figma 卡顿怎么办,FigCN 3.0" />
+  <meta name="description" content="国内访问 Figma 卡顿、画布一直转圈或图片加载失败？本文对比修改 hosts、传统代理与 FigCN 免改 hosts 双路智能加速方案，通过多源 DoH 自动测速优选节点，兼容 Clash/Surge，macOS 与 Windows 开箱即用。" />
+  <meta name="keywords" content="Figma 打开很慢,Figma 国内加速,Figma 图片加载不出来,Figma 免改 hosts,Figma 加速工具,Figma 卡顿怎么办,FigCN" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
   <meta name="theme-color" content="#08090c" />
@@ -25,7 +25,7 @@
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/figma-slow-fix.html" />
   <meta property="og:title" content="Figma 国内打开很慢、图片加载不出来？免改 hosts 双路智能加速指南" />
-  <meta property="og:description" content="不改系统 hosts、不触发杀软拦截，用 FigCN 3.0 多源 DoH 双路择优加速解决 Figma 卡顿与加载慢问题。" />
+  <meta property="og:description" content="不改系统 hosts，用 FigCN 多源 DoH 双路择优加速解决 Figma 卡顿与加载慢问题。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
   <link rel="stylesheet" href="./style.css" />
@@ -48,7 +48,7 @@
         "url": "https://figcn.rainforest.org.cn/figma-slow-fix.html",
         "inLanguage": "zh-CN",
         "datePublished": "2026-12-18",
-        "dateModified": "2026-12-18",
+        "dateModified": "2026-12-25",
         "author": { "@type": "Person", "name": "kailous", "url": "https://github.com/kailous" },
         "publisher": { "@type": "Organization", "name": "FigCN", "url": "https://figcn.rainforest.org.cn/" }
       },
@@ -65,10 +65,10 @@
           },
           {
             "@type": "Question",
-            "name": "FigCN 3.0 的智能加速会修改系统 hosts 文件吗？",
+            "name": "FigCN 的智能加速会修改系统 hosts 文件吗？",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "不会。FigCN 3.0 在本地代理内核的虚拟路由层完成 DoH 优选节点测速与转发，完全不写入系统 hosts 文件、不触发杀毒软件拦截，退出软件即自动恢复系统原有网络。"
+              "text": "不会。FigCN 在本地代理内核的虚拟路由层完成 DoH 优选节点测速与转发，完全不写入系统 hosts 文件，退出软件即自动恢复系统原有网络。"
             }
           }
         ]
@@ -148,8 +148,8 @@
       </section>
 
       <section class="guide-section">
-        <h2>更省心的方案：FigCN 3.0 免改 hosts 双路智能加速</h2>
-        <p><strong>FigCN 3.0</strong> 在本地 Rust 代理内核的虚拟路由层内置了智能加速模块，在顺手完成官方原版 Figma 汉化的同时，自动解决国内加载慢问题：</p>
+        <h2>更省心的方案：FigCN 免改 hosts 双路智能加速</h2>
+        <p><strong>FigCN</strong> 在本地 Rust 代理内核的虚拟路由层内置了智能加速模块，在顺手完成官方原版 Figma 汉化的同时，自动解决国内加载慢问题：</p>
         <ol>
           <li><strong>多源 DoH 自动发现节点并并发测速</strong>：启动时自动探测 Figma 核心域名的可用边缘节点，选出延迟最低的一组，完全不写入系统 <code>hosts</code> 文件。</li>
           <li><strong>直连 vs 上游代理双路择优</strong>：如果你本机同时开着 Clash、Surge 等代理工具，勾选「使用上游代理」后，FigCN 会自动对比「优选直连」和「上游代理」的速度——<strong>按域名哪边快走哪边，单侧失败自动无缝回退</strong>。</li>
@@ -159,11 +159,11 @@
 
       <div class="guide-cta">
         <div>
-          <h3>4.4 MB 免费开源，一站搞定 Figma 汉化 + 智能加速</h3>
-          <p>支持 macOS 13+ 与 Windows 10/11，零修改官方原版客户端。</p>
+          <h3>解压后 10 MB 以内，免费开源，一站搞定 Figma 汉化 + 智能加速</h3>
+          <p>支持 macOS 13 及以上（Apple Silicon）或 Windows 10/11 x64（测试版），零修改官方原版客户端。</p>
         </div>
         <div class="guide-cta-actions">
-          <a class="btn btn-white" href="./">前往首页下载 v3.0.2</a>
+          <a class="btn btn-white" href="./">下载最新版 FigCN</a>
           <a class="btn btn-ghost" href="./help.html">查看配置帮助 →</a>
         </div>
       </div>

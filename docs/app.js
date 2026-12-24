@@ -273,9 +273,7 @@ if (!prefersReducedMotion && "IntersectionObserver" in window) {
   revealTargets.forEach((el) => observer.observe(el));
 }
 
-// 顶部阅读进度条 + 预览图滚动 3D 视差
-let tiltX = 0;
-let tiltY = 0;
+// 顶部阅读进度条
 let ticking = false;
 
 function updateScrollEffects() {
@@ -285,15 +283,6 @@ function updateScrollEffects() {
 
   document.documentElement.style.setProperty("--scroll-progress", `${progress.toFixed(2)}%`);
   headerEl?.classList.toggle("scrolled", scrollTop > 20);
-
-  if (stageFrame && !prefersReducedMotion) {
-    const rect = stageFrame.getBoundingClientRect();
-    const vh = window.innerHeight || 800;
-    const centerRatio = Math.max(-1, Math.min(1, (rect.top + rect.height * 0.35 - vh * 0.5) / vh));
-    const scrollRotateX = Math.max(0, centerRatio * 5.5);
-    const scale = 1 - Math.abs(centerRatio) * 0.025;
-    stageFrame.style.transform = `rotateX(${(scrollRotateX + tiltX).toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
-  }
 
   ticking = false;
 }
@@ -309,26 +298,38 @@ window.addEventListener(
   { passive: true }
 );
 
-if (stageFrame && !prefersReducedMotion) {
-  stageFrame.addEventListener("mousemove", (e) => {
-    const rect = stageFrame.getBoundingClientRect();
-    const nx = (e.clientX - rect.left) / rect.width - 0.5;
-    const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    tiltY = nx * 2.4;
-    tiltX = -ny * 1.8;
-    if (!ticking) {
-      window.requestAnimationFrame(updateScrollEffects);
-      ticking = true;
-    }
-  });
+if (stageFrame) {
+  function setSplit(percent) {
+    const value = Math.max(0, Math.min(100, percent));
+    stageFrame.style.setProperty("--split", value + "%");
+    stageFrame.setAttribute("aria-valuenow", Math.round(value));
+  }
 
-  stageFrame.addEventListener("mouseleave", () => {
-    tiltX = 0;
-    tiltY = 0;
-    if (!ticking) {
-      window.requestAnimationFrame(updateScrollEffects);
-      ticking = true;
+  function followPointer(event) {
+    if (!event.isPrimary) return;
+    const rect = stageFrame.getBoundingClientRect();
+    setSplit(100 * (event.clientX - rect.left) / rect.width);
+  }
+
+  stageFrame.addEventListener("pointermove", followPointer);
+  stageFrame.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    stageFrame.setPointerCapture(event.pointerId);
+    followPointer(event);
+  });
+  stageFrame.addEventListener("pointerleave", event => {
+    if (event.pointerType === "mouse") setSplit(50);
+  });
+  stageFrame.addEventListener("keydown", event => {
+    const current = Number(stageFrame.getAttribute("aria-valuenow"));
+    switch (event.key) {
+      case "ArrowLeft": case "ArrowDown": setSplit(current - 5); break;
+      case "ArrowRight": case "ArrowUp": setSplit(current + 5); break;
+      case "Home": setSplit(0); break;
+      case "End": setSplit(100); break;
+      default: return;
     }
+    event.preventDefault();
   });
 }
 
@@ -1029,3 +1030,121 @@ document.querySelectorAll(".cmd-copy-btn").forEach((btn) => {
     el.addEventListener("click", () => sendTrack("click_community"));
   });
 })();
+
+// 官网本地演示，不访问 MCP 服务。
+const bridgeDemo = document.querySelector("#bridge-demo");
+if (bridgeDemo) {
+  const panel = bridgeDemo.querySelector(".bridge-panel");
+  const action = bridgeDemo.querySelector(".bridge-action");
+  const rail = bridgeDemo.querySelector(".bridge-rail button");
+  const minimize = bridgeDemo.querySelector(".bridge-head button");
+  const lock = bridgeDemo.querySelector(".bridge-lock");
+
+  function togglePanel() {
+    const tucked = !panel.hidden;
+    panel.hidden = tucked;
+    bridgeDemo.querySelector(".bridge-design").hidden = !tucked;
+    bridgeDemo.querySelector(".bridge-live").hidden = !tucked;
+    action.textContent = tucked ? "展开 FigCN Bridge" : "试试收起 Bridge";
+    rail.setAttribute("aria-expanded", String(!tucked));
+  }
+  action.addEventListener("click", togglePanel);
+  rail.addEventListener("click", togglePanel);
+  minimize.addEventListener("click", () => {
+    togglePanel();
+    rail.focus({ preventScroll: true });
+  });
+  lock.addEventListener("click", () => {
+    lock.setAttribute("aria-checked", String(lock.getAttribute("aria-checked") !== "true"));
+  });
+}
+
+const scenes = document.querySelector("#shortcuts");
+if (scenes) {
+  const sample = scenes.querySelector(".scene-selection");
+  const styles = [["fontWeight", "700"], ["fontStyle", "italic"], ["textDecoration", "underline"]];
+  scenes.querySelectorAll(".scene-tools button").forEach((button, i) => {
+    button.onclick = () => {
+      const active = button.getAttribute("aria-pressed") !== "true";
+      button.setAttribute("aria-pressed", String(active));
+      const [key, value] = styles[i];
+      sample.style[key] = active ? value : "";
+    };
+  });
+
+  const fonts = { 思源: ["思源黑体", "思源宋体"], 苹方: ["苹方-简", "苹方-繁"], heiti: ["华文黑体", "黑体-简"] };
+  const keywords = { 抠图: "remove background", 渐变: "gradient", 样机: "mockup" };
+  scenes.querySelectorAll(".scene-picks button").forEach(button => {
+    button.onclick = () => {
+      const card = button.closest(".scene-art");
+      const query = button.textContent;
+      card.querySelector(".scene-query").textContent = query;
+      card.querySelectorAll("button").forEach(item => item.setAttribute("aria-pressed", String(item === button)));
+      const plugin = card.querySelector(".plugin-match");
+      if (plugin) {
+        plugin.dataset.kind = query;
+        plugin.querySelector("strong").textContent = keywords[query];
+      } else {
+        card.querySelectorAll(".font-match span").forEach((item, i) => {
+          item.textContent = fonts[query][i];
+          item.classList.toggle("song", item.textContent.includes("宋体"));
+        });
+      }
+    };
+  });
+}
+
+// 三个演示共享同一网格，切换时保留各自的交互状态。
+const featureTabs = document.querySelector(".feature-tabs");
+if (featureTabs) {
+  const track = document.querySelector(".feature-panels");
+  const tabs = [...featureTabs.querySelectorAll("button")];
+  const slides = tabs.map(tab => document.getElementById(tab.getAttribute("aria-controls")));
+  const fromHash = () => slides.findIndex(slide => location.hash === "#" + slide.id);
+  let active = 0;
+
+  function selectSlide(index, focus = false) {
+    active = (index + slides.length) % slides.length;
+    tabs.forEach((tab, i) => {
+      tab.setAttribute("aria-selected", String(i === active));
+      tab.tabIndex = i === active ? 0 : -1;
+      slides[i].inert = i !== active;
+      slides[i].style.setProperty("--offset", (i - active) * 100 + "%");
+    });
+    if (focus) tabs[active].focus({ preventScroll: true });
+  }
+
+  tabs.forEach((tab, i) => {
+    slides[i].setAttribute("role", "tabpanel");
+    slides[i].setAttribute("aria-labelledby", tab.id);
+    tab.addEventListener("click", () => selectSlide(i));
+  });
+  featureTabs.addEventListener("keydown", event => {
+    const destinations = { ArrowLeft: active - 1, ArrowRight: active + 1, Home: 0, End: slides.length - 1 };
+    if (!Object.hasOwn(destinations, event.key)) return;
+    event.preventDefault();
+    selectSlide(destinations[event.key], true);
+  });
+  let start;
+  track.addEventListener("pointerdown", event => {
+    start = event.isPrimary && event.pointerType === "touch" &&
+      !event.target.closest("button, input, label, a") ? event : null;
+  });
+  track.addEventListener("pointercancel", () => { start = null; });
+  track.addEventListener("pointerup", event => {
+    if (!start || event.pointerId !== start.pointerId) return;
+    const dx = event.clientX - start.clientX;
+    const dy = event.clientY - start.clientY;
+    start = null;
+    if (Math.abs(dx) > Math.max(45, Math.abs(dy) * 1.5)) {
+      selectSlide(active + (dx < 0 ? 1 : -1));
+    }
+  });
+  window.addEventListener("hashchange", () => {
+    if (fromHash() >= 0) selectSlide(fromHash());
+  });
+  featureTabs.hidden = false;
+  track.classList.add("is-slider");
+  selectSlide(Math.max(0, fromHash()));
+  requestAnimationFrame(() => track.classList.add("ready"));
+}

@@ -4,7 +4,7 @@
 
 ## 1. 项目简介
 
-- **核心原理**：FigCN 通过轻量级 Rust 内核（`figcn-core`）监听本地代理，仅对 `www.figma.com` 的英文语言包资源（`figma_app-*.min.en.json(.br)`）进行拦截并替换为社区维护的中文语言包（`https://kailous.github.io/figma-zh-CN-localized/lang/zh.json`），其余域名流量直接隧道透传。
+- **核心原理**：FigCN 通过本地代理替换 Figma 语言包，并按设置启用中文搜索、上下文菜单和插件侧边栏。无需修改 Figma 安装包。
 - **双端原生外壳**：
   - **macOS**：SwiftUI + 原生 `NSPopover` 菜单栏应用（macOS 13+）。
   - **Windows**：C# WPF + .NET 8 系统托盘应用（Windows 10/11）。
@@ -13,8 +13,8 @@
 
 | 平台 | 最低要求 |
 | --- | --- |
-| macOS | macOS 13.0 (Ventura) 及以上（Apple Silicon / Intel） |
-| Windows | Windows 10 / 11（需安装 .NET 8 Desktop Runtime，或使用独立发布包） |
+| macOS | macOS 13.0 (Ventura) 及以上（当前安装包适用于 Apple Silicon） |
+| Windows | Windows 10 / 11 x64 测试版（需安装 .NET 8 Desktop Runtime） |
 
 ## 3. 安装与首次使用
 
@@ -61,6 +61,30 @@
 - **安装 / 重装证书**：自动调用 `figcn-core init-ca` 生成 `~/.figcn/ca/figcn-ca.cer` 并导入系统信任库。
 - **清理 Figma 缓存**：一键清理 Figma 桌面端 `DesktopProfile` 下的 `Cache` 与 `Code Cache` 目录，避免旧的英文资源缓存影响汉化生效。
 
+### 4.5 中文搜索与上下文菜单
+
+在字体选择器里输入「思源」或 pingfang，用方向键选中候选项，回车确认。点星号收藏常用字体。搜索只帮助定位字体，不会安装缺失的字体。
+
+在插件搜索框输入「抠图」或「样机」，FigCN 会匹配对应的英文关键词。选中文字时，上下文菜单显示文字操作；多选图层时，可直接对齐。
+
+### 4.6 常用插件侧边栏
+
+打开 Figma 的「工具」面板，点击插件旁的图钉。也可以点侧边栏的「＋」搜索并固定插件。右键图标可调整顺序或移除。
+
+如果没有看到侧边栏，请检查 FigCN 的「常用插件侧边栏」开关，再打开设计文件。
+
+### 4.7 连接 AI 助手
+
+在 FigCN 开启 MCP 服务，复制 Bridge 插件的 manifest.json 路径。在 Figma 桌面端的「插件 → 开发」中选择从清单导入插件，首次导入后在目标文件里运行 FigCN Bridge。
+
+在 AI 助手中添加 MCP 服务，粘贴 FigCN 显示的地址。默认使用 http://127.0.0.1:18456/mcp；仅支持 SSE 的客户端可使用 http://127.0.0.1:18456/sse。修改过端口时以应用显示为准。
+
+看到「已连接」后，先开启只读保护，选中一张卡片，试着问「这张卡片用了哪些颜色？」需要改稿时再关闭只读保护。
+
+收起后 Bridge 会在后台保持连接。要结束连接，请右键它的图标，选择「停止 FigCN Bridge」。其他插件点 × 仍会正常关闭。
+
+支持连接本地 MCP 服务的 Agent 都可接入，例如 WorkBuddy、DeepSeek Harness 和 Cursor。FigCN 不限制 MCP 调用次数，外部工具与模型的额度和费用由服务商决定。
+
 ## 5. 常见问题 FAQ
 
 **Q1：启动代理后 Figma 还是英文？**
@@ -77,5 +101,4 @@
 
 ## 6. 隐私与安全说明
 
-- 所有流量处理均在本地完成，FigCN 不会向任何第三方上传配置或请求数据。
-- `figcn-core` 仅对 `www.figma.com` 发起 TLS 解密，其他网站流量全部直接透传，不经过解密。
+汉化在本机完成。连接外部 Agent 后，它可以通过 Bridge 读取设计内容，所用模型可能在云端处理这些内容。只读保护可阻止修改画布，但不会阻止读取。
