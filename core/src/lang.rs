@@ -43,7 +43,7 @@ impl RuleEngine {
         let rules = vec![LangRule {
             name: "figma_app",
             pattern: Regex::new(
-                r"^/webpack-artifacts/assets/(?:figma_app|prototype_app)(?:_beta|__react_profile)?(?:__rspack)?-[a-f0-9]+\.min\.en\.json(?:\.br)?$",
+                r"^/webpack-artifacts/assets/(?:figma_app|prototype_app|community|auth)(?:_beta|__react_profile)?(?:__rspack)?-[a-f0-9]+\.min\.en\.json(?:\.br)?$",
             )?,
             remote_file: "zh.json",
             cache_file: "zh.json",
