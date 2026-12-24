@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigCN 更新日志 — 最新版本 v3.0.6 下载与功能迭代记录</title>
-  <meta name="description" content="查看 FigCN（Figma 中文汉化与智能加速助手）完整版本更新日志：v3.0.6 新增 Figma 社区 (community) 与登录授权页 (auth) 汉化规则，实现四大核心场景 100% 全量中文覆盖。" />
+  <title>FigCN 更新日志 — 最新版本 v4.0.0 原生本地 Figma MCP 与全新 SaaS 设置界面</title>
+  <meta name="description" content="查看 FigCN（Figma 中文汉化、智能加速与本地 AI MCP 助手）完整版本更新日志：v4.0.0 全新内置 Rust 双协议 Figma MCP、FigCN Bridge 桥接插件与 macOS SaaS 级左右分栏界面。" />
   <meta name="keywords" content="FigCN 更新日志,FigCN 3.0,FigCN 下载,Figma 汉化最新版本,Figma 智能加速,Figma 中文搜插件,Figma UI3" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
@@ -24,7 +24,7 @@
   <meta property="og:site_name" content="FigCN" />
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/changelog.html" />
-  <meta property="og:title" content="FigCN 更新日志 — v3.0.6 新增社区与登录页全量汉化" />
+  <meta property="og:title" content="FigCN 更新日志 — v4.0.0 原生本地 Figma MCP（全兼容国产 AI Agent）" />
   <meta property="og:description" content="记录 FigCN 从原生 2.0 架构重构到 3.0 智能双路加速与效率增强模块的每一次演进。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
@@ -224,11 +224,31 @@
       </div>
 
       <div class="release-list">
-        <article class="release-card latest" id="v3.0.6">
+        <article class="release-card latest" id="v4.0.0">
+          <div class="release-head">
+            <div class="release-ver">
+              <h2>v4.0.0</h2>
+              <span class="badge-latest">最新版</span>
+            </div>
+            <time class="release-date" datetime="2026-12-24">2026-12-24</time>
+          </div>
+          <ul>
+            <li><strong>原生内置本地 Figma MCP 服务（全兼容国产 AI Agent）</strong>：在 Rust 核心中零依赖内置双协议 MCP Server，同时开放 <code>Streamable HTTP (/mcp)</code> 与 <code>SSE (/sse)</code>，全面适配 DeepSeek Harness、Cherry Studio、Trae、通义灵码、Cline、Cursor、Claude Code 与 Antigravity，内置 10 个核心读写工具（90% 节点压缩、导出截图、提取变量、建画板与批量改文案）。</li>
+            <li><strong>配套开源桥接插件 <code>FigCN Bridge</code></strong>：全新设计师级深/浅色自适应面板，支持「只读保护」与原生撤销栈；自动同步至固定目录 <code>~/.figcn/plugin-bridge/</code>，导入一次永久生效并支持一键更新插件；内置「AI 接入提示词」与多客户端 JSON 预设。</li>
+            <li><strong>macOS 全新 SaaS 级高精界面重做</strong>：极简菜单栏状态卡片 +「证书 — 代理 — 汉化 — MCP」四节点状态条 + 快捷「串联本地代理工具」开关（完美兼容 Surge 增强模式 / Clash TUN）；全新独立左右分栏设置窗口与统一大圆角胶囊按钮体系；启动前自动检测并串联已开启的系统代理。</li>
+            <li><strong>Windows 客户端同步升级</strong>：新增默认折叠的「AI MCP 服务」面板，支持一键复制配置与固定插件目录自动同步。</li>
+          </ul>
+          <div class="release-links">
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.0.0/FigCN-mac-arm64.zip" download>下载 macOS 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.0.0/FigCN-win-x64.zip" download>下载 Windows 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/tag/v4.0.0" target="_blank" rel="noopener noreferrer">查看 Release 说明 →</a>
+          </div>
+        </article>
+
+        <article class="release-card" id="v3.0.6">
           <div class="release-head">
             <div class="release-ver">
               <h2>v3.0.6</h2>
-              <span class="badge-latest">最新版</span>
             </div>
             <time class="release-date" datetime="2026-12-24">2026-12-24</time>
           </div>

@@ -1,8 +1,8 @@
 {
-  "version": "3.0.6",
+  "version": "4.0.0",
   "download_url": "https://figcn.rainforest.org.cn/",
-  "release_url": "https://github.com/kailous/FigCN/releases/tag/v3.0.6",
-  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v3.0.6/FigCN-mac-arm64.zip",
-  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v3.0.6/FigCN-win-x64.zip",
-  "notes": "新增 Figma 社区（community）与登录授权页（auth）汉化规则，实现主编辑器、原型演示页、社区插件市场与登录注册页四大场景 100% 全量中文覆盖。"
+  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.0.0",
+  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.0.0/FigCN-mac-arm64.zip",
+  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.0.0/FigCN-win-x64.zip",
+  "notes": "里程碑大版本：原生内置本地双协议 Figma MCP（全兼容 DeepSeek Harness / Cherry Studio / Trae / 通义灵码 / Cursor），配套开源 FigCN Bridge 桥接插件支持画布读写；macOS 全面重做 SaaS 级左右分栏设置界面与极简菜单栏状态卡片。"
 }
