@@ -1,8 +1,8 @@
 {
-  "version": "3.0.5",
+  "version": "3.0.6",
   "download_url": "https://figcn.rainforest.org.cn/",
-  "release_url": "https://github.com/kailous/FigCN/releases/tag/v3.0.5",
-  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v3.0.5/FigCN-mac-arm64.zip",
-  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v3.0.5/FigCN-win-x64.zip",
-  "notes": "补充 prototype_app 原型演示页汉化规则；升级 macOS / Windows 深度清理 Figma 缓存（覆盖 Code Cache 与 Service Worker 缓存），彻底解决旧缓存导致重启后仍显示英文的问题。"
+  "release_url": "https://github.com/kailous/FigCN/releases/tag/v3.0.6",
+  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v3.0.6/FigCN-mac-arm64.zip",
+  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v3.0.6/FigCN-win-x64.zip",
+  "notes": "新增 Figma 社区（community）与登录授权页（auth）汉化规则，实现主编辑器、原型演示页、社区插件市场与登录注册页四大场景 100% 全量中文覆盖。"
 }
