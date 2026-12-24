@@ -116,6 +116,9 @@ struct MenuBarView: View {
         if case .error(let msg) = state.phase { return msg }
         if state.phase == .running {
             var parts = ["127.0.0.1:\(state.config.port)"]
+            if state.config.upstreamEnabled, !state.config.upstream.isEmpty {
+                parts.append("已串联上游")
+            }
             if state.config.fastDirectEnabled { parts.append("智能加速") }
             if state.config.mcpEnabled {
                 parts.append(state.mcpBridgeConnected ? "MCP 已连 Figma" : "MCP 就绪")

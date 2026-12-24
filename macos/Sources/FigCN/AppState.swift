@@ -521,6 +521,32 @@ final class AppState: ObservableObject {
             ? "127.0.0.1"
             : config.listenHost.trimmingCharacters(in: .whitespacesAndNewlines)
         let port = config.port
+
+        // 启动前自动检测：若用户未手动配上游，但系统当前已启用其他代理（如 Clash/Mihomo/Surge），自动串联避免断网
+        if !config.upstreamEnabled || config.upstream.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let snap = SystemProxyManager.getCurrentProxy()
+            if !snap.isPointingTo(host: host, port: port) {
+                var detectedHost = ""
+                var detectedPort: Int? = nil
+                if snap.httpsEnabled, !snap.httpsHost.isEmpty, let p = snap.httpsPort {
+                    detectedHost = snap.httpsHost
+                    detectedPort = p
+                } else if snap.httpEnabled, !snap.httpHost.isEmpty, let p = snap.httpPort {
+                    detectedHost = snap.httpHost
+                    detectedPort = p
+                }
+                if !detectedHost.isEmpty, let p = detectedPort,
+                   !LoopbackHelper.isSameEndpoint(detectedHost, p, host, port) {
+                    let detectedURL = "http://\(detectedHost):\(p)"
+                    config.upstreamEnabled = true
+                    config.upstream = detectedURL
+                    saveConfig()
+                    appendLog("[上游] 自动检测到当前系统代理 \(detectedURL)，已自动串联。")
+                    showFeedback(.info, "已自动串联上游代理 (\(detectedHost):\(p))")
+                }
+            }
+        }
+
         let upstream = config.upstreamEnabled ? config.upstream.trimmingCharacters(in: .whitespacesAndNewlines) : ""
 
         // 防回环校验
