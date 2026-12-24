@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>FigCN Bridge</title>
+  <style>
+    :root {
+      --bg: var(--figma-color-bg, #1b1c20);
+      --bg-card: var(--figma-color-bg-secondary, rgba(255, 255, 255, 0.045));
+      --bg-hover: var(--figma-color-bg-hover, rgba(255, 255, 255, 0.08));
+      --border: var(--figma-color-border, rgba(255, 255, 255, 0.09));
+      --text: var(--figma-color-text, #f2f3f5);
+      --text-2: var(--figma-color-text-secondary, #9ca3af);
+      --text-3: var(--figma-color-text-tertiary, #6b7280);
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.13);
+      --green-border: rgba(34, 197, 94, 0.34);
+      --blue: #0d99ff;
+      --amber: #f59e0b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      line-height: 1.45;
+      padding: 14px;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 顶部状态卡片 */
+    .hero {
+      border-radius: 14px;
+      padding: 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      transition: background 0.25s ease, border-color 0.25s ease;
+      margin-bottom: 12px;
+    }
+    .hero.is-connected {
+      background: linear-gradient(145deg, rgba(34, 197, 94, 0.14), rgba(13, 153, 255, 0.05));
+      border-color: var(--green-border);
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-wrap {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      overflow: hidden;
+      flex-shrink: 0;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .logo-wrap svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hero-title-group {
+      flex: 1;
+      min-width: 0;
+    }
+    .hero-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+    .hero-sub {
+      font-size: 11px;
+      color: var(--text-2);
+      margin-top: 1px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 500;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-2);
+      flex-shrink: 0;
+    }
+    .status-pill.ok {
+      background: rgba(34, 197, 94, 0.18);
+      color: #4ade80;
+    }
+    .status-pill.connecting {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fbbf24;
+    }
+
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .status-pill.ok .pulse-dot {
+      box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.55);
+      animation: pulse 2.2s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.5); }
+      70% { box-shadow: 0 0 0 6px rgba(74, 222, 128, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+    }
+
+    .canvas-chip {
+      margin-top: 11px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: rgba(0, 0, 0, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-2);
+    }
+    .canvas-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .sel-badge {
+      flex-shrink: 0;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      font-size: 10.5px;
+      font-weight: 500;
+    }
+
+    /* 通用卡片 */
+    .card {
+      border-radius: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 11px 12px;
+      margin-bottom: 12px;
+    }
+
+    /* 优雅的开关行 */
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+    }
+    .switch-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .switch-title {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text);
+    }
+    .switch-desc {
+      font-size: 10.5px;
+      color: var(--text-2);
+    }
+
+    .switch {
+      position: relative;
+      width: 34px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      position: absolute;
+    }
+    .slider {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      transition: background 0.18s ease;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      left: 2px;
+      top: 2px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      transition: transform 0.18s ease;
+    }
+    .switch input:checked + .slider {
+      background: var(--blue);
+    }
+    .switch input:checked + .slider::before {
+      transform: translateX(14px);
+    }
+
+    /* 未连接时的友好引导卡片 */
+    .guide-card {
+      display: none;
+      border-radius: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 13px;
+      margin-bottom: 12px;
+    }
+    .guide-card.is-visible { display: block; }
+    .guide-title {
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+    .guide-steps {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--text-2);
+      margin-bottom: 11px;
+    }
+    .guide-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .btn {
+      all: unset;
+      flex: 1;
+      text-align: center;
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.15s, background 0.15s;
+    }
+    .btn-primary {
+      background: var(--blue);
+      color: #ffffff;
+    }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+    }
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.13); }
+
+    /* AI 协作动态列表 */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 7px;
+      padding: 0 2px;
+    }
+    .section-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-2);
+    }
+    .section-count {
+      font-size: 10.5px;
+      color: var(--text-3);
+    }
+
+    .activity-box {
+      border-radius: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      height: 132px;
+      overflow-y: auto;
+      padding: 6px;
+    }
+    .activity-empty {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 6px;
+      padding: 10px;
+      color: var(--text-2);
+    }
+    .empty-title {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text);
+    }
+    .empty-tip {
+      font-size: 10.5px;
+      color: var(--text-3);
+      background: rgba(255, 255, 255, 0.04);
+      padding: 4px 9px;
+      border-radius: 999px;
+    }
+
+    .act-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      transition: background 0.12s;
+    }
+    .act-item:hover { background: var(--bg-hover); }
+    .act-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .act-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      flex-shrink: 0;
+    }
+    .act-dot.err { background: #ef4444; }
+    .act-name {
+      font-size: 11.5px;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .act-meta {
+      font-size: 10.5px;
+      color: var(--text-3);
+      flex-shrink: 0;
+    }
+
+    /* 底部极简栏 */
+    .footer {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px;
+      font-size: 11px;
+      color: var(--text-3);
+    }
+    .footer-link {
+      all: unset;
+      cursor: pointer;
+      color: var(--text-2);
+      transition: color 0.15s;
+    }
+    .footer-link:hover { color: var(--text); }
+  </style>
+</head>
+<body>
+  <div id="hero" class="hero">
+    <div class="hero-top">
+      <div class="logo-wrap">
+        <svg viewBox="0 0 128 128" fill="none">
+          <rect width="128" height="128" fill="#181818"/>
+          <path d="M33 34C33 25.7157 39.7157 19 48 19H63V49H48C39.7157 49 33 42.2843 33 34Z" stroke="#F94A3A" stroke-width="8"/>
+          <path d="M33 64C33 55.7157 39.7157 49 48 49H63V64C63 72.2843 56.2843 79 48 79C39.7157 79 33 72.2843 33 64Z" stroke="#8935FE" stroke-width="8"/>
+          <path d="M63 19H78C86.2843 19 93 25.7157 93 34C93 42.2843 86.2843 49 78 49H63V19Z" stroke="#FFB0A7" stroke-width="8"/>
+          <path d="M63 64C63 55.7157 69.7157 49 78 49C86.2843 49 93 55.7157 93 64C93 72.2843 86.2843 79 78 79C69.7157 79 63 72.2843 63 64Z" stroke="#39C3FF" stroke-width="8"/>
+          <path d="M56 91H42C37.0294 91 33 95.0294 33 100C33 104.971 37.0294 109 42 109H56" stroke="#08D060" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M70 109V91L93 109V91" stroke="#08D060" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="hero-title-group">
+        <div class="hero-title">FigCN Bridge</div>
+        <div id="heroSub" class="hero-sub">正在连接本地 FigCN 助手…</div>
+      </div>
+      <span id="statusPill" class="status-pill connecting">
+        <span class="pulse-dot"></span>
+        <span id="statusLabel">连接中</span>
+      </span>
+    </div>
+
+    <div class="canvas-chip">
+      <span id="canvasName" class="canvas-name">正在读取当前画布…</span>
+      <span id="selBadge" class="sel-badge">已选 0 项</span>
+    </div>
+  </div>
+
+  <!-- 未连接时的友好引导 -->
+  <div id="guideCard" class="guide-card">
+    <div class="guide-title">如何连接本地 AI 助手？</div>
+    <ul class="guide-steps">
+      <li>1. 打开桌面端 <strong>FigCN</strong>，在「设置 → AI MCP」中启用服务</li>
+      <li>2. 保持 FigCN 代理处于运行状态，再点下方重试连接</li>
+    </ul>
+    <div class="guide-actions">
+      <a class="btn btn-primary" href="https://figcn.rainforest.org.cn/" target="_blank" rel="noopener">下载 FigCN</a>
+      <button id="retryBtn" class="btn btn-ghost">重试连接</button>
+    </div>
+  </div>
+
+  <!-- 已连接时显示只读保护开关 -->
+  <div id="protectCard" class="card">
+    <label class="switch-row">
+      <span class="switch-text">
+        <span class="switch-title">只读保护</span>
+        <span class="switch-desc">开启后仅允许 AI 读取设计稿，防止误改画布</span>
+      </span>
+      <span class="switch">
+        <input id="readOnlyToggle" type="checkbox" />
+        <span class="slider"></span>
+      </span>
+    </label>
+  </div>
+
+  <!-- 协作动态 -->
+  <div class="section-head">
+    <span class="section-label">AI 协作动态</span>
+    <span id="callCount" class="section-count"></span>
+  </div>
+  <div id="activityBox" class="activity-box">
+    <div class="activity-empty">
+      <div class="empty-title">准备就绪，在 AI 客户端直接对话即可</div>
+      <div class="empty-tip">试试说：“把选中的卡片转成前端代码”</div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <a class="footer-link" href="https://figcn.rainforest.org.cn/" target="_blank" rel="noopener">FigCN 官网</a>
+    <button id="reconnectBtn" class="footer-link">重新连接</button>
+  </div>
+
+  <script>
+    // 纯本地回环通道（零云端中转，不触碰 figma.com 域名）
+    const ENDPOINTS = [
+      'http://localhost:18456/bridge',
+    ];
+
+    const TOOL_LABELS = {
+      figma_get_status: '检查画布连接状态',
+      figma_get_selection: '读取选中图层结构',
+      figma_get_node: '读取指定节点详情',
+      figma_get_page_structure: '获取页面画板大纲',
+      figma_get_variables: '提取设计变量与样式',
+      figma_export_image: '导出画布视觉截图',
+      figma_create_frame: '在画布创建画板',
+      figma_create_text: '在画布创建文本',
+      figma_update_node: '更新图层属性',
+      figma_batch_set_text: '批量修改文本内容',
+    };
+
+    const heroEl = document.getElementById('hero');
+    const heroSubEl = document.getElementById('heroSub');
+    const statusPillEl = document.getElementById('statusPill');
+    const statusLabelEl = document.getElementById('statusLabel');
+    const canvasNameEl = document.getElementById('canvasName');
+    const selBadgeEl = document.getElementById('selBadge');
+    const guideCardEl = document.getElementById('guideCard');
+    const readOnlyEl = document.getElementById('readOnlyToggle');
+    const activityBoxEl = document.getElementById('activityBox');
+    const callCountEl = document.getElementById('callCount');
+    const reconnectBtn = document.getElementById('reconnectBtn');
+    const retryBtn = document.getElementById('retryBtn');
+
+    let activeBase = ENDPOINTS[0];
+    let endpointIndex = 0;
+    let es = null;
+    let totalCalls = 0;
+    const recentLogs = [];
+    let latestMeta = { fileName: '', pageName: '', selectionCount: 0, readOnly: false };
+
+    function setVisualState(state) {
+      if (state === 'connected') {
+        heroEl.classList.add('is-connected');
+        statusPillEl.className = 'status-pill ok';
+        statusLabelEl.textContent = '已连接';
+        heroSubEl.textContent = '保持窗口打开，随时响应 AI 协作';
+        guideCardEl.classList.remove('is-visible');
+      } else if (state === 'connecting') {
+        heroEl.classList.remove('is-connected');
+        statusPillEl.className = 'status-pill connecting';
+        statusLabelEl.textContent = '连接中';
+        heroSubEl.textContent = '正在连接本地 FigCN 助手…';
+      } else {
+        heroEl.classList.remove('is-connected');
+        statusPillEl.className = 'status-pill';
+        statusLabelEl.textContent = '未连接';
+        heroSubEl.textContent = '未检测到本地 FigCN MCP 服务';
+        guideCardEl.classList.add('is-visible');
+      }
+    }
+
+    function renderActivity() {
+      callCountEl.textContent = totalCalls > 0 ? `已协作 ${totalCalls} 次` : '';
+      if (!recentLogs.length) {
+        activityBoxEl.innerHTML = `
+          <div class="activity-empty">
+            <div class="empty-title">准备就绪，在 AI 客户端直接对话即可</div>
+            <div class="empty-tip">试试说：“把选中的卡片转成前端代码”</div>
+          </div>`;
+        return;
+      }
+      activityBoxEl.innerHTML = recentLogs
+        .map((r) => {
+          const label = TOOL_LABELS[r.tool] || r.tool;
+          const meta = r.ok ? `${r.ms} ms` : '已拦截';
+          return `<div class="act-item">
+            <span class="act-left">
+              <span class="act-dot${r.ok ? '' : ' err'}"></span>
+              <span class="act-name">${label}</span>
+            </span>
+            <span class="act-meta">${meta}</span>
+          </div>`;
+        })
+        .join('');
+    }
+
+    function pushLog(tool, ok, ms) {
+      totalCalls += 1;
+      recentLogs.unshift({ tool, ok, ms });
+      if (recentLogs.length > 20) recentLogs.pop();
+      renderActivity();
+    }
+
+    function postHello() {
+      latestMeta.readOnly = !!readOnlyEl.checked;
+      fetch(`${activeBase}/hello`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(latestMeta),
+      }).catch(() => {});
+    }
+
+    function connectTo(idx) {
+      if (es) {
+        try { es.close(); } catch {}
+        es = null;
+      }
+      endpointIndex = idx;
+      activeBase = ENDPOINTS[idx];
+      setVisualState('connecting');
+
+      let opened = false;
+      const source = new EventSource(`${activeBase}/events`);
+      es = source;
+
+      source.addEventListener('connected', () => {
+        opened = true;
+        setVisualState('connected');
+        postHello();
+      });
+
+      source.addEventListener('command', (ev) => {
+        try {
+          const cmd = JSON.parse(ev.data);
+          parent.postMessage({
+            pluginMessage: {
+              type: 'mcp-command',
+              callId: cmd.callId,
+              tool: cmd.tool,
+              args: cmd.args || {},
+              readOnly: !!readOnlyEl.checked,
+              startedAt: Date.now(),
+            },
+          }, '*');
+        } catch {}
+      });
+
+      source.onerror = () => {
+        if (!opened && endpointIndex + 1 < ENDPOINTS.length) {
+          source.close();
+          connectTo(endpointIndex + 1);
+          return;
+        }
+        setVisualState('disconnected');
+      };
+    }
+
+    window.onmessage = (event) => {
+      const msg = event.data && event.data.pluginMessage;
+      if (!msg) return;
+
+      if (msg.type === 'meta-update') {
+        latestMeta = {
+          fileName: msg.fileName || '',
+          pageName: msg.pageName || '',
+          selectionCount: msg.selectionCount || 0,
+          readOnly: !!readOnlyEl.checked,
+        };
+        const title = latestMeta.fileName || '未命名设计稿';
+        canvasNameEl.textContent = latestMeta.pageName ? `${title} · ${latestMeta.pageName}` : title;
+        selBadgeEl.textContent = `已选 ${latestMeta.selectionCount} 项`;
+        postHello();
+        return;
+      }
+
+      if (msg.type === 'mcp-result') {
+        const elapsed = Math.max(1, Date.now() - (msg.startedAt || Date.now()));
+        pushLog(msg.tool || 'unknown', !!msg.ok, elapsed);
+        fetch(`${activeBase}/result`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            callId: msg.callId,
+            ok: !!msg.ok,
+            data: msg.data,
+            error: msg.error || null,
+          }),
+        }).catch(() => {});
+      }
+    };
+
+    readOnlyEl.addEventListener('change', postHello);
+    reconnectBtn.addEventListener('click', () => connectTo(0));
+    retryBtn.addEventListener('click', () => connectTo(0));
+    connectTo(0);
+  </script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 mod ca;
 mod enhance;
 mod lang;
+mod mcp;
 mod netopt;
 mod proxy;
 mod upstream;
@@ -40,9 +41,15 @@ enum Commands {
         /// 启用中文字体选择器增强（中文名显示、中文搜索与字体收藏）
         #[arg(long, default_value_t = false)]
         enhance_font_picker: bool,
-        /// 启用 UI3 悬浮快捷操作栏（基于官方快捷键派发）
+        /// 启用上下文菜单（按选中图层类型动态切换）
         #[arg(long, default_value_t = false)]
         enhance_ui3_toolbar: bool,
+        /// 启用本地原生双协议 Figma MCP 服务（支持 Streamable HTTP 与 SSE）
+        #[arg(long, default_value_t = false)]
+        mcp: bool,
+        /// MCP 服务本地监听端口（仅绑定 127.0.0.1）
+        #[arg(long, default_value_t = mcp::DEFAULT_MCP_PORT)]
+        mcp_port: u16,
     },
     /// 初始化并输出本地根证书路径
     InitCa {
@@ -98,6 +105,8 @@ async fn main() -> Result<()> {
             enhance_plugin_search,
             enhance_font_picker,
             enhance_ui3_toolbar,
+            mcp,
+            mcp_port,
         } => {
             let ca_path = ca_dir.unwrap_or_else(|| base.join("ca"));
             let cache_path = cache_dir.unwrap_or_else(|| base.join("cache"));
@@ -177,6 +186,13 @@ async fn main() -> Result<()> {
             state.rules.spawn_startup_preload();
             state.enhance.spawn_startup_preload();
             state.fast_dns.spawn_background_tasks();
+            if mcp {
+                tokio::spawn(async move {
+                    if let Err(e) = mcp::run_mcp_server(mcp_port).await {
+                        eprintln!("[FigCN] MCP 服务启动失败 (127.0.0.1:{mcp_port}): {e:#}");
+                    }
+                });
+            }
             proxy::run_server(&host, port, state).await?;
         }
         Commands::InitCa { ca_dir } => {

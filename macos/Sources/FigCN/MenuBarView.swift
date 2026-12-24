@@ -5,534 +5,392 @@ struct MenuBarView: View {
     @ObservedObject var state: AppState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            headerSection
+        VStack(spacing: 12) {
+            statusHeroCard
 
             if let update = state.availableUpdate {
                 updateBanner(update)
             }
 
-            if state.hasLeftoverBackup {
-                alertBanner(
-                    text: "检测到上次异常退出未恢复系统代理",
-                    buttonTitle: "立即恢复",
-                    tint: .orange
-                ) {
-                    state.restoreSystemProxyManually()
-                }
-            }
-
-            if !state.caInstalled {
-                alertBanner(
-                    text: "根证书尚未受信任，Figma 将提示不安全连接",
-                    buttonTitle: "安装证书",
-                    tint: .red
-                ) {
-                    state.installCA()
-                }
-            }
-
             if state.proxyHijacked {
-                alertBanner(
-                    text: "系统代理已被其他工具接管",
-                    buttonTitle: "重新接管",
-                    tint: .yellow
-                ) {
-                    state.reclaimSystemProxy()
-                }
+                hijackBanner
             }
 
-            if let banner = state.statusBanner {
-                Text(banner)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
+            if let fb = state.actionFeedback {
+                feedbackPill(fb)
             }
 
             Divider()
+                .opacity(0.45)
 
-            upstreamSection
-
-            fastDirectSection
-
-            enhanceSection
-
-            launchAtLoginSection
-
-            listenSection
+            upstreamQuickToggle
 
             Divider()
+                .opacity(0.45)
 
-            actionsSection
-
-            if let feedback = state.actionFeedback {
-                feedbackBanner(feedback)
-            }
-
-            if state.showLogs {
-                logSection
-            }
+            actionRows
 
             Divider()
+                .opacity(0.45)
 
-            footerSection
+            footerBar
         }
         .padding(14)
-        .frame(width: 340)
+        .frame(width: 312)
     }
 
-    private var headerSection: some View {
-        HStack(spacing: 10) {
-            if let iconImage = Self.loadAppLogo() {
-                Image(nsImage: iconImage)
-                    .resizable()
-                    .interpolation(.high)
-                    .frame(width: 32, height: 32)
-                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("FigCN")
-                        .font(.headline)
-                    Text("v\(state.appVersion)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-                Text("Figma 汉化代理助手")
-                    .font(.caption)
+    // MARK: - 顶部状态卡片（对标高精 macOS 原生卡片视觉）
+
+    private var statusHeroCard: some View {
+        let isRunning = state.phase == .running
+        let isHijacked = state.proxyHijacked
+        let tintColor: Color = isHijacked ? .orange : (isRunning ? .green : .secondary)
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: isHijacked ? "exclamationmark.triangle.fill" : (isRunning ? "checkmark.circle.fill" : "pause.circle.fill"))
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(isHijacked ? .orange : (isRunning ? Color(red: 0.35, green: 0.88, blue: 0.48) : .secondary))
+
+                Text(heroTitle)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.primary)
+
+                Spacer()
+
+                Text("v\(state.appVersion)")
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .foregroundStyle(.secondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(Color.primary.opacity(0.08))
+                    )
             }
-            Spacer()
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(statusColor)
-                    .frame(width: 8, height: 8)
-                Text(state.phase.label)
-                    .font(.caption.weight(.medium))
+
+            HStack(spacing: 5) {
+                Image(systemName: "clock")
+                    .font(.system(size: 11))
+                Text(heroSubtitle)
+                    .font(.system(size: 11.5))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(Color.secondary.opacity(0.12), in: Capsule())
+            .foregroundStyle(.secondary)
+
+            // 4 节点状态条（证书 — 代理 — 汉化 — MCP）
+            HStack(spacing: 0) {
+                stepNode(label: "证书", active: state.caInstalled)
+                stepLine(active: state.caInstalled && isRunning)
+                stepNode(label: "代理", active: isRunning && !isHijacked)
+                stepLine(active: isRunning && !isHijacked)
+                stepNode(label: "汉化", active: isRunning)
+                stepLine(active: isRunning && state.config.mcpEnabled && state.mcpServerOnline)
+                stepNode(
+                    label: "MCP",
+                    active: isRunning && state.config.mcpEnabled && (state.mcpBridgeConnected || state.mcpServerOnline),
+                    muted: !state.config.mcpEnabled
+                )
+            }
+            .padding(.top, 2)
         }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(tintColor.opacity(isRunning || isHijacked ? 0.14 : 0.06))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(tintColor.opacity(isRunning || isHijacked ? 0.38 : 0.14), lineWidth: 1)
+        )
     }
 
-    private static func loadAppLogo() -> NSImage? {
-        if let url = Bundle.main.url(forResource: "icon", withExtension: "icns"),
-           let img = NSImage(contentsOf: url) {
-            return img
-        }
-        return NSApplication.shared.applicationIconImage
-    }
-
-    private var statusColor: Color {
+    private var heroTitle: String {
+        if state.proxyHijacked { return "系统代理已被接管" }
         switch state.phase {
-        case .idle: return .secondary
-        case .starting, .stopping: return .orange
-        case .running: return state.proxyHijacked ? .yellow : .green
-        case .error: return .red
+        case .running: return "运行中 · 已就绪"
+        case .starting: return "正在启动…"
+        case .stopping: return "正在停止…"
+        case .idle: return "未启动 · 待机中"
+        case .error: return "运行异常"
         }
     }
 
-    private var upstreamSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Toggle("使用上游代理", isOn: Binding(
+    private var heroSubtitle: String {
+        if case .error(let msg) = state.phase { return msg }
+        if state.phase == .running {
+            var parts = ["127.0.0.1:\(state.config.port)"]
+            if state.config.upstreamEnabled, !state.config.upstream.isEmpty {
+                parts.append("已串联上游")
+            }
+            if state.config.fastDirectEnabled { parts.append("智能加速") }
+            if state.config.mcpEnabled {
+                parts.append(state.mcpBridgeConnected ? "MCP 已连 Figma" : "MCP 就绪")
+            }
+            return parts.joined(separator: " · ")
+        }
+        if let speed = state.lastSpeedtestLabel, !speed.isEmpty {
+            return speed
+        }
+        return "点击下方「开启汉化服务」即可使用"
+    }
+
+    private func stepNode(label: String, active: Bool, muted: Bool = false) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: active ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(
+                    active
+                        ? Color(red: 0.35, green: 0.88, blue: 0.48)
+                        : (muted ? Color.secondary.opacity(0.35) : Color.secondary.opacity(0.6))
+                )
+            Text(label)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(active ? .primary : (muted ? .tertiary : .secondary))
+        }
+        .frame(width: 34)
+    }
+
+    private func stepLine(active: Bool) -> some View {
+        Rectangle()
+            .fill(active ? Color(red: 0.35, green: 0.88, blue: 0.48).opacity(0.75) : Color.primary.opacity(0.12))
+            .frame(height: 1.5)
+            .padding(.bottom, 16)
+    }
+
+    // MARK: - 快捷串联代理开关（兼容 Surge 增强模式 / Clash TUN 等不写系统代理的场景）
+
+    private var upstreamQuickToggle: some View {
+        let locked = state.phase == .running || state.phase.isBusy
+        return HStack(spacing: 10) {
+            Image(systemName: "network")
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(state.config.upstreamEnabled ? Color.accentColor : .secondary)
+                .frame(width: 18, alignment: .center)
+
+            VStack(alignment: .leading, spacing: 1.5) {
+                Text("串联本地代理工具")
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(.primary)
+                Text(upstreamQuickSubtitle)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+
+            Spacer(minLength: 6)
+
+            Toggle("", isOn: Binding(
                 get: { state.config.upstreamEnabled },
                 set: { state.toggleUpstream($0) }
             ))
-            .disabled(state.phase == .running || state.phase.isBusy)
-
-            HStack(spacing: 6) {
-                TextField("代理地址，如 127.0.0.1:7890", text: $state.config.upstream)
-                    .textFieldStyle(.roundedBorder)
-                    .disabled(!state.config.upstreamEnabled || state.phase == .running)
-                    .onChange(of: state.config.upstream) { _ in
-                        state.saveConfig()
-                    }
-
-                Button {
-                    state.detectUpstream()
-                } label: {
-                    if state.isDetectingUpstream {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Text("侦测")
-                    }
-                }
-                .disabled(!state.config.upstreamEnabled || state.isDetectingUpstream || state.phase == .running)
-            }
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .disabled(locked)
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
     }
 
-    private var fastDirectSection: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Toggle("Figma 智能加速（自动择优）", isOn: $state.config.fastDirectEnabled)
-                    .disabled(state.phase == .running || state.phase.isBusy)
-                    .onChange(of: state.config.fastDirectEnabled) { _ in
-                        state.saveConfig()
-                    }
-                Spacer()
-                Button {
-                    state.runSpeedtest()
-                } label: {
-                    if state.isTestingSpeed {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Text("测速")
-                    }
-                }
-                .disabled(state.isTestingSpeed)
+    private var upstreamQuickSubtitle: String {
+        if state.isDetectingUpstream { return "正在自动扫描本地代理端口…" }
+        if state.config.upstreamEnabled {
+            let trimmed = state.config.upstream.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                return trimmed.replacingOccurrences(of: "http://", with: "")
             }
-
-            if let label = state.lastSpeedtestLabel {
-                Text("当前择优：\(label)")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            } else if state.config.upstreamEnabled && state.config.fastDirectEnabled {
-                Text("对比直连与上游代理速度，按域名自动选更快路径")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
+            return "未检测到端口，可在设置中手动填写"
         }
+        return "使用 Clash / Surge 时请开启"
     }
 
-    private var enhanceSection: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text("增强功能（规则远程热更新）")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+    // MARK: - 主操作行（极简原生菜单项）
 
-            HStack(spacing: 10) {
-                Toggle("中文搜插件", isOn: $state.config.enhancePluginSearch)
-                    .disabled(state.phase == .running || state.phase.isBusy)
-                    .onChange(of: state.config.enhancePluginSearch) { _ in state.saveConfig() }
-                    .help("代理层将插件搜索中文关键词自动映射为英文")
-
-                Toggle("中文字体", isOn: $state.config.enhanceFontPicker)
-                    .disabled(state.phase == .running || state.phase.isBusy)
-                    .onChange(of: state.config.enhanceFontPicker) { _ in state.saveConfig() }
-                    .help("字体中文名显示、中文/拼音搜索候选与常用字体收藏")
-
-                Toggle("上下文菜单", isOn: $state.config.enhanceUi3Toolbar)
-                    .disabled(state.phase == .running || state.phase.isBusy)
-                    .onChange(of: state.config.enhanceUi3Toolbar) { _ in state.saveConfig() }
-                    .help("按选中图层类型动态切换的画布上下文快捷菜单")
-            }
-            .toggleStyle(.checkbox)
-            .font(.caption)
-        }
-    }
-
-    private var launchAtLoginSection: some View {
-        HStack {
-            Toggle("开机自启动", isOn: Binding(
-                get: { state.config.launchAtLogin },
-                set: { state.toggleLaunchAtLogin($0) }
-            ))
-            .font(.caption)
-            Spacer()
-            if state.config.launchAtLogin {
-                Text("开机自动开启代理")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private var listenSection: some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("监听地址").font(.caption).foregroundStyle(.secondary)
-                TextField("127.0.0.1", text: $state.config.listenHost)
-                    .textFieldStyle(.roundedBorder)
-                    .disabled(state.phase == .running || state.phase.isBusy)
-                    .onChange(of: state.config.listenHost) { _ in state.saveConfig() }
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text("端口").font(.caption).foregroundStyle(.secondary)
-                TextField("8080", value: $state.config.port, format: .number.grouping(.never))
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: 80)
-                    .disabled(state.phase == .running || state.phase.isBusy)
-                    .onChange(of: state.config.port) { _ in state.saveConfig() }
-            }
-        }
-    }
-
-    private var actionsSection: some View {
-        VStack(spacing: 8) {
-            Button {
+    private var actionRows: some View {
+        VStack(spacing: 2) {
+            MenuActionRow(
+                icon: state.phase == .running ? "stop.circle" : "play.circle",
+                title: state.phase == .running ? "停止汉化服务" : (state.phase.isBusy ? state.phase.label : "开启汉化服务"),
+                disabled: state.phase.isBusy
+            ) {
                 if state.phase == .running {
                     state.stopProxy()
                 } else {
                     state.startProxy()
                 }
+            }
+
+            MenuActionRow(
+                icon: "arrow.triangle.2.circlepath",
+                title: state.isUpdatingLanguageCache ? "正在更新语言包…" : "更新语言包",
+                disabled: state.isUpdatingLanguageCache
+            ) {
+                state.updateLanguageCache()
+            }
+
+            MenuActionRow(
+                icon: "bolt.shield",
+                title: state.isTestingSpeed ? "正在测速优选节点…" : "测速并优选节点",
+                disabled: state.isTestingSpeed
+            ) {
+                state.runSpeedtest()
+            }
+
+            MenuActionRow(
+                icon: "trash",
+                title: "清理 Figma 缓存",
+                disabled: false
+            ) {
+                state.clearFigmaCache()
+            }
+
+            if state.config.mcpEnabled {
+                MenuActionRow(
+                    icon: "cpu",
+                    title: state.mcpBridgeConnected ? "AI MCP · 已连接 Figma" : "AI MCP 配置与桥接…",
+                    disabled: false
+                ) {
+                    AppDelegate.shared.openSettingsWindow(initialTab: .mcp)
+                }
+            }
+        }
+    }
+
+    // MARK: - 底部栏（设置… | 退出 ⌘Q）
+
+    private var footerBar: some View {
+        HStack {
+            Button {
+                AppDelegate.shared.openSettingsWindow(initialTab: .general)
             } label: {
-                HStack {
-                    Image(systemName: state.phase == .running ? "stop.circle.fill" : "play.circle.fill")
-                    Text(state.phase == .running ? "停止代理并恢复网络" : "启动汉化代理")
+                HStack(spacing: 6) {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 13))
+                    Text("设置…")
+                        .font(.system(size: 13))
                 }
-                .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(state.phase == .running ? .red : .accentColor)
-            .disabled(state.phase.isBusy)
-
-            HStack(spacing: 8) {
-                Button {
-                    state.installCA()
-                } label: {
-                    HStack(spacing: 5) {
-                        if state.isInstallingCA {
-                            ProgressView().controlSize(.small)
-                        }
-                        Text(state.isInstallingCA ? "安装中…" : (state.caInstalled ? "重装证书" : "安装证书"))
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .disabled(state.isInstallingCA)
-
-                Button {
-                    state.updateLanguageCache()
-                } label: {
-                    HStack(spacing: 5) {
-                        if state.isUpdatingLanguageCache {
-                            ProgressView().controlSize(.small)
-                        }
-                        Text(state.isUpdatingLanguageCache ? "更新中…" : "更新语言包")
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .disabled(state.isUpdatingLanguageCache)
-            }
-
-            HStack(spacing: 8) {
-                Button {
-                    state.clearFigmaCache()
-                } label: {
-                    Text("清理 Figma 缓存")
-                        .frame(maxWidth: .infinity)
-                }
-
-                Button {
-                    state.restoreSystemProxyManually()
-                } label: {
-                    HStack(spacing: 5) {
-                        if state.isRestoringProxy {
-                            ProgressView().controlSize(.small)
-                        }
-                        Text(state.isRestoringProxy ? "恢复中…" : "恢复系统代理")
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .disabled(state.isRestoringProxy)
-            }
-        }
-        .controlSize(.regular)
-    }
-
-    private var logSection: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 8) {
-                Text("运行日志 (\(state.logs.count))")
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button {
-                    state.copyLogs()
-                } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: "doc.on.doc")
-                            .font(.system(size: 10))
-                        Text("复制日志")
-                    }
-                }
-                .buttonStyle(.borderless)
-                .font(.caption2)
-                .disabled(state.logs.isEmpty)
-
-                Button("清空") {
-                    state.clearLogs()
-                }
-                .buttonStyle(.borderless)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .disabled(state.logs.isEmpty)
-            }
-
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 3) {
-                        ForEach(Array(state.logs.enumerated()), id: \.offset) { idx, line in
-                            Text(line)
-                                .font(.system(size: 10.5, design: .monospaced))
-                                .foregroundStyle(.secondary)
-                                .textSelection(.enabled)
-                                .id(idx)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(6)
-                }
-                .frame(height: 130)
-                .background(Color(NSColor.textBackgroundColor).opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
-                .onChange(of: state.logs.count) { count in
-                    if count > 0 {
-                        proxy.scrollTo(count - 1, anchor: .bottom)
-                    }
-                }
-            }
-        }
-    }
-
-    private var footerSection: some View {
-        HStack(spacing: 6) {
-            Button(state.showLogs ? "隐藏日志" : "查看日志") {
-                state.showLogs.toggle()
+                .padding(.horizontal, 6)
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-
-            if !state.logs.isEmpty {
-                Text("·").foregroundStyle(.tertiary)
-                Button("复制日志") {
-                    state.copyLogs()
-                }
-                .buttonStyle(.plain)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
+            .foregroundStyle(.primary)
 
             Spacer()
 
-            Button(state.isCheckingUpdate ? "检查中…" : "检查更新") {
-                state.checkForUpdates(manual: true)
-            }
-            .buttonStyle(.plain)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .disabled(state.isCheckingUpdate)
-
-            Text("·").foregroundStyle(.tertiary)
-
-            Button("钥匙串") {
-                CertManager.openKeychainAccess()
-            }
-            .buttonStyle(.plain)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-
-            Text("·").foregroundStyle(.tertiary)
-
-            Button("退出") {
+            Button {
                 state.quitApp()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "power")
+                        .font(.system(size: 13))
+                    Text("退出")
+                        .font(.system(size: 13))
+                    Text("⌘Q")
+                        .font(.system(size: 11, design: .rounded))
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.primary)
+            .keyboardShortcut("q", modifiers: .command)
         }
     }
+
+    // MARK: - 轻量辅助提示条
 
     private func updateBanner(_ update: UpdateInfo) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Image(systemName: "arrow.down.circle.fill")
-                    .foregroundStyle(.blue)
-                    .font(.caption)
-                Text("发现新版本 v\(update.version)")
-                    .font(.caption.weight(.semibold))
-                Spacer()
-                if state.isInstallingUpdate {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Button("立即更新") {
-                        state.installAvailableUpdate()
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-
-                    Button("网页") {
-                        state.openUpdateDownloadPage()
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-
-                    Button {
-                        state.dismissAvailableUpdate()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .help("忽略此版本")
-                }
-            }
-            if let progress = state.updateProgressText, state.isInstallingUpdate {
-                Text(progress)
-                    .font(.caption2)
-                    .foregroundStyle(.blue)
-            } else if let notes = update.notes, !notes.isEmpty {
-                Text(notes)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(8)
-        .background(Color.blue.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
-    }
-
-    private func feedbackBanner(_ feedback: ActionFeedback) -> some View {
-        let iconName: String
-        let tint: Color
-        switch feedback.tone {
-        case .success:
-            iconName = "checkmark.circle.fill"
-            tint = .green
-        case .info:
-            iconName = "info.circle.fill"
-            tint = .blue
-        case .error:
-            iconName = "exclamationmark.triangle.fill"
-            tint = .red
-        }
-
-        return HStack(alignment: .center, spacing: 6) {
-            Image(systemName: iconName)
-                .foregroundStyle(tint)
-                .font(.caption)
-            Text(feedback.message)
-                .font(.caption)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 4)
-            Button {
-                state.dismissFeedback()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 7)
-        .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
-    }
-
-    private func alertBanner(text: String, buttonTitle: String, tint: Color, action: @escaping () -> Void) -> some View {
         HStack(spacing: 8) {
-            Text(text)
-                .font(.caption)
-                .fixedSize(horizontal: false, vertical: true)
+            Image(systemName: "arrow.down.circle.fill")
+                .foregroundStyle(.blue)
+            Text("发现新版 v\(update.version)")
+                .font(.caption.weight(.medium))
             Spacer()
-            Button(buttonTitle, action: action)
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+            Button(state.isInstallingUpdate ? "更新中…" : "立即更新") {
+                state.installAvailableUpdate()
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.mini)
+            .disabled(state.isInstallingUpdate)
         }
-        .padding(8)
-        .background(tint.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(Color.blue.opacity(0.12))
+        )
+    }
+
+    private var hijackBanner: some View {
+        HStack(spacing: 8) {
+            Text("其他代理工具修改了系统代理")
+                .font(.caption)
+            Spacer()
+            Button("重新接管") { state.reclaimSystemProxy() }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.mini)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(Color.orange.opacity(0.14))
+        )
+    }
+
+    private func feedbackPill(_ fb: ActionFeedback) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: fb.tone == .error ? "xmark.circle.fill" : (fb.tone == .success ? "checkmark.circle.fill" : "info.circle.fill"))
+                .font(.system(size: 11.5))
+                .foregroundStyle(fb.tone == .error ? .red : (fb.tone == .success ? .green : .blue))
+            Text(fb.message)
+                .font(.caption)
+                .lineLimit(2)
+            Spacer()
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.primary.opacity(0.06))
+        )
+    }
+}
+
+private struct MenuActionRow: View {
+    let icon: String
+    let title: String
+    let disabled: Bool
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 13.5, weight: .medium))
+                    .frame(width: 18, alignment: .center)
+                Text(title)
+                    .font(.system(size: 13, weight: .medium))
+                Spacer()
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7.5)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(hovered && !disabled ? Color.primary.opacity(0.08) : Color.clear)
+            )
+            .foregroundStyle(disabled ? .tertiary : .primary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .onHover { hovered = $0 }
     }
 }

@@ -1,0 +1,816 @@
+import AppKit
+import SwiftUI
+
+enum SettingsTab: String, CaseIterable, Identifiable {
+    case general = "通用与代理"
+    case enhance = "效率增强"
+    case mcp = "AI MCP"
+    case logs = "运行日志"
+    case about = "关于 FigCN"
+
+    var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .general: return "slider.horizontal.3"
+        case .enhance: return "sparkles"
+        case .mcp: return "cpu"
+        case .logs: return "terminal"
+        case .about: return "info.circle"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .general: return "管理开机自启动、智能加速、上游代理与本地根证书"
+        case .enhance: return "按需开启 Figma 画布增强模块，规则支持云端热更新"
+        case .mcp: return "本地原生双协议 Figma MCP，全兼容国内外 AI Agent"
+        case .logs: return "实时查看内核运行与代理命中记录，支持一键复制排查"
+        case .about: return "版本信息、自动更新与社区支持渠道"
+        }
+    }
+}
+
+struct SettingsView: View {
+    @ObservedObject var state: AppState
+    @State private var selectedTab: SettingsTab
+    @State private var selectedMcpPreset: McpClientPreset = .aiPrompt
+    @State private var copiedConfigRecently: Bool = false
+    @State private var portText: String = ""
+    @State private var mcpPortText: String = ""
+
+    init(state: AppState, initialTab: SettingsTab = .general) {
+        self.state = state
+        _selectedTab = State(initialValue: initialTab)
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            sidebar
+            Divider()
+            detailPane
+        }
+        .frame(width: 760, height: 590)
+        .ignoresSafeArea(.container, edges: .top)
+        .onAppear {
+            portText = String(state.config.port)
+            mcpPortText = String(state.config.mcpPort)
+        }
+    }
+
+    // MARK: - 左侧导航栏（SaaS / macOS 原生风格）
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // 为隐藏式红黄绿标题栏留出呼吸感
+            HStack(spacing: 8) {
+                Text("FigCN")
+                    .font(.system(size: 15, weight: .bold))
+                Text("v\(state.appVersion)")
+                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(Color.primary.opacity(0.07))
+                    )
+                Spacer()
+            }
+            .padding(.top, 38)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+
+            VStack(spacing: 3) {
+                ForEach(SettingsTab.allCases) { tab in
+                    SidebarNavRow(
+                        tab: tab,
+                        isSelected: selectedTab == tab,
+                        badgeDot: tab == .mcp && state.mcpBridgeConnected ? .green : nil
+                    ) {
+                        selectedTab = tab
+                    }
+                }
+            }
+            .padding(.horizontal, 10)
+
+            Spacer()
+
+            // 底部服务状态胶囊
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(state.phase == .running ? Color.green : Color.secondary.opacity(0.45))
+                    .frame(width: 7, height: 7)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(state.phase == .running ? "代理运行中" : "代理未启动")
+                        .font(.system(size: 11.5, weight: .medium))
+                    Text(state.phase == .running ? "127.0.0.1:\(state.config.port)" : "在菜单栏一键开启")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.primary.opacity(0.045))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
+            )
+            .padding(12)
+        }
+        .frame(width: 196)
+        .background(Color.primary.opacity(0.025))
+    }
+
+    // MARK: - 右侧内容区
+
+    private var detailPane: some View {
+        VStack(spacing: 0) {
+            // 顶部页面标题头
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(selectedTab.rawValue)
+                        .font(.system(size: 18, weight: .semibold))
+                    Text(selectedTab.subtitle)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+            .padding(.top, 26)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 16)
+
+            Divider()
+                .opacity(0.6)
+
+            ScrollView(.vertical, showsIndicators: true) {
+                VStack(alignment: .leading, spacing: 14) {
+                    switch selectedTab {
+                    case .general:
+                        generalTab
+                    case .enhance:
+                        enhanceTab
+                    case .mcp:
+                        mcpTab
+                    case .logs:
+                        logsTab
+                    case .about:
+                        aboutTab
+                    }
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 16)
+            }
+            .clipped()
+
+            if let fb = state.actionFeedback {
+                Divider()
+                HStack(spacing: 7) {
+                    Image(systemName: fb.tone == .error ? "xmark.circle.fill" : (fb.tone == .success ? "checkmark.circle.fill" : "info.circle.fill"))
+                        .foregroundStyle(fb.tone == .error ? .red : (fb.tone == .success ? .green : .blue))
+                    Text(fb.message)
+                        .font(.system(size: 12))
+                    Spacer()
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 9)
+                .background(.ultraThinMaterial)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // MARK: - Tab 1: 通用与代理
+
+    private var generalTab: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            settingsSection(title: "启动与网络") {
+                settingToggleRow(
+                    title: "开机自启动",
+                    desc: "登录系统后静默启动 FigCN 并自动开启汉化代理",
+                    isOn: Binding(
+                        get: { state.config.launchAtLogin },
+                        set: { state.toggleLaunchAtLogin($0) }
+                    ),
+                    disabled: false
+                )
+
+                Divider().opacity(0.5)
+
+                settingToggleRow(
+                    title: "Figma 智能加速",
+                    desc: "免改 hosts，自动对比直连与上游代理并择优最快节点",
+                    isOn: $state.config.fastDirectEnabled,
+                    disabled: state.phase == .running || state.phase.isBusy
+                ) {
+                    state.saveConfig()
+                }
+
+                Divider().opacity(0.5)
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("本地监听端口")
+                            .font(.system(size: 13, weight: .medium))
+                        Text("仅在当前设备本机环回监听，不对外网暴露")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text("127.0.0.1:")
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                    TextField("8080", text: $portText)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 82)
+                        .disabled(state.phase == .running || state.phase.isBusy)
+                        .onChange(of: portText) { val in
+                            if let p = Int(val.trimmingCharacters(in: .whitespaces)), (1024...65535).contains(p) {
+                                state.config.port = p
+                                state.saveConfig()
+                            }
+                        }
+                }
+            }
+
+            settingsSection(title: "上游代理（可选）") {
+                settingToggleRow(
+                    title: "串联上游代理",
+                    desc: "开启时自动探测 Clash / Mihomo / V2Ray 等本地代理端口并串联",
+                    isOn: Binding(
+                        get: { state.config.upstreamEnabled },
+                        set: { state.toggleUpstream($0) }
+                    ),
+                    disabled: state.phase == .running || state.phase.isBusy
+                )
+
+                if state.config.upstreamEnabled {
+                    HStack(spacing: 8) {
+                        TextField("http://127.0.0.1:7890", text: $state.config.upstream)
+                            .textFieldStyle(.roundedBorder)
+                            .disabled(state.phase == .running || state.phase.isBusy)
+                            .onChange(of: state.config.upstream) { _ in state.saveConfig() }
+
+                        PillActionButton(
+                            title: state.isDetectingUpstream ? "探测中…" : "自动探测",
+                            icon: "magnifyingglass",
+                            disabled: state.isDetectingUpstream || state.phase == .running || state.phase.isBusy
+                        ) {
+                            state.detectUpstream()
+                        }
+                    }
+                }
+            }
+
+            settingsSection(title: "证书与网络维护") {
+                HStack {
+                    HStack(spacing: 8) {
+                        Image(systemName: state.caInstalled ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
+                            .foregroundStyle(state.caInstalled ? .green : .orange)
+                            .font(.system(size: 16))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(state.caInstalled ? "本地根证书已信任" : "尚未信任本地根证书")
+                                .font(.system(size: 13, weight: .medium))
+                            Text("仅用于本地解析 Figma 语言包，私钥仅保存于本机")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    PillActionButton(
+                        title: state.isInstallingCA ? "安装中…" : (state.caInstalled ? "重新安装" : "一键安装"),
+                        style: state.caInstalled ? .secondary : .primary,
+                        disabled: state.isInstallingCA
+                    ) {
+                        state.installCA()
+                    }
+                }
+
+                Divider().opacity(0.5)
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("恢复系统代理")
+                            .font(.system(size: 13, weight: .medium))
+                        Text("若异常退出导致系统代理残留，可一键恢复到备份状态")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    PillActionButton(
+                        title: state.isRestoringProxy ? "恢复中…" : "立即恢复",
+                        disabled: state.isRestoringProxy || state.phase == .running
+                    ) {
+                        state.restoreSystemProxyManually()
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Tab 2: 效率增强
+
+    private var enhanceTab: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if state.phase == .running {
+                inlineNotice("当前服务运行中，修改增强开关需先在菜单栏停止服务再重新开启。")
+            }
+
+            settingsSection(title: "画布与搜索增强模块") {
+                settingToggleRow(
+                    title: "中文搜插件",
+                    desc: "纯代理层关键词映射，在 Figma 插件搜索框直接输入中文即可匹配对应英文插件",
+                    isOn: $state.config.enhancePluginSearch,
+                    disabled: state.phase == .running || state.phase.isBusy
+                ) { state.saveConfig() }
+
+                Divider().opacity(0.5)
+
+                settingToggleRow(
+                    title: "中文字体增强",
+                    desc: "悬停显示 165+ 常用字体中文名气泡，支持中文 / 拼音首字母搜索候选与常用收藏",
+                    isOn: $state.config.enhanceFontPicker,
+                    disabled: state.phase == .running || state.phase.isBusy
+                ) { state.saveConfig() }
+
+                Divider().opacity(0.5)
+
+                settingToggleRow(
+                    title: "上下文菜单",
+                    desc: "按当前选中图层类型（文本 / 多选 / 实例 / 自动布局 / 普通图层）动态切换高频动作，支持创建多个组件与图钉固定",
+                    isOn: $state.config.enhanceUi3Toolbar,
+                    disabled: state.phase == .running || state.phase.isBusy
+                ) { state.saveConfig() }
+            }
+        }
+    }
+
+    // MARK: - Tab 3: AI MCP 服务（v4.0.0）
+
+    private var mcpTab: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            settingsSection(title: "本地 MCP 服务") {
+                settingToggleRow(
+                    title: "启用本地原生 Figma MCP",
+                    desc: "内置 Rust 双协议服务（Streamable HTTP + SSE），零 Node.js 依赖，支持全部国产与海外 AI 客户端",
+                    isOn: $state.config.mcpEnabled,
+                    disabled: state.phase == .running || state.phase.isBusy
+                ) { state.saveConfig() }
+
+                Divider().opacity(0.5)
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("服务监听端口")
+                            .font(.system(size: 13, weight: .medium))
+                        Text("仅绑定 127.0.0.1，数据全程本地流转")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text("127.0.0.1:")
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                    TextField("18456", text: $mcpPortText)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 82)
+                        .disabled(state.phase == .running || state.phase.isBusy)
+                        .onChange(of: mcpPortText) { val in
+                            if let p = Int(val.trimmingCharacters(in: .whitespaces)), (1024...65535).contains(p) {
+                                state.config.mcpPort = p
+                                state.saveConfig()
+                            }
+                        }
+                }
+            }
+
+            settingsSection(title: "Figma 桥接插件（FigCN Bridge）") {
+                HStack(spacing: 10) {
+                    Circle()
+                        .fill(state.mcpBridgeConnected ? Color.green : (state.mcpServerOnline ? Color.orange : Color.secondary.opacity(0.45)))
+                        .frame(width: 9, height: 9)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(mcpStatusTitle)
+                            .font(.system(size: 13, weight: .medium))
+                        Text(mcpStatusSubtitle)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    PillActionButton(
+                        title: state.isUpdatingBridgePlugin ? "同步中…" : "更新插件",
+                        icon: "arrow.triangle.2.circlepath",
+                        disabled: state.isUpdatingBridgePlugin
+                    ) {
+                        state.updateBridgePluginFromRepo()
+                    }
+                    PillActionButton(
+                        title: "打开目录",
+                        icon: "folder"
+                    ) {
+                        state.openBridgePluginFolder()
+                    }
+                }
+
+                Text("固定路径：~/.figcn/plugin-bridge/manifest.json · 在 Figma「插件 → 开发 → 导入清单中的插件…」导入一次即可，后续升级自动同步，免重新导入。")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            settingsSection(title: "快速接入 AI 客户端") {
+                // 简洁 SaaS 胶囊分段按钮（强制单行等高）
+                HStack(spacing: 6) {
+                    ForEach(McpClientPreset.allCases) { preset in
+                        let active = selectedMcpPreset == preset
+                        Button {
+                            selectedMcpPreset = preset
+                        } label: {
+                            Text(preset.rawValue)
+                                .font(.system(size: 11.5, weight: active ? .semibold : .regular))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(active ? Color.accentColor.opacity(0.2) : Color.primary.opacity(0.055))
+                                )
+                                .overlay(
+                                    Capsule(style: .continuous)
+                                        .strokeBorder(active ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.08), lineWidth: 1)
+                                )
+                                .foregroundStyle(active ? Color.accentColor : .secondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Spacer(minLength: 0)
+                }
+
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 8) {
+                        Text(selectedMcpPreset.transportBadge)
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer()
+                        CircleIconButton(
+                            icon: copiedConfigRecently ? "checkmark" : "doc.on.doc",
+                            tint: copiedConfigRecently ? .green : .primary,
+                            tooltip: copiedConfigRecently ? "已复制" : "复制 \(selectedMcpPreset.rawValue)"
+                        ) {
+                            state.copyMcpConfig(for: selectedMcpPreset)
+                            copiedConfigRecently = true
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+                                copiedConfigRecently = false
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(Color.primary.opacity(0.04))
+
+                    Divider().opacity(0.4)
+
+                    Text(selectedMcpPreset.configSnippet(port: state.config.mcpPort))
+                        .font(.system(size: 11.5, design: .monospaced))
+                        .textSelection(.enabled)
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color.black.opacity(0.24))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+                )
+
+                Text("已内置 10 个核心读写工具：精简读选区（省 90% Token）、导出截图、读取设计变量、创建画板/文本与批量修改文案。")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // MARK: - Tab 4: 运行日志
+
+    private var logsTab: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("共 \(state.logs.count) 条内核与代理日志")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                PillActionButton(title: "复制日志", icon: "doc.on.doc") {
+                    state.copyLogs()
+                }
+                PillActionButton(title: "清空", icon: "trash") {
+                    state.clearLogs()
+                }
+            }
+
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 4) {
+                    if state.logs.isEmpty {
+                        Text("暂无日志，开启服务后将在此实时显示。")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.tertiary)
+                            .padding(.top, 20)
+                    } else {
+                        ForEach(Array(state.logs.suffix(180).enumerated()), id: \.offset) { _, line in
+                            Text(line)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
+                .padding(12)
+            }
+            .frame(height: 340)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.black.opacity(0.24))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+            )
+        }
+    }
+
+    // MARK: - Tab 5: 关于 FigCN
+
+    private var aboutTab: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            settingsSection(title: "应用信息") {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("FigCN v\(state.appVersion)")
+                            .font(.system(size: 16, weight: .semibold))
+                        Text("免费开源的零修改 Figma 全中文汉化、双路智能加速与本地 AI MCP 助手。")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    PillActionButton(
+                        title: state.isCheckingUpdate ? "检查中…" : "检查更新",
+                        icon: "arrow.clockwise",
+                        style: .primary,
+                        disabled: state.isCheckingUpdate || state.isInstallingUpdate
+                    ) {
+                        state.checkForUpdates(manual: true)
+                    }
+                }
+            }
+
+            settingsSection(title: "官网与开源社区") {
+                HStack(spacing: 16) {
+                    Link(destination: URL(string: "https://figcn.rainforest.org.cn/")!) {
+                        Label("官方网站", systemImage: "globe")
+                    }
+                    Link(destination: URL(string: "https://figcn.rainforest.org.cn/community.html")!) {
+                        Label("社区论坛", systemImage: "bubble.left.and.bubble.right")
+                    }
+                    Link(destination: URL(string: "https://github.com/kailous/FigCN")!) {
+                        Label("GitHub 仓库", systemImage: "chevron.left.forwardslash.chevron.right")
+                    }
+                }
+                .font(.system(size: 12.5, weight: .medium))
+            }
+        }
+    }
+
+    // MARK: - 复用组件
+
+    private var mcpStatusTitle: String {
+        if !state.config.mcpEnabled { return "MCP 服务未开启" }
+        if state.phase != .running { return "等待启动 FigCN 主服务" }
+        if state.mcpBridgeConnected {
+            let suffix = state.mcpBridgeReadOnly ? "（只读保护）" : ""
+            return "已连接 Figma 画布\(suffix)"
+        }
+        return state.mcpServerOnline ? "MCP 已就绪 · 等待 Figma 插件连接" : "MCP 服务启动中…"
+    }
+
+    private var mcpStatusSubtitle: String {
+        if state.mcpBridgeConnected && !state.mcpBridgeFileName.isEmpty {
+            return "当前文件：\(state.mcpBridgeFileName)"
+        }
+        return "Streamable HTTP: /mcp  ·  SSE: /sse"
+    }
+
+    private func inlineNotice(_ text: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "info.circle.fill")
+                .foregroundStyle(.blue)
+            Text(text)
+                .font(.system(size: 11.5))
+                .foregroundStyle(.secondary)
+            Spacer()
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.blue.opacity(0.1))
+        )
+    }
+
+    private func settingToggleRow(
+        title: String,
+        desc: String,
+        isOn: Binding<Bool>,
+        disabled: Bool,
+        onChange: (() -> Void)? = nil
+    ) -> some View {
+        HStack(alignment: .center, spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 13, weight: .medium))
+                Text(desc)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            Toggle("", isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .disabled(disabled)
+                .onChange(of: isOn.wrappedValue) { _ in
+                    onChange?()
+                }
+        }
+    }
+
+    private func settingsSection<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(.leading, 2)
+            VStack(alignment: .leading, spacing: 12) {
+                content()
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.primary.opacity(0.038))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+            )
+        }
+    }
+}
+
+private struct SidebarNavRow: View {
+    let tab: SettingsTab
+    let isSelected: Bool
+    let badgeDot: Color?
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                Image(systemName: tab.icon)
+                    .font(.system(size: 13, weight: .medium))
+                    .frame(width: 18, alignment: .center)
+                Text(tab.rawValue)
+                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                Spacer()
+                if let dot = badgeDot {
+                    Circle()
+                        .fill(dot)
+                        .frame(width: 6, height: 6)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7.5)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(
+                        isSelected
+                            ? Color.accentColor.opacity(0.18)
+                            : (hovered ? Color.primary.opacity(0.06) : Color.clear)
+                    )
+            )
+            .foregroundStyle(isSelected ? Color.accentColor : .primary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+    }
+}
+
+private enum PillButtonStyleKind {
+    case primary
+    case secondary
+}
+
+private struct PillActionButton: View {
+    let title: String
+    var icon: String? = nil
+    var style: PillButtonStyleKind = .secondary
+    var disabled: Bool = false
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                if let icon {
+                    Image(systemName: icon)
+                        .font(.system(size: 11, weight: .medium))
+                }
+                Text(title)
+                    .font(.system(size: 12, weight: .medium))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            .padding(.horizontal, 13)
+            .padding(.vertical, 6)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(backgroundColor)
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(borderColor, lineWidth: 1)
+            )
+            .foregroundStyle(foregroundColor)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .opacity(disabled ? 0.45 : 1)
+        .onHover { hovered = $0 }
+    }
+
+    private var backgroundColor: Color {
+        switch style {
+        case .primary:
+            return hovered ? Color.accentColor.opacity(0.92) : Color.accentColor
+        case .secondary:
+            return hovered ? Color.primary.opacity(0.11) : Color.primary.opacity(0.065)
+        }
+    }
+
+    private var borderColor: Color {
+        switch style {
+        case .primary:
+            return Color.white.opacity(0.16)
+        case .secondary:
+            return hovered ? Color.primary.opacity(0.18) : Color.primary.opacity(0.1)
+        }
+    }
+
+    private var foregroundColor: Color {
+        switch style {
+        case .primary: return .white
+        case .secondary: return .primary
+        }
+    }
+}
+
+private struct CircleIconButton: View {
+    let icon: String
+    var tint: Color = .primary
+    var tooltip: String = ""
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(tint)
+                .frame(width: 28, height: 28)
+                .background(
+                    Circle()
+                        .fill(hovered ? Color.primary.opacity(0.14) : Color.primary.opacity(0.08))
+                )
+                .overlay(
+                    Circle()
+                        .strokeBorder(Color.primary.opacity(hovered ? 0.2 : 0.1), lineWidth: 1)
+                )
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(tooltip)
+        .onHover { hovered = $0 }
+    }
+}

@@ -62,6 +62,7 @@ jobs:
         run: |
           dotnet publish windows/FigCN.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o dist-win/FigCN-win-x64
           cp -f core/target/release/figcn-core.exe dist-win/FigCN-win-x64/figcn-core.exe
+          cp -R plugin-bridge dist-win/FigCN-win-x64/plugin-bridge
           test -f dist-win/FigCN-win-x64/figcn-core.exe
           ls -lh dist-win/FigCN-win-x64
           cd dist-win

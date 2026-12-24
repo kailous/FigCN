@@ -43,7 +43,7 @@
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="FigCN" FontSize="15" FontWeight="SemiBold" />
-                    <TextBlock x:Name="VersionText" Text="v3.0.6" FontSize="11" Foreground="#888888" Margin="6,0,0,1" VerticalAlignment="Bottom" />
+                    <TextBlock x:Name="VersionText" Text="v4.0.0" FontSize="11" Foreground="#888888" Margin="6,0,0,1" VerticalAlignment="Bottom" />
                 </StackPanel>
                 <TextBlock Text="Figma 汉化代理助手" FontSize="11.5" Foreground="#A0A0A0" />
             </StackPanel>
@@ -134,11 +134,29 @@
 
         <!-- 增强功能（规则远程热更新） -->
         <TextBlock Text="增强功能（规则远程热更新）" FontSize="11" Foreground="#A0A0A0" Margin="0,0,0,4" />
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
             <CheckBox x:Name="EnhancePluginSearchCheck" Content="中文搜插件" Margin="0,0,12,0" ToolTip="代理层将插件搜索中文关键词自动映射为英文" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
             <CheckBox x:Name="EnhanceFontPickerCheck" Content="中文字体" Margin="0,0,12,0" ToolTip="字体中文名显示、中文/拼音搜索候选与常用字体收藏" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
             <CheckBox x:Name="EnhanceUi3ToolbarCheck" Content="上下文菜单" ToolTip="按选中图层类型动态切换的画布上下文快捷菜单" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
         </StackPanel>
+
+        <!-- AI MCP 服务（默认折叠，不干扰基础汉化体验） -->
+        <Expander Header="AI MCP 服务（兼容 DeepSeek Harness / Cherry Studio / Trae / 通义灵码 / Cursor）" Foreground="#C8C8C8" FontSize="11.5" Margin="0,0,0,10" IsExpanded="False">
+            <StackPanel Margin="0,6,0,0">
+                <Grid Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <CheckBox x:Name="McpEnabledCheck" Grid.Column="0" Content="启用本地 MCP 服务 (127.0.0.1:18456)" VerticalAlignment="Center" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <Button x:Name="CopyMcpConfigButton" Content="复制配置" Click="OnCopyMcpConfigClick" Padding="8,3" Margin="0,0,6,0" FontSize="11" />
+                        <Button x:Name="OpenBridgePluginButton" Content="插件目录" Click="OnOpenBridgePluginClick" Padding="8,3" FontSize="11" />
+                    </StackPanel>
+                </Grid>
+                <TextBlock Text="支持 Streamable HTTP (/mcp) 与 SSE (/sse) 双协议；在 Figma 导入插件目录中的 manifest.json 即可读写画布。" FontSize="10.5" Foreground="#888888" TextWrapping="Wrap" />
+            </StackPanel>
+        </Expander>
 
         <!-- 开机自启动 -->
         <Grid Margin="0,0,0,10">

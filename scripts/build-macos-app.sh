@@ -36,6 +36,10 @@ fi
 if [ -f "$ROOT_DIR/icon/trayTemplate@2x.png" ]; then
   cp "$ROOT_DIR/icon/trayTemplate@2x.png" "$APP_BUNDLE/Contents/Resources/trayTemplate@2x.png"
 fi
+if [ -d "$ROOT_DIR/plugin-bridge" ]; then
+  rm -rf "$APP_BUNDLE/Contents/Resources/plugin-bridge"
+  cp -R "$ROOT_DIR/plugin-bridge" "$APP_BUNDLE/Contents/Resources/plugin-bridge"
+fi
 
 cat > "$APP_BUNDLE/Contents/Info.plist" << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -57,9 +61,9 @@ cat > "$APP_BUNDLE/Contents/Info.plist" << 'EOF'
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>3.0.6</string>
+  <string>4.0.0</string>
   <key>CFBundleVersion</key>
-  <string>8</string>
+  <string>10</string>
   <key>LSMinimumSystemVersion</key>
   <string>13.0</string>
   <key>LSUIElement</key>

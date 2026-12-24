@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var popover: NSPopover!
     private var hostingController: NSHostingController<MenuBarView>!
+    private var settingsWindow: NSWindow?
     private var hijackCancellable: AnyCancellable?
     private var normalTrayIcon: NSImage?
     private var hijackedTrayIcon: NSImage?
@@ -110,6 +111,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.activate(ignoringOtherApps: true)
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
+    }
+
+    func openSettingsWindow(initialTab: SettingsTab = .general) {
+        popover.performClose(nil)
+
+        if let win = settingsWindow {
+            if let host = win.contentViewController as? NSHostingController<SettingsView> {
+                host.rootView = SettingsView(state: state, initialTab: initialTab)
+            }
+            NSApp.activate(ignoringOtherApps: true)
+            win.makeKeyAndOrderFront(nil)
+            return
+        }
+
+        let host = NSHostingController(rootView: SettingsView(state: state, initialTab: initialTab))
+        let win = NSWindow(contentViewController: host)
+        win.title = "FigCN 设置"
+        win.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
+        win.titlebarAppearsTransparent = true
+        win.titleVisibility = .hidden
+        win.isMovableByWindowBackground = true
+        win.isReleasedWhenClosed = false
+        win.setContentSize(NSSize(width: 760, height: 590))
+        win.center()
+        settingsWindow = win
+
+        NSApp.activate(ignoringOtherApps: true)
+        win.makeKeyAndOrderFront(nil)
     }
 
     private static func loadTrayIcon() -> NSImage? {
