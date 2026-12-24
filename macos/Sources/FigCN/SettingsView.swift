@@ -241,12 +241,13 @@ struct SettingsView: View {
             settingsSection(title: "上游代理（可选）") {
                 settingToggleRow(
                     title: "串联上游代理",
-                    desc: "如果你正在使用 Clash / Mihomo / V2Ray，可自动串联避免冲突",
-                    isOn: $state.config.upstreamEnabled,
+                    desc: "开启时自动探测 Clash / Mihomo / V2Ray 等本地代理端口并串联",
+                    isOn: Binding(
+                        get: { state.config.upstreamEnabled },
+                        set: { state.toggleUpstream($0) }
+                    ),
                     disabled: state.phase == .running || state.phase.isBusy
-                ) {
-                    state.saveConfig()
-                }
+                )
 
                 if state.config.upstreamEnabled {
                     HStack(spacing: 8) {
