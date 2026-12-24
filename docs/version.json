@@ -1,8 +1,8 @@
 {
-  "version": "4.1.0",
+  "version": "4.1.1",
   "download_url": "https://figcn.rainforest.org.cn/",
-  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.1.0",
-  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.0/FigCN-mac-arm64.zip",
-  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.0/FigCN-win-x64.zip",
-  "notes": "全新常用插件侧边栏：右侧贴边 0ms 秒开常用插件，支持从 Figma「工具」面板一键固定；FigCN Bridge 常驻置顶并深度整合，收起后后台保持 AI MCP 连接。"
+  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.1.1",
+  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.1/FigCN-mac-arm64.zip",
+  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.1/FigCN-win-x64.zip",
+  "notes": "修复切换插件后普通插件的关闭按钮仍显示为“收起”的问题。现在只有 FigCN Bridge 会收起到侧边栏并保持 MCP 连接，其他插件点击 × 正常关闭。"
 }
