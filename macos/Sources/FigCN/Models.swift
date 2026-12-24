@@ -98,22 +98,30 @@ struct AppConfig: Codable, Equatable {
 }
 
 enum McpClientPreset: String, CaseIterable, Identifiable {
+    case aiPrompt = "AI 接入提示词"
     case deepseekCursor = "DeepSeek / Cursor"
     case cherryStudio = "Cherry Studio"
     case trae = "Trae / 通义灵码"
-    case mcpUrl = "仅 /mcp 地址"
 
     var id: String { rawValue }
 
     var transportBadge: String {
         switch self {
-        case .deepseekCursor, .mcpUrl: return "Streamable HTTP · 适配 DeepSeek Harness / Cursor / Claude / Antigravity"
+        case .aiPrompt: return "直接发给任意 AI Agent，让它自动帮你完成 MCP 接入"
+        case .deepseekCursor: return "Streamable HTTP · 适配 DeepSeek Harness / Cursor / Claude / Antigravity"
         case .cherryStudio, .trae: return "HTTP + SSE · 适配 Cherry Studio / Trae / 通义灵码 / Cline"
         }
     }
 
     func configSnippet(port: Int) -> String {
         switch self {
+        case .aiPrompt:
+            return """
+            请帮我接入本地 FigCN Figma MCP 服务（服务器名建议为 figcn）：
+            - 优先使用 Streamable HTTP：http://127.0.0.1:\(port)/mcp
+            - 若仅支持 SSE 则使用：http://127.0.0.1:\(port)/sse
+            配置完成后，请调用 figma_get_status 验证连接是否正常。
+            """
         case .deepseekCursor:
             return """
             {
@@ -146,8 +154,6 @@ enum McpClientPreset: String, CaseIterable, Identifiable {
               }
             }
             """
-        case .mcpUrl:
-            return "http://127.0.0.1:\(port)/mcp"
         }
     }
 }

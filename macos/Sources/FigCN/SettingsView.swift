@@ -34,7 +34,8 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     @ObservedObject var state: AppState
     @State private var selectedTab: SettingsTab
-    @State private var selectedMcpPreset: McpClientPreset = .deepseekCursor
+    @State private var selectedMcpPreset: McpClientPreset = .aiPrompt
+    @State private var copiedConfigRecently: Bool = false
     @State private var portText: String = ""
     @State private var mcpPortText: String = ""
 
@@ -254,10 +255,13 @@ struct SettingsView: View {
                             .disabled(state.phase == .running || state.phase.isBusy)
                             .onChange(of: state.config.upstream) { _ in state.saveConfig() }
 
-                        Button(state.isDetectingUpstream ? "探测中…" : "自动探测") {
+                        PillActionButton(
+                            title: state.isDetectingUpstream ? "探测中…" : "自动探测",
+                            icon: "magnifyingglass",
+                            disabled: state.isDetectingUpstream || state.phase == .running || state.phase.isBusy
+                        ) {
                             state.detectUpstream()
                         }
-                        .disabled(state.isDetectingUpstream || state.phase == .running || state.phase.isBusy)
                     }
                 }
             }
@@ -277,10 +281,13 @@ struct SettingsView: View {
                         }
                     }
                     Spacer()
-                    Button(state.isInstallingCA ? "安装中…" : (state.caInstalled ? "重新安装" : "一键安装")) {
+                    PillActionButton(
+                        title: state.isInstallingCA ? "安装中…" : (state.caInstalled ? "重新安装" : "一键安装"),
+                        style: state.caInstalled ? .secondary : .primary,
+                        disabled: state.isInstallingCA
+                    ) {
                         state.installCA()
                     }
-                    .disabled(state.isInstallingCA)
                 }
 
                 Divider().opacity(0.5)
@@ -294,10 +301,12 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button(state.isRestoringProxy ? "恢复中…" : "立即恢复") {
+                    PillActionButton(
+                        title: state.isRestoringProxy ? "恢复中…" : "立即恢复",
+                        disabled: state.isRestoringProxy || state.phase == .running
+                    ) {
                         state.restoreSystemProxyManually()
                     }
-                    .disabled(state.isRestoringProxy || state.phase == .running)
                 }
             }
         }
@@ -392,11 +401,17 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button(state.isUpdatingBridgePlugin ? "同步中…" : "更新插件") {
+                    PillActionButton(
+                        title: state.isUpdatingBridgePlugin ? "同步中…" : "更新插件",
+                        icon: "arrow.triangle.2.circlepath",
+                        disabled: state.isUpdatingBridgePlugin
+                    ) {
                         state.updateBridgePluginFromRepo()
                     }
-                    .disabled(state.isUpdatingBridgePlugin)
-                    Button("打开目录") {
+                    PillActionButton(
+                        title: "打开目录",
+                        icon: "folder"
+                    ) {
                         state.openBridgePluginFolder()
                     }
                 }
@@ -408,7 +423,7 @@ struct SettingsView: View {
             }
 
             settingsSection(title: "快速接入 AI 客户端") {
-                // 简洁 SaaS 分段按钮（强制单行等高，绝不折行）
+                // 简洁 SaaS 胶囊分段按钮（强制单行等高）
                 HStack(spacing: 6) {
                     ForEach(McpClientPreset.allCases) { preset in
                         let active = selectedMcpPreset == preset
@@ -419,11 +434,15 @@ struct SettingsView: View {
                                 .font(.system(size: 11.5, weight: active ? .semibold : .regular))
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
-                                .padding(.horizontal, 10)
+                                .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .fill(active ? Color.accentColor.opacity(0.2) : Color.primary.opacity(0.05))
+                                    Capsule(style: .continuous)
+                                        .fill(active ? Color.accentColor.opacity(0.2) : Color.primary.opacity(0.055))
+                                )
+                                .overlay(
+                                    Capsule(style: .continuous)
+                                        .strokeBorder(active ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.08), lineWidth: 1)
                                 )
                                 .foregroundStyle(active ? Color.accentColor : .secondary)
                         }
@@ -433,24 +452,27 @@ struct SettingsView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack {
+                    HStack(spacing: 8) {
                         Text(selectedMcpPreset.transportBadge)
                             .font(.system(size: 10.5, weight: .medium))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .truncationMode(.tail)
                         Spacer()
-                        Button {
+                        CircleIconButton(
+                            icon: copiedConfigRecently ? "checkmark" : "doc.on.doc",
+                            tint: copiedConfigRecently ? .green : .primary,
+                            tooltip: copiedConfigRecently ? "已复制" : "复制 \(selectedMcpPreset.rawValue)"
+                        ) {
                             state.copyMcpConfig(for: selectedMcpPreset)
-                        } label: {
-                            Label("复制配置", systemImage: "doc.on.doc")
-                                .font(.system(size: 11, weight: .medium))
+                            copiedConfigRecently = true
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+                                copiedConfigRecently = false
+                            }
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.mini)
                     }
                     .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 7)
                     .background(Color.primary.opacity(0.04))
 
                     Divider().opacity(0.4)
@@ -486,17 +508,12 @@ struct SettingsView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button {
+                PillActionButton(title: "复制日志", icon: "doc.on.doc") {
                     state.copyLogs()
-                } label: {
-                    Label("复制日志", systemImage: "doc.on.doc")
                 }
-                .controlSize(.small)
-
-                Button("清空") {
+                PillActionButton(title: "清空", icon: "trash") {
                     state.clearLogs()
                 }
-                .controlSize(.small)
             }
 
             ScrollView {
@@ -544,11 +561,14 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button(state.isCheckingUpdate ? "检查中…" : "检查更新") {
+                    PillActionButton(
+                        title: state.isCheckingUpdate ? "检查中…" : "检查更新",
+                        icon: "arrow.clockwise",
+                        style: .primary,
+                        disabled: state.isCheckingUpdate || state.isInstallingUpdate
+                    ) {
                         state.checkForUpdates(manual: true)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(state.isCheckingUpdate || state.isInstallingUpdate)
                 }
             }
 
@@ -691,6 +711,105 @@ private struct SidebarNavRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+    }
+}
+
+private enum PillButtonStyleKind {
+    case primary
+    case secondary
+}
+
+private struct PillActionButton: View {
+    let title: String
+    var icon: String? = nil
+    var style: PillButtonStyleKind = .secondary
+    var disabled: Bool = false
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                if let icon {
+                    Image(systemName: icon)
+                        .font(.system(size: 11, weight: .medium))
+                }
+                Text(title)
+                    .font(.system(size: 12, weight: .medium))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            .padding(.horizontal, 13)
+            .padding(.vertical, 6)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(backgroundColor)
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(borderColor, lineWidth: 1)
+            )
+            .foregroundStyle(foregroundColor)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .opacity(disabled ? 0.45 : 1)
+        .onHover { hovered = $0 }
+    }
+
+    private var backgroundColor: Color {
+        switch style {
+        case .primary:
+            return hovered ? Color.accentColor.opacity(0.92) : Color.accentColor
+        case .secondary:
+            return hovered ? Color.primary.opacity(0.11) : Color.primary.opacity(0.065)
+        }
+    }
+
+    private var borderColor: Color {
+        switch style {
+        case .primary:
+            return Color.white.opacity(0.16)
+        case .secondary:
+            return hovered ? Color.primary.opacity(0.18) : Color.primary.opacity(0.1)
+        }
+    }
+
+    private var foregroundColor: Color {
+        switch style {
+        case .primary: return .white
+        case .secondary: return .primary
+        }
+    }
+}
+
+private struct CircleIconButton: View {
+    let icon: String
+    var tint: Color = .primary
+    var tooltip: String = ""
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(tint)
+                .frame(width: 28, height: 28)
+                .background(
+                    Circle()
+                        .fill(hovered ? Color.primary.opacity(0.14) : Color.primary.opacity(0.08))
+                )
+                .overlay(
+                    Circle()
+                        .strokeBorder(Color.primary.opacity(hovered ? 0.2 : 0.1), lineWidth: 1)
+                )
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(tooltip)
         .onHover { hovered = $0 }
     }
 }
