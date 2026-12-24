@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigCN 更新日志 — 最新版本 v3.0.4 下载与功能迭代记录</title>
-  <meta name="description" content="查看 FigCN（Figma 中文汉化与智能加速助手）完整版本更新日志：v3.0.4 升级「上下文菜单」支持按图层类型智能切换、创建多个组件一键直达与自定义固定，并扩充 165 个中文字体词典。" />
+  <title>FigCN 更新日志 — 最新版本 v3.0.5 下载与功能迭代记录</title>
+  <meta name="description" content="查看 FigCN（Figma 中文汉化与智能加速助手）完整版本更新日志：v3.0.5 补充 prototype_app 原型演示页汉化规则并升级双端深度清理 Figma 缓存。" />
   <meta name="keywords" content="FigCN 更新日志,FigCN 3.0,FigCN 下载,Figma 汉化最新版本,Figma 智能加速,Figma 中文搜插件,Figma UI3" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
@@ -24,7 +24,7 @@
   <meta property="og:site_name" content="FigCN" />
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/changelog.html" />
-  <meta property="og:title" content="FigCN 更新日志 — v3.0.4 智能上下文菜单 + 自定义固定" />
+  <meta property="og:title" content="FigCN 更新日志 — v3.0.5 补充 prototype_app 汉化与深度清缓存" />
   <meta property="og:description" content="记录 FigCN 从原生 2.0 架构重构到 3.0 智能双路加速与效率增强模块的每一次演进。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
@@ -224,11 +224,29 @@
       </div>
 
       <div class="release-list">
-        <article class="release-card latest" id="v3.0.4">
+        <article class="release-card latest" id="v3.0.5">
+          <div class="release-head">
+            <div class="release-ver">
+              <h2>v3.0.5</h2>
+              <span class="badge-latest">最新版</span>
+            </div>
+            <time class="release-date" datetime="2026-12-24">2026-12-24</time>
+          </div>
+          <ul>
+            <li><strong>补充 <code>prototype_app</code> 原型演示页汉化规则（<a class="inline-link" href="https://github.com/kailous/FigCN/issues/3" target="_blank" rel="noopener noreferrer">#3</a>）</strong>：代理层现同时拦截并汉化 <code>figma_app</code> 与 <code>prototype_app</code> 英文资源包，原型播放界面也同步显示中文。</li>
+            <li><strong>双端深度清理 Figma 缓存升级</strong>：macOS / Windows 的「清理 Figma 缓存」现覆盖顶层与所有 <code>DesktopProfile</code> 下的 <code>Cache</code>、<code>Code Cache</code>、<code>Service Worker/CacheStorage</code> 与 <code>Service Worker/ScriptCache</code>，彻底解决 Electron 残留缓存导致重启后仍显示英文的问题（保留账号登录状态）。</li>
+          </ul>
+          <div class="release-links">
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v3.0.5/FigCN-mac-arm64.zip" download>下载 macOS 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v3.0.5/FigCN-win-x64.zip" download>下载 Windows 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/tag/v3.0.5" target="_blank" rel="noopener noreferrer">查看 Release 说明 →</a>
+          </div>
+        </article>
+
+        <article class="release-card" id="v3.0.4">
           <div class="release-head">
             <div class="release-ver">
               <h2>v3.0.4</h2>
-              <span class="badge-latest">最新版</span>
             </div>
             <time class="release-date" datetime="2026-12-24">2026-12-24</time>
           </div>

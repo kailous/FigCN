@@ -1,8 +1,8 @@
 {
-  "version": "3.0.4",
+  "version": "3.0.5",
   "download_url": "https://figcn.rainforest.org.cn/",
-  "release_url": "https://github.com/kailous/FigCN/releases/tag/v3.0.4",
-  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v3.0.4/FigCN-mac-arm64.zip",
-  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v3.0.4/FigCN-win-x64.zip",
-  "notes": "全新升级「上下文菜单」：支持按文本/多选/实例/自动布局/普通图层智能切换专属动作组、一键触发「创建多个组件」、在「更多」菜单点击图钉自定义固定常用按钮；中文字体词典扩充至 165 个常用中文字体。"
+  "release_url": "https://github.com/kailous/FigCN/releases/tag/v3.0.5",
+  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v3.0.5/FigCN-mac-arm64.zip",
+  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v3.0.5/FigCN-win-x64.zip",
+  "notes": "补充 prototype_app 原型演示页汉化规则；升级 macOS / Windows 深度清理 Figma 缓存（覆盖 Code Cache 与 Service Worker 缓存），彻底解决旧缓存导致重启后仍显示英文的问题。"
 }
