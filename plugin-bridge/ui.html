@@ -494,9 +494,6 @@
           <span class="pulse-dot"></span>
           <span id="statusLabel">连接中</span>
         </span>
-        <button id="collapseBtn" class="icon-btn" title="缩小为侧边悬浮胶囊">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10L8 6L12 10"/></svg>
-        </button>
       </div>
     </div>
 
@@ -592,8 +589,8 @@
       document.body.classList.toggle('is-mini', mini);
       parent.postMessage({ pluginMessage: { type: 'ui-resize', mini: !!mini } }, '*');
     }
-    collapseBtn.addEventListener('click', () => setMiniMode(true));
-    expandBtn.addEventListener('click', () => setMiniMode(false));
+    if (collapseBtn) collapseBtn.addEventListener('click', () => setMiniMode(true));
+    if (expandBtn) expandBtn.addEventListener('click', () => setMiniMode(false));
 
     let activeBase = ENDPOINTS[0];
     let endpointIndex = 0;

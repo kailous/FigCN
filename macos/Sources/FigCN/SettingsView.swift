@@ -346,6 +346,15 @@ struct SettingsView: View {
                     isOn: $state.config.enhanceUi3Toolbar,
                     disabled: state.phase == .running || state.phase.isBusy
                 ) { state.saveConfig() }
+
+                Divider().opacity(0.5)
+
+                settingToggleRow(
+                    title: "常用插件侧边栏",
+                    desc: "紧贴右侧属性面板的快捷插件栏，0ms 原生秒开常用插件与本地开发插件，支持从工具栏一键固定与排序",
+                    isOn: $state.config.enhancePluginSidebar,
+                    disabled: state.phase == .running || state.phase.isBusy
+                ) { state.saveConfig() }
             }
         }
     }

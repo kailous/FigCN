@@ -574,6 +574,7 @@ final class AppState: ObservableObject {
                 enhancePluginSearch: config.enhancePluginSearch,
                 enhanceFontPicker: config.enhanceFontPicker,
                 enhanceUi3Toolbar: config.enhanceUi3Toolbar,
+                enhancePluginSidebar: config.enhancePluginSidebar,
                 mcpEnabled: config.mcpEnabled,
                 mcpPort: config.mcpPort,
                 onLog: { [weak self] line in

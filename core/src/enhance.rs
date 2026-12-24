@@ -28,15 +28,16 @@ pub struct EnhanceFlags {
     pub plugin_search: bool,
     pub font_picker: bool,
     pub ui3_toolbar: bool,
+    pub plugin_sidebar: bool,
 }
 
 impl EnhanceFlags {
     pub fn any_enabled(&self) -> bool {
-        self.plugin_search || self.font_picker || self.ui3_toolbar
+        self.plugin_search || self.font_picker || self.ui3_toolbar || self.plugin_sidebar
     }
 
     pub fn needs_html_injection(&self) -> bool {
-        self.font_picker || self.ui3_toolbar
+        self.font_picker || self.ui3_toolbar || self.plugin_sidebar
     }
 }
 
@@ -124,7 +125,7 @@ impl EnhanceEngine {
     }
 
     pub fn write_user_state(&self, data: &[u8]) -> Result<()> {
-        if data.len() > 64 * 1024 {
+        if data.len() > 256 * 1024 {
             bail!("状态数据过大");
         }
         let parsed: serde_json::Value =

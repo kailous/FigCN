@@ -6,7 +6,7 @@
   const CONFIG_URL = '/__figcn__/rules.json';
   const STATE_URL = '/__figcn__/state.json';
 
-  let flags = { font_picker: false, ui3_toolbar: false };
+  let flags = { font_picker: false, ui3_toolbar: false, plugin_sidebar: false };
   let rules = null;
   let userState = {
     favorite_fonts: [],
@@ -14,6 +14,8 @@
     ui3_collapsed: false,
     ui3_context_only: true,
     ui3_pinned_actions: [],
+    plugin_sidebar_pins: [],
+    plugin_sidebar_collapsed: false,
   };
 
   async function loadConfigAndState() {
@@ -30,7 +32,11 @@
       if (stateResp && stateResp.ok) {
         const s = await stateResp.json();
         if (s && typeof s === 'object') {
-          userState = Object.assign(userState, s);
+          for (const key of Object.keys(userState)) {
+            if (Object.prototype.hasOwnProperty.call(s, key)) {
+              userState[key] = s[key];
+            }
+          }
         }
       }
       bootstrap();
@@ -436,6 +442,597 @@
       }
       #figcn-ui3-more-menu .figcn-more-reset:hover {
         background: rgba(56, 189, 248, 0.16);
+      }
+
+      /* ===== 常用插件侧边栏（右侧贴边浮窗） ===== */
+      #figcn-plugin-bar {
+        position: fixed;
+        top: 64px;
+        right: 248px;
+        z-index: 99992;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        width: 42px;
+        max-height: calc(100vh - 148px);
+        padding: 5px 4px;
+        box-sizing: border-box;
+        border-radius: 11px;
+        background: rgba(34, 34, 36, 0.94);
+        border: 1px solid rgba(255, 255, 255, 0.11);
+        box-shadow: 0 6px 22px rgba(0, 0, 0, 0.36);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+        user-select: none;
+        transition: right 0.15s ease, opacity 0.15s ease;
+      }
+      #figcn-plugin-bar.is-collapsed {
+        width: 22px;
+        padding: 6px 2px;
+        border-radius: 8px;
+        gap: 0;
+      }
+      #figcn-plugin-bar .figcn-pb-list {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        width: 100%;
+        overflow-y: auto;
+        overflow-x: hidden;
+        scrollbar-width: none;
+      }
+      #figcn-plugin-bar .figcn-pb-list::-webkit-scrollbar {
+        display: none;
+      }
+      #figcn-plugin-bar .figcn-pb-item {
+        all: unset;
+        position: relative;
+        box-sizing: border-box;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: background 0.12s ease, transform 0.1s ease;
+      }
+      #figcn-plugin-bar .figcn-pb-item:hover {
+        background: rgba(255, 255, 255, 0.12);
+      }
+      #figcn-plugin-bar .figcn-pb-item:active {
+        transform: scale(0.93);
+      }
+      #figcn-plugin-bar .figcn-pb-item img {
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        object-fit: cover;
+        display: block;
+        pointer-events: none;
+      }
+      #figcn-plugin-bar .figcn-pb-fallback {
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #e2e8f0;
+        font-size: 11px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+      }
+      #figcn-plugin-bar .figcn-pb-fallback.is-local {
+        background: rgba(56, 189, 248, 0.14);
+        border-color: rgba(56, 189, 248, 0.35);
+        color: #38bdf8;
+      }
+      #figcn-plugin-bar .figcn-pb-subdot {
+        position: absolute;
+        right: 2px;
+        bottom: 2px;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.72);
+        box-shadow: 0 0 0 1.5px rgba(34, 34, 36, 0.95);
+        pointer-events: none;
+      }
+      #figcn-plugin-bar .figcn-pb-status-dot {
+        position: absolute;
+        right: 2px;
+        bottom: 2px;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        box-shadow: 0 0 0 1.5px rgba(34, 34, 36, 0.98);
+        pointer-events: none;
+        display: none;
+      }
+      #figcn-plugin-bar .figcn-pb-status-dot.is-connected {
+        display: block;
+        background: #22c55e;
+        box-shadow: 0 0 0 1.5px rgba(34, 34, 36, 0.98), 0 0 6px rgba(34, 197, 94, 0.75);
+      }
+      #figcn-plugin-bar .figcn-pb-status-dot.is-running {
+        display: block;
+        background: #f59e0b;
+      }
+      /* 仅隐身收纳 FigCN Bridge 自身浮窗（保持 iframe 与 SSE 连接存活，其他插件完全不受影响） */
+      [data-figcn-bridge-tucked="1"] {
+        opacity: 0 !important;
+        pointer-events: none !important;
+        position: fixed !important;
+        left: -9999px !important;
+        top: -9999px !important;
+      }
+      /* 展开时将完整的 FigCN Bridge 原生界面紧贴停靠在侧边栏左侧 */
+      [data-figcn-bridge-docked="1"] {
+        position: fixed !important;
+        left: auto !important;
+        transform: none !important;
+        z-index: 100002 !important;
+      }
+      #figcn-plugin-bar .figcn-pb-item.is-active {
+        background: rgba(56, 189, 248, 0.22);
+      }
+      #figcn-plugin-bar .figcn-pb-sep {
+        width: 20px;
+        height: 1px;
+        background: rgba(255, 255, 255, 0.11);
+        margin: 2px 0;
+        flex-shrink: 0;
+      }
+      #figcn-plugin-bar .figcn-pb-ctrl {
+        all: unset;
+        box-sizing: border-box;
+        width: 30px;
+        height: 26px;
+        border-radius: 7px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        color: rgba(255, 255, 255, 0.62);
+        flex-shrink: 0;
+        transition: background 0.12s ease, color 0.12s ease;
+      }
+      #figcn-plugin-bar.is-collapsed .figcn-pb-ctrl {
+        width: 18px;
+        height: 28px;
+      }
+      #figcn-plugin-bar .figcn-pb-ctrl:hover {
+        background: rgba(255, 255, 255, 0.12);
+        color: #ffffff;
+      }
+      #figcn-plugin-bar .figcn-pb-ctrl.is-active {
+        background: rgba(56, 189, 248, 0.18);
+        color: #38bdf8;
+      }
+
+      /* 悬浮名称气泡 */
+      #figcn-pb-tooltip {
+        position: fixed;
+        z-index: 100003;
+        pointer-events: none;
+        display: none;
+        padding: 5px 9px;
+        border-radius: 7px;
+        background: rgba(24, 24, 26, 0.96);
+        border: 1px solid rgba(255, 255, 255, 0.13);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38);
+        color: #f5f5f5;
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+        font-size: 12px;
+        line-height: 1.35;
+        white-space: nowrap;
+      }
+      #figcn-pb-tooltip .figcn-pb-tt-sub {
+        font-size: 10.5px;
+        color: rgba(255, 255, 255, 0.52);
+        margin-top: 1px;
+      }
+
+      /* 插件选择/管理浮层 & 子命令菜单 & 右键菜单 */
+      #figcn-plugin-picker,
+      #figcn-plugin-submenu,
+      #figcn-plugin-ctx,
+      #figcn-bridge-guide,
+      #figcn-bridge-panel {
+        position: fixed;
+        z-index: 100002;
+        display: none;
+        flex-direction: column;
+        border-radius: 11px;
+        background: rgba(30, 30, 33, 0.97);
+        border: 1px solid rgba(255, 255, 255, 0.13);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        color: #f3f4f6;
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+        user-select: none;
+      }
+      #figcn-plugin-picker.is-open,
+      #figcn-plugin-submenu.is-open,
+      #figcn-plugin-ctx.is-open,
+      #figcn-bridge-guide.is-open,
+      #figcn-bridge-panel.is-open {
+        display: flex;
+      }
+      #figcn-bridge-panel {
+        width: 248px;
+        padding: 12px;
+        gap: 9px;
+      }
+      #figcn-bridge-panel .figcn-bp-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 8px;
+        border-radius: 99px;
+        font-size: 11px;
+        font-weight: 500;
+        align-self: flex-start;
+      }
+      #figcn-bridge-panel .figcn-bp-status.is-connected {
+        background: rgba(34, 197, 94, 0.14);
+        color: #4ade80;
+      }
+      #figcn-bridge-panel .figcn-bp-status.is-running {
+        background: rgba(245, 158, 11, 0.14);
+        color: #fbbf24;
+      }
+      #figcn-bridge-panel .figcn-bp-info {
+        font-size: 11px;
+        line-height: 1.5;
+        color: rgba(255, 255, 255, 0.65);
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.07);
+        border-radius: 8px;
+        padding: 7px 9px;
+      }
+      #figcn-bridge-panel .figcn-bp-actions {
+        display: flex;
+        gap: 6px;
+      }
+      #figcn-bridge-panel .figcn-bp-btn {
+        all: unset;
+        box-sizing: border-box;
+        flex: 1;
+        height: 28px;
+        border-radius: 99px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11.5px;
+        cursor: pointer;
+        background: rgba(255, 255, 255, 0.09);
+        color: rgba(255, 255, 255, 0.88);
+        transition: background 0.12s ease;
+      }
+      #figcn-bridge-panel .figcn-bp-btn:hover {
+        background: rgba(255, 255, 255, 0.16);
+      }
+      #figcn-bridge-panel .figcn-bp-btn.is-danger {
+        background: rgba(239, 68, 68, 0.16);
+        color: #fca5a5;
+      }
+      #figcn-bridge-panel .figcn-bp-btn.is-danger:hover {
+        background: rgba(239, 68, 68, 0.28);
+      }
+      #figcn-bridge-guide {
+        width: 286px;
+        padding: 12px;
+        gap: 9px;
+      }
+      #figcn-bridge-guide .figcn-bg-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      #figcn-bridge-guide .figcn-bg-title {
+        font-size: 13px;
+        font-weight: 600;
+        color: #ffffff;
+      }
+      #figcn-bridge-guide .figcn-bg-sub {
+        font-size: 11px;
+        color: rgba(255, 255, 255, 0.56);
+        margin-top: 1px;
+      }
+      #figcn-bridge-guide .figcn-bg-steps {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 11.5px;
+        line-height: 1.5;
+        color: rgba(255, 255, 255, 0.82);
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 8px;
+        padding: 9px 10px;
+      }
+      #figcn-bridge-guide .figcn-bg-path {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 10.5px;
+        color: #38bdf8;
+        background: rgba(56, 189, 248, 0.1);
+        border: 1px solid rgba(56, 189, 248, 0.24);
+        border-radius: 6px;
+        padding: 5px 8px;
+        word-break: break-all;
+        user-select: text;
+      }
+      #figcn-bridge-guide .figcn-bg-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      #figcn-bridge-guide .figcn-bg-btn {
+        all: unset;
+        box-sizing: border-box;
+        flex: 1;
+        height: 28px;
+        border-radius: 99px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11.5px;
+        font-weight: 500;
+        cursor: pointer;
+        background: #0d99ff;
+        color: #ffffff;
+        transition: opacity 0.12s ease;
+      }
+      #figcn-bridge-guide .figcn-bg-btn:hover {
+        opacity: 0.9;
+      }
+      #figcn-bridge-guide .figcn-bg-btn.is-ghost {
+        flex: 0 0 auto;
+        padding: 0 12px;
+        background: rgba(255, 255, 255, 0.09);
+        color: rgba(255, 255, 255, 0.8);
+      }
+      #figcn-plugin-picker {
+        width: 272px;
+        max-height: 420px;
+        padding: 8px;
+        gap: 6px;
+      }
+      #figcn-plugin-picker .figcn-pp-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 2px 4px 4px;
+        font-size: 12px;
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.9);
+      }
+      #figcn-plugin-picker .figcn-pp-count {
+        font-size: 11px;
+        font-weight: 400;
+        color: rgba(255, 255, 255, 0.48);
+      }
+      #figcn-plugin-picker .figcn-pp-search {
+        width: 100%;
+        box-sizing: border-box;
+        height: 28px;
+        padding: 0 9px;
+        border-radius: 7px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.06);
+        color: #f5f5f5;
+        font-size: 12px;
+        outline: none;
+      }
+      #figcn-plugin-picker .figcn-pp-search:focus {
+        border-color: rgba(56, 189, 248, 0.65);
+      }
+      #figcn-plugin-picker .figcn-pp-list {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        max-height: 320px;
+        padding-right: 4px;
+      }
+      #figcn-plugin-picker .figcn-pp-list::-webkit-scrollbar {
+        width: 5px;
+      }
+      #figcn-plugin-picker .figcn-pp-list::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.2);
+        border-radius: 99px;
+      }
+      #figcn-plugin-picker .figcn-pp-list::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      #figcn-plugin-picker .figcn-pp-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 6px;
+        border-radius: 7px;
+        cursor: pointer;
+        transition: background 0.1s ease;
+      }
+      #figcn-plugin-picker .figcn-pp-row:hover {
+        background: rgba(255, 255, 255, 0.08);
+      }
+      #figcn-plugin-picker .figcn-pp-icon {
+        width: 22px;
+        height: 22px;
+        border-radius: 5px;
+        object-fit: cover;
+        flex-shrink: 0;
+      }
+      #figcn-plugin-picker .figcn-pp-meta {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      #figcn-plugin-picker .figcn-pp-name {
+        font-size: 12px;
+        color: #f3f4f6;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #figcn-plugin-picker .figcn-pp-tag {
+        font-size: 10px;
+        color: rgba(255, 255, 255, 0.45);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #figcn-plugin-picker .figcn-pp-pin {
+        all: unset;
+        box-sizing: border-box;
+        height: 22px;
+        padding: 0 8px;
+        border-radius: 99px;
+        font-size: 11px;
+        cursor: pointer;
+        flex-shrink: 0;
+        background: rgba(255, 255, 255, 0.09);
+        color: rgba(255, 255, 255, 0.78);
+        transition: background 0.12s, color 0.12s;
+      }
+      #figcn-plugin-picker .figcn-pp-pin:hover {
+        background: rgba(255, 255, 255, 0.18);
+        color: #fff;
+      }
+      #figcn-plugin-picker .figcn-pp-pin.is-pinned {
+        background: rgba(56, 189, 248, 0.2);
+        color: #38bdf8;
+      }
+      #figcn-plugin-picker .figcn-pp-empty {
+        padding: 20px 10px;
+        text-align: center;
+        font-size: 11.5px;
+        color: rgba(255, 255, 255, 0.48);
+        line-height: 1.5;
+      }
+
+      #figcn-plugin-submenu,
+      #figcn-plugin-ctx {
+        min-width: 160px;
+        max-width: 240px;
+        padding: 5px;
+        gap: 2px;
+      }
+      .figcn-pm-title {
+        padding: 4px 8px 5px;
+        font-size: 11px;
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.52);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        margin-bottom: 2px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .figcn-pm-item {
+        all: unset;
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        width: 100%;
+        padding: 6px 8px;
+        border-radius: 6px;
+        font-size: 12px;
+        color: #f3f4f6;
+        cursor: pointer;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .figcn-pm-item:hover {
+        background: rgba(56, 189, 248, 0.2);
+        color: #ffffff;
+      }
+      .figcn-pm-item.is-danger:hover {
+        background: rgba(239, 68, 68, 0.22);
+        color: #fca5a5;
+      }
+
+      /* 左侧工具面板行内快捷固定按钮 */
+      .figcn-tools-pin-btn {
+        all: unset;
+        box-sizing: border-box;
+        width: 24px;
+        height: 24px;
+        border-radius: 5px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        color: rgba(255, 255, 255, 0.58);
+        margin-right: 2px;
+        flex-shrink: 0;
+        transition: background 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+      }
+      .figcn-tools-pin-btn:hover {
+        background: rgba(255, 255, 255, 0.12);
+        color: #ffffff;
+      }
+      .figcn-tools-pin-btn.is-pinned {
+        color: #38bdf8;
+      }
+
+      /* 左侧工具栏 "..." 弹出菜单内注入项 */
+      .figcn-tools-menu-pin {
+        box-sizing: border-box;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        height: 28px;
+        padding: 0 12px;
+        font-size: 12px;
+        line-height: 16px;
+        color: inherit;
+        cursor: pointer;
+        border-radius: 5px;
+        white-space: nowrap;
+      }
+      .figcn-tools-menu-pin:hover {
+        background: var(--color-bg-brand, #0d99ff);
+        color: #ffffff;
+      }
+
+      /* 轻量操作提示气泡 */
+      #figcn-pb-toast {
+        position: fixed;
+        bottom: 76px;
+        left: 50%;
+        transform: translateX(-50%) translateY(8px);
+        z-index: 100004;
+        padding: 7px 14px;
+        border-radius: 99px;
+        background: rgba(24, 24, 26, 0.94);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+        color: #f5f5f5;
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+        font-size: 12px;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.18s ease, transform 0.18s ease;
+      }
+      #figcn-pb-toast.is-show {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
       }
     `;
     const remotePatches = Array.isArray(rules && rules.css_patches)
@@ -1680,12 +2277,1467 @@
   }
 
 
+  // ==================== 3. 常用插件侧边栏（右侧贴边浮窗 + 0ms 秒开 + 工具栏一键固定） ====================
+  function initPluginSidebar() {
+    const PB_ICONS = {
+      plus: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+      collapse: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M6.2 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      tuck: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3.5 8h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+      expand: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M9.8 4l-4 4 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      pin: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M9.7 2.6l3.7 3.7-.9.9-1.1-.4-2.1 2.1.4 2.2-.9.9-2.2-2.2-3.1 3.1-.7-.7 3.1-3.1-2.2-2.2.9-.9 2.2.4 2.1-2.1-.4-1.1.9-.9z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>',
+      pinFilled: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M9.7 2.6l3.7 3.7-.9.9-1.1-.4-2.1 2.1.4 2.2-.9.9-2.2-2.2-3.1 3.1-.7-.7 3.1-3.1-2.2-2.2.9-.9 2.2.4 2.1-2.1-.4-1.1.9-.9z" fill="currentColor" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>',
+      code: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M5.5 4.5L2.5 8l3 3.5M10.5 4.5L13.5 8l-3 3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      figcnLogo: '<svg width="24" height="24" viewBox="0 0 128 128" fill="none" style="border-radius:6px;display:block;pointer-events:none"><rect width="128" height="128" rx="26" fill="#181818"/><path d="M33 34C33 25.7157 39.7157 19 48 19H63V49H48C39.7157 49 33 42.2843 33 34Z" stroke="#F94A3A" stroke-width="9"/><path d="M33 64C33 55.7157 39.7157 49 48 49H63V64C63 72.2843 56.2843 79 48 79C39.7157 79 33 72.2843 33 64Z" stroke="#8935FE" stroke-width="9"/><path d="M63 19H78C86.2843 19 93 25.7157 93 34C93 42.2843 86.2843 49 78 49H63V19Z" stroke="#FF8A7A" stroke-width="9"/><path d="M63 64C63 55.7157 69.7157 49 78 49C86.2843 49 93 55.7157 93 64C93 72.2843 86.2843 79 78 79C69.7157 79 63 72.2843 63 64Z" stroke="#39C3FF" stroke-width="9"/><path d="M56 91H42C37.0294 91 33 95.0294 33 100C33 104.971 37.0294 109 42 109H56" stroke="#08D060" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M70 109V91L93 109V91" stroke="#08D060" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    };
+
+    function isFigcnBridgePlugin(entry) {
+      if (!entry) return false;
+      const name = String(entry.name || '');
+      const pid = String((entry.runnable && entry.runnable.plugin_id) || entry.id || '');
+      return /figcn\s*bridge/i.test(name) || pid === '1717895019938201274';
+    }
+
+    function isEditorPage() {
+      return /\/(file|design|board|slides|proto)\//.test(location.pathname);
+    }
+
+    // ---- 动态获取 Figma 内部 PluginManager & Redux Store（零硬编码模块 ID，绕过 window.store 5秒延迟）----
+    let cachedInternals = null;
+    function getFigmaInternals() {
+      if (cachedInternals && cachedInternals.pmClass && cachedInternals.realStore) {
+        return cachedInternals;
+      }
+      try {
+        const chunk = window.rspackChunk_figma_web_bundler;
+        if (!Array.isArray(chunk)) return null;
+        let req = null;
+        chunk.push([['__figcn_pb_' + Date.now()], {}, (x) => { req = x; }]);
+        if (!req || !req.m) return null;
+
+        let pmModId = null;
+        let storeModId = null;
+        let localModId = null;
+        for (const [, fn] of Object.entries(req.m)) {
+          const s = String(fn);
+          if (!pmModId || !storeModId) {
+            if (s.includes('.instance.enqueue({mode:"run-forever"')) {
+              const m = s.match(/([a-zA-Z0-9_$]+)\.[a-zA-Z0-9_$]+\.instance\.enqueue\(\{mode:"run-forever"/);
+              if (m) {
+                const imp = s.match(new RegExp(`\\b${m[1]}\\s*=\\s*[a-zA-Z0-9_$]+\\((\\d+)\\)`));
+                if (imp) pmModId = imp[1];
+              }
+              const sm = s.match(/([a-zA-Z0-9_$]+)\.[a-zA-Z0-9_$]+\.getState\(\)/);
+              if (sm) {
+                const simp = s.match(new RegExp(`\\b${sm[1]}\\s*=\\s*[a-zA-Z0-9_$]+\\((\\d+)\\)`));
+                if (simp) storeModId = simp[1];
+              }
+            }
+          }
+          if (!localModId && s.includes('pluginLocalFileId') && s.includes('Plugin not runnable')) {
+            const lm = s.match(/pluginLocalFileId:([a-zA-Z0-9_$]+)/);
+            if (lm) {
+              const idxMatch = s.match(new RegExp(`\\b${lm[1]}\\s*&&\\s*\\([a-zA-Z0-9_$]+\\s*=\\s*([a-zA-Z0-9_$]+)\\[${lm[1]}\\]\\)`));
+              if (idxMatch) {
+                const hookMatch = s.match(new RegExp(`\\b${idxMatch[1]}\\s*=\\s*\\(0,([a-zA-Z0-9_$]+)\\.[a-zA-Z0-9_$]+\\)\\(\\)`));
+                if (hookMatch) {
+                  const limp = s.match(new RegExp(`\\b${hookMatch[1]}\\s*=\\s*[a-zA-Z0-9_$]+\\((\\d+)\\)`));
+                  if (limp) localModId = limp[1];
+                }
+              }
+            }
+          }
+          if (pmModId && storeModId && localModId) break;
+        }
+        if (!pmModId || !storeModId) return null;
+
+        const pmMod = req(pmModId);
+        const storeMod = req(storeModId);
+        const localMod = localModId ? req(localModId) : null;
+        let localAtomMod = null;
+        let localAtomProp = null;
+        const jotaiStores = [];
+        if (localModId && req.m[localModId]) {
+          try {
+            const lSrc = String(req.m[localModId]);
+            const am = lSrc.match(/\(0,([a-zA-Z0-9_$]+)\.[a-zA-Z0-9_$]+\)\(([a-zA-Z0-9_$]+)\.([a-zA-Z0-9_$]+)\)/);
+            if (am) {
+              const sImp = lSrc.match(new RegExp(`\\b${am[2]}\\s*=\\s*[a-zA-Z0-9_$]+\\((\\d+)\\)`));
+              if (sImp) {
+                localAtomMod = req(sImp[1]);
+                localAtomProp = am[3];
+                const sSrc = String(req.m[sImp[1]] || '');
+                const jImp = sSrc.match(/[a-zA-Z0-9_$]+\((\d+)\)/);
+                if (jImp) {
+                  const jotaiId = jImp[1];
+                  for (const [mid, mfn] of Object.entries(req.m)) {
+                    const ms = String(mfn);
+                    if (ms.length > 6000 || !ms.includes(jotaiId)) continue;
+                    try {
+                      const mObj = req(mid);
+                      for (const v of Object.values(mObj || {})) {
+                        if (v && typeof v === 'object' && typeof v.get === 'function' && typeof v.sub === 'function') {
+                          if (!jotaiStores.includes(v)) jotaiStores.push(v);
+                        }
+                      }
+                    } catch {}
+                  }
+                }
+              }
+            }
+          } catch {}
+        }
+        const pmClass = Object.values(pmMod || {}).find(
+          (v) => v && v.instance && typeof v.instance.enqueue === 'function'
+        );
+        const realStore = Object.values(storeMod || {}).find(
+          (v) => v && typeof v.getState === 'function'
+        );
+        if (!pmClass || !realStore) return null;
+
+        cachedInternals = { pmClass, realStore, localMod, localAtomMod, localAtomProp, jotaiStores, req };
+        return cachedInternals;
+      } catch {
+        return null;
+      }
+    }
+
+    function extractCommands(manifest) {
+      const out = [];
+      function walk(items, prefix) {
+        if (!Array.isArray(items)) return;
+        for (const item of items) {
+          if (!item || item.separator) continue;
+          const label = prefix ? `${prefix} / ${item.name || ''}` : (item.name || '');
+          if (Array.isArray(item.menu) && item.menu.length) {
+            walk(item.menu, label);
+          } else if (typeof item.command === 'string' && label) {
+            out.push({ name: label, command: item.command });
+          }
+        }
+      }
+      if (manifest && Array.isArray(manifest.menu)) {
+        walk(manifest.menu, '');
+      }
+      return out;
+    }
+
+    function collectPlugins() {
+      const internals = getFigmaInternals();
+      if (!internals) return [];
+      const state = internals.realStore.getState();
+      if (!state) return [];
+
+      const byId = new Map();
+
+      function upsert(key, entry) {
+        const existing = byId.get(key);
+        if (!existing) {
+          byId.set(key, entry);
+          return;
+        }
+        if (!existing.icon && entry.icon) existing.icon = entry.icon;
+        if (!existing.tagline && entry.tagline) existing.tagline = entry.tagline;
+        if (!existing.commands.length && entry.commands.length) existing.commands = entry.commands;
+        if (entry.isInstalled) existing.isInstalled = true;
+        if (entry.hasRun) existing.hasRun = true;
+        if (entry.isLocal) {
+          existing.isLocal = true;
+          existing.runnable = entry.runnable;
+        }
+      }
+
+      // 1. 已安装 / 已收藏插件
+      const installed = (state.installedPluginVersions && state.installedPluginVersions.plugins) || {};
+      for (const [id, v] of Object.entries(installed)) {
+        if (!v || v.is_widget) continue;
+        const name = (v.name || (v.manifest && v.manifest.name) || '').trim();
+        if (!name) continue;
+        upsert(String(v.plugin_id || id), {
+          id: String(v.plugin_id || id),
+          name,
+          tagline: v.tagline || '',
+          icon: v.redirect_icon_url || v.direct_icon_url || '',
+          commands: extractCommands(v.manifest),
+          isInstalled: true,
+          hasRun: true,
+          isLocal: false,
+          runnable: v,
+        });
+      }
+
+      // 2. 已发布 / 最近运行社区插件
+      const sources = [state.publishedPlugins, state.fetchedPlugins];
+      for (const src of sources) {
+        if (!src || typeof src !== 'object') continue;
+        for (const [id, p] of Object.entries(src)) {
+          if (!p || p.is_widget) continue;
+          const verMap = p.versions || {};
+          const ver = (p.current_plugin_version_id && verMap[p.current_plugin_version_id]) || Object.values(verMap)[0];
+          if (!ver) continue;
+          const name = (ver.name || (ver.manifest && ver.manifest.name) || p.name || '').trim();
+          if (!name) continue;
+          const hasRun = !!p.current_user_has_run;
+          const isInst = !!installed[id];
+          if (!hasRun && !isInst && !isPinned(String(ver.plugin_id || id))) continue;
+          upsert(String(ver.plugin_id || id), {
+            id: String(ver.plugin_id || id),
+            name,
+            tagline: ver.tagline || '',
+            icon: ver.redirect_icon_url || ver.direct_icon_url || '',
+            commands: extractCommands(ver.manifest),
+            isInstalled: isInst,
+            hasRun,
+            isLocal: false,
+            runnable: ver,
+          });
+        }
+      }
+
+      // 3. 本地开发插件（例如 FigCN Bridge）
+      function addLocalCandidate(lp, mapKey, fromLocalAtom) {
+        if (!lp || typeof lp !== 'object' || lp.is_widget) return;
+        const manifest = lp.manifest;
+        if (!manifest || typeof manifest !== 'object' || manifest.containsWidget) return;
+        const fileId = lp.localFileId ?? lp.local_file_id ?? (fromLocalAtom ? mapKey : null);
+        if (!fromLocalAtom && fileId == null && !lp.isLocal && !lp.localFilePath && !lp.local_file_path) return;
+        const name = (lp.name || manifest.name || '').trim();
+        if (!name) return;
+        const lid = fileId != null
+          ? `local:${fileId}`
+          : (lp.plugin_id ? String(lp.plugin_id) : `local:${name}`);
+        upsert(lid, {
+          id: lid,
+          name,
+          tagline: '本地开发插件',
+          icon: lp.redirect_icon_url || lp.direct_icon_url || '',
+          commands: extractCommands(manifest),
+          isInstalled: true,
+          hasRun: true,
+          isLocal: true,
+          runnable: lp,
+        });
+      }
+
+      function scanLocalContainer(obj, fromLocalAtom) {
+        if (!obj || typeof obj !== 'object') return;
+        if (obj.manifest && (fromLocalAtom || obj.localFileId != null || obj.local_file_id != null || obj.isLocal || obj.localFilePath)) {
+          addLocalCandidate(obj, null, fromLocalAtom);
+          return;
+        }
+        if (obj instanceof Map) {
+          for (const [k, v] of obj.entries()) addLocalCandidate(v, k, fromLocalAtom);
+        } else if (Array.isArray(obj)) {
+          for (const it of obj) addLocalCandidate(it, null, fromLocalAtom);
+        } else {
+          for (const [k, v] of Object.entries(obj)) addLocalCandidate(v, k, fromLocalAtom);
+        }
+      }
+
+      // 3a. 通过 Figma 全局 Jotai Store 直接读取 localPlugins Atom（已验证可秒开本地开发插件）
+      try {
+        const atomObj = internals.localAtomMod && internals.localAtomProp
+          ? internals.localAtomMod[internals.localAtomProp]
+          : null;
+        if (atomObj && Array.isArray(internals.jotaiStores)) {
+          for (const st of internals.jotaiStores) {
+            try {
+              const val = st.get(atomObj);
+              if (val && typeof val === 'object') scanLocalContainer(val, true);
+            } catch {}
+          }
+        }
+      } catch {}
+
+      // 3b. 扫描 localAtomMod 与 localMod 的非 Hook 导出
+      try {
+        for (const mod of [internals.localAtomMod, internals.localMod]) {
+          if (!mod || typeof mod !== 'object') continue;
+          for (const exp of Object.values(mod)) {
+            if (!exp) continue;
+            if (typeof exp === 'function' && exp.length === 0) {
+              try {
+                const res = exp();
+                if (res && typeof res === 'object') scanLocalContainer(res, true);
+              } catch {}
+            } else if (typeof exp === 'object') {
+              scanLocalContainer(exp, false);
+            }
+          }
+        }
+      } catch {}
+
+      // 3c. 回退：扫描 Redux state 中两层以内的本地插件集合
+      try {
+        for (const [k, val] of Object.entries(state)) {
+          if (!val || typeof val !== 'object') continue;
+          if (/plugin/i.test(k)) {
+            scanLocalContainer(val, false);
+            for (const sub of Object.values(val)) {
+              if (sub && typeof sub === 'object') scanLocalContainer(sub, false);
+            }
+          }
+        }
+      } catch {}
+
+      return Array.from(byId.values()).sort((a, b) => {
+        if (a.isLocal !== b.isLocal) return a.isLocal ? -1 : 1;
+        if (a.isInstalled !== b.isInstalled) return a.isInstalled ? -1 : 1;
+        return a.name.localeCompare(b.name, 'zh-CN');
+      });
+    }
+
+    function getPinnedIds() {
+      if (!Array.isArray(userState.plugin_sidebar_pins)) {
+        userState.plugin_sidebar_pins = [];
+      }
+      return userState.plugin_sidebar_pins;
+    }
+
+    function isPinned(id) {
+      return getPinnedIds().includes(id);
+    }
+
+    function togglePin(id, name) {
+      const pins = getPinnedIds();
+      const idx = pins.indexOf(id);
+      if (idx >= 0) {
+        pins.splice(idx, 1);
+        showToast(`已从快捷栏移除「${name || '插件'}」`);
+      } else {
+        pins.push(id);
+        showToast(`已添加到右侧快捷栏「${name || '插件'}」`);
+      }
+      persistState();
+      renderSidebar();
+      refreshToolsPanelPinButtons();
+    }
+
+    function movePin(id, delta) {
+      const pins = getPinnedIds();
+      const idx = pins.indexOf(id);
+      if (idx < 0) return;
+      const target = delta === 'top' ? 0 : Math.max(0, Math.min(pins.length - 1, idx + delta));
+      if (target === idx) return;
+      pins.splice(idx, 1);
+      pins.splice(target, 0, id);
+      persistState();
+      renderSidebar();
+    }
+
+    let toastTimer = null;
+    function showToast(text) {
+      let el = document.getElementById('figcn-pb-toast');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'figcn-pb-toast';
+        document.body.appendChild(el);
+      }
+      el.textContent = text;
+      el.classList.add('is-show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('is-show'), 1800);
+    }
+
+    function launchPlugin(entry, command) {
+      const internals = getFigmaInternals();
+      if (!internals) {
+        showToast('Figma 插件引擎尚未就绪，请稍后再试');
+        return false;
+      }
+      const state = internals.realStore.getState();
+      const openFileKey = state && state.openFile && state.openFile.key;
+      if (!openFileKey) {
+        showToast('请先打开一个 Figma 设计文件');
+        return false;
+      }
+      try {
+        internals.pmClass.instance.enqueue({
+          mode: 'run-forever',
+          runPluginArgs: {
+            plugin: entry.runnable,
+            command: command || '',
+            queryMode: false,
+            openFileKey,
+            isWidget: false,
+            runMode: 'default',
+            triggeredFrom: 'menu',
+          },
+        });
+        return true;
+      } catch (e) {
+        console.warn('[FigCN] 直接启动插件失败:', e);
+        showToast(`启动「${entry.name}」失败`);
+        return false;
+      }
+    }
+
+    // ---- 悬浮气泡 ----
+    let tooltipEl = null;
+    function ensureTooltip() {
+      if (tooltipEl) return tooltipEl;
+      tooltipEl = document.createElement('div');
+      tooltipEl.id = 'figcn-pb-tooltip';
+      document.body.appendChild(tooltipEl);
+      return tooltipEl;
+    }
+
+    function showTooltip(anchor, title, sub) {
+      const tt = ensureTooltip();
+      tt.innerHTML = '';
+      const tDiv = document.createElement('div');
+      tDiv.textContent = title;
+      tt.appendChild(tDiv);
+      if (sub) {
+        const sDiv = document.createElement('div');
+        sDiv.className = 'figcn-pb-tt-sub';
+        sDiv.textContent = sub;
+        tt.appendChild(sDiv);
+      }
+      tt.style.display = 'block';
+      const rect = anchor.getBoundingClientRect();
+      const ttRect = tt.getBoundingClientRect();
+      const left = Math.max(8, rect.left - ttRect.width - 8);
+      const top = Math.max(8, Math.min(window.innerHeight - ttRect.height - 8, rect.top + (rect.height - ttRect.height) / 2));
+      tt.style.left = `${left}px`;
+      tt.style.top = `${top}px`;
+    }
+
+    function hideTooltip() {
+      if (tooltipEl) tooltipEl.style.display = 'none';
+    }
+
+    // ---- 浮层（插件选择器 / 子命令 / 右键菜单 / FigCN Bridge 安装引导与状态控制）----
+    let pickerEl = null;
+    let submenuEl = null;
+    let ctxEl = null;
+    let bridgeGuideEl = null;
+    let bridgePanelEl = null;
+    let pickerSearchQuery = '';
+
+    let mcpHealth = { enabled: false, bridgeConnected: false, bridgeInfo: null };
+    let bridgeTucked = true;
+    let bridgeAllowRealClose = false;
+
+    // 仅定位 FigCN Bridge 自己的最外层活跃插件浮窗（含存活的 iframe、标题与右上角关闭按钮），绝不触碰其他任何插件
+    function findBridgePluginWindow() {
+      const iframes = document.querySelectorAll('iframe');
+      for (const iframe of iframes) {
+        if (!iframe.isConnected) continue;
+        // 必须是存活且未被 Figma 隐藏的 iframe（我们收纳仅用 opacity:0 + offscreen，不会让 offsetWidth 变 0）
+        if (iframe.offsetWidth <= 0 || iframe.offsetHeight <= 0) continue;
+        const ifStyle = getComputedStyle(iframe);
+        if (ifStyle.display === 'none' || ifStyle.visibility === 'hidden') continue;
+
+        let cur = iframe.parentElement;
+        let best = null;
+        for (let depth = 0; depth < 12 && cur && cur !== document.body; depth++) {
+          if (cur.id && cur.id.startsWith('figcn-')) break;
+          const cStyle = getComputedStyle(cur);
+          if (cStyle.display === 'none' || cStyle.visibility === 'hidden') {
+            best = null;
+            break;
+          }
+          const alreadyMarked = cur.dataset.figcnBridgeTucked === '1' || cur.dataset.figcnBridgeDocked === '1';
+          const r = cur.getBoundingClientRect();
+          if (!alreadyMarked && (r.width > 540 || r.height > 680)) break;
+          if (alreadyMarked || (r.width >= 120 && r.height >= 40)) {
+            const texts = cur.querySelectorAll('span, div, p, h1, h2, h3, h4');
+            let matchedTitle = false;
+            for (const el of texts) {
+              if (el.children.length === 0 && (el.textContent || '').trim() === 'FigCN Bridge') {
+                matchedTitle = true;
+                break;
+              }
+            }
+            if (matchedTitle) {
+              best = cur;
+            }
+          }
+          cur = cur.parentElement;
+        }
+        if (best) return best;
+      }
+      // 清理已关闭但被 Figma 复用的残留标记，防止影响重新打开
+      document.querySelectorAll('[data-figcn-bridge-tucked="1"], [data-figcn-bridge-docked="1"]').forEach((el) => {
+        delete el.dataset.figcnBridgeTucked;
+        delete el.dataset.figcnBridgeDocked;
+        el.style.removeProperty('right');
+        el.style.removeProperty('top');
+      });
+      return null;
+    }
+
+    function positionDockedBridgeWindow(win) {
+      const bar = document.getElementById('figcn-plugin-bar');
+      if (!bar || !win) return;
+      const bRect = bar.getBoundingClientRect();
+      const rightPx = Math.max(60, Math.round(window.innerWidth - bRect.left + 10));
+      const topPx = Math.max(52, Math.round(bRect.top));
+      win.style.setProperty('right', `${rightPx}px`, 'important');
+      win.style.setProperty('top', `${topPx}px`, 'important');
+    }
+
+    function patchBridgeCloseButton(win) {
+      if (!win) return;
+      const closeBtn = win.querySelector(
+        'button[aria-label*="Close" i], button[aria-label*="关闭"], button[data-tooltip*="Close" i], button[data-tooltip*="关闭"]'
+      );
+      if (!closeBtn || closeBtn.dataset.figcnTuckPatched === '1') return;
+      closeBtn.dataset.figcnTuckPatched = '1';
+      closeBtn.innerHTML = PB_ICONS.tuck;
+      closeBtn.setAttribute('aria-label', '收起到侧边栏');
+      closeBtn.setAttribute('data-tooltip', '收起到侧边栏');
+      closeBtn.setAttribute('title', '收起到侧边栏（保持 AI MCP 运行）');
+      closeBtn.addEventListener('click', (e) => {
+        if (bridgeAllowRealClose) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        bridgeTucked = true;
+        syncBridgeWindowTuck();
+        updateBridgeStatusDot();
+      }, true);
+    }
+
+    function syncBridgeWindowTuck() {
+      const win = findBridgePluginWindow();
+      const bridgeBtn = document.querySelector('#figcn-plugin-bar .figcn-pb-bridge');
+      if (!win) {
+        if (bridgeBtn) bridgeBtn.classList.remove('is-active');
+        return false;
+      }
+      patchBridgeCloseButton(win);
+      if (bridgeTucked) {
+        if (win.dataset.figcnBridgeDocked === '1') {
+          delete win.dataset.figcnBridgeDocked;
+          win.style.removeProperty('right');
+          win.style.removeProperty('top');
+        }
+        if (win.dataset.figcnBridgeTucked !== '1') {
+          win.dataset.figcnBridgeTucked = '1';
+        }
+        if (bridgeBtn) bridgeBtn.classList.remove('is-active');
+      } else {
+        if (win.dataset.figcnBridgeTucked === '1') {
+          delete win.dataset.figcnBridgeTucked;
+        }
+        win.dataset.figcnBridgeDocked = '1';
+        positionDockedBridgeWindow(win);
+        if (bridgeBtn) bridgeBtn.classList.add('is-active');
+      }
+      return true;
+    }
+
+    function stopBridgePluginWindow() {
+      const win = findBridgePluginWindow();
+      if (!win) return false;
+      const closeBtn = win.querySelector(
+        'button[data-figcn-tuck-patched="1"], button[aria-label*="Close" i], button[aria-label*="关闭"], button[data-tooltip*="Close" i], button[data-tooltip*="关闭"]'
+      ) || Array.from(win.querySelectorAll('button')).find((b) => {
+        const r = b.getBoundingClientRect();
+        return r.width <= 36 && r.height <= 36;
+      });
+      if (closeBtn) {
+        bridgeAllowRealClose = true;
+        try {
+          closeBtn.click();
+        } finally {
+          setTimeout(() => { bridgeAllowRealClose = false; }, 100);
+        }
+        return true;
+      }
+      return false;
+    }
+
+    function updateBridgeStatusDot() {
+      const dot = document.querySelector('#figcn-plugin-bar .figcn-pb-status-dot');
+      if (!dot) return;
+      const winAlive = !!findBridgePluginWindow();
+      dot.classList.toggle('is-connected', winAlive && !!mcpHealth.bridgeConnected);
+      dot.classList.toggle('is-running', winAlive && !mcpHealth.bridgeConnected);
+    }
+
+    async function pollMcpHealth() {
+      if (!isEditorPage()) return;
+      try {
+        const resp = await fetch('/__figcn__/mcp-health', { cache: 'no-store' });
+        if (resp && resp.ok) {
+          mcpHealth = await resp.json();
+        }
+      } catch {}
+      syncBridgeWindowTuck();
+      updateBridgeStatusDot();
+    }
+
+    function closeAllPopovers() {
+      if (pickerEl) pickerEl.classList.remove('is-open');
+      if (submenuEl) submenuEl.classList.remove('is-open');
+      if (ctxEl) ctxEl.classList.remove('is-open');
+      if (bridgeGuideEl) bridgeGuideEl.classList.remove('is-open');
+      if (bridgePanelEl) bridgePanelEl.classList.remove('is-open');
+      const addBtn = document.querySelector('#figcn-plugin-bar .figcn-pb-add');
+      if (addBtn) addBtn.classList.remove('is-active');
+    }
+
+    function openBridgeControlPanel(anchor) {
+      closeAllPopovers();
+      hideTooltip();
+      if (!bridgePanelEl) {
+        bridgePanelEl = document.createElement('div');
+        bridgePanelEl.id = 'figcn-bridge-panel';
+        document.body.appendChild(bridgePanelEl);
+      }
+      const connected = !!mcpHealth.bridgeConnected;
+      const info = mcpHealth.bridgeInfo || {};
+      const statusCls = connected ? 'is-connected' : 'is-running';
+      const statusText = connected
+        ? '● AI MCP 已连接'
+        : (mcpHealth.enabled ? '● 正在连接本地 MCP…' : '● 未开启 AI MCP 服务');
+
+      const detailLines = [];
+      if (connected) {
+        if (info.fileName) detailLines.push(`画布：${info.fileName}`);
+        if (info.pageName) detailLines.push(`页面：${info.pageName}`);
+        detailLines.push(`模式：${info.readOnly ? '只读保护已开启' : '可读写画布'}`);
+      } else if (!mcpHealth.enabled) {
+        detailLines.push('请在 FigCN 客户端「设置 → AI MCP」中开启本地 MCP 服务后重启代理。');
+      } else {
+        detailLines.push('FigCN Bridge 已在侧边栏后台运行，正在握手本地 MCP 服务…');
+      }
+
+      bridgePanelEl.innerHTML = `
+        <div class="figcn-bg-head">
+          ${PB_ICONS.figcnLogo}
+          <div>
+            <div class="figcn-bg-title">FigCN Bridge</div>
+            <div class="figcn-bg-sub">已整合收纳至侧边栏运行</div>
+          </div>
+        </div>
+        <div class="figcn-bp-status ${statusCls}">${statusText}</div>
+        <div class="figcn-bp-info">${detailLines.join('<br>')}</div>
+        <div class="figcn-bp-actions">
+          <button type="button" class="figcn-bp-btn figcn-bp-toggle">${bridgeTucked ? '展开原浮窗' : '收纳回侧边栏'}</button>
+          <button type="button" class="figcn-bp-btn is-danger figcn-bp-stop">停止 Bridge</button>
+        </div>
+      `;
+
+      const toggleBtn = bridgePanelEl.querySelector('.figcn-bp-toggle');
+      const stopBtn = bridgePanelEl.querySelector('.figcn-bp-stop');
+      if (toggleBtn) {
+        toggleBtn.onclick = () => {
+          bridgeTucked = !bridgeTucked;
+          syncBridgeWindowTuck();
+          closeAllPopovers();
+          showToast(bridgeTucked ? 'FigCN Bridge 已收纳回侧边栏' : '已展开 FigCN Bridge 原浮窗');
+        };
+      }
+      if (stopBtn) {
+        stopBtn.onclick = () => {
+          closeAllPopovers();
+          const stopped = stopBridgePluginWindow();
+          if (stopped) {
+            bridgeTucked = true;
+            showToast('已停止 FigCN Bridge');
+            setTimeout(pollMcpHealth, 400);
+          } else {
+            showToast('未检测到运行中的 FigCN Bridge 窗口');
+          }
+        };
+      }
+
+      bridgePanelEl.classList.add('is-open');
+      positionLeftOfAnchor(bridgePanelEl, anchor);
+    }
+
+    function openBridgeInstallGuide(anchor) {
+      closeAllPopovers();
+      hideTooltip();
+      if (!bridgeGuideEl) {
+        bridgeGuideEl = document.createElement('div');
+        bridgeGuideEl.id = 'figcn-bridge-guide';
+        document.body.appendChild(bridgeGuideEl);
+      }
+      const manifestPath = isMac
+        ? '~/.figcn/plugin-bridge/manifest.json'
+        : '%USERPROFILE%\\.figcn\\plugin-bridge\\manifest.json';
+      const shortcutTip = isMac
+        ? '在文件弹窗按 ⌘⇧G 粘贴路径回车即可选中'
+        : '在文件弹窗地址栏粘贴路径回车即可选中';
+
+      bridgeGuideEl.innerHTML = `
+        <div class="figcn-bg-head">
+          ${PB_ICONS.figcnLogo}
+          <div>
+            <div class="figcn-bg-title">尚未导入 FigCN Bridge</div>
+            <div class="figcn-bg-sub">仅需导入一次，后续点击图标即可 0ms 秒开</div>
+          </div>
+        </div>
+        <div class="figcn-bg-steps">
+          <div>1. 打开 Figma 菜单「<b>插件 → 开发 → 导入清单中的插件…</b>」</div>
+          <div>2. 选择本地清单文件（${shortcutTip}）：</div>
+          <div class="figcn-bg-path">${manifestPath}</div>
+          <div>3. 导入后，点击右侧 <b>FigCN Bridge</b> 图标即可一键连 AI MCP</div>
+        </div>
+        <div class="figcn-bg-actions">
+          <button type="button" class="figcn-bg-btn figcn-bg-copy">复制清单路径</button>
+          <button type="button" class="figcn-bg-btn is-ghost figcn-bg-close">知道了</button>
+        </div>
+      `;
+
+      const copyBtn = bridgeGuideEl.querySelector('.figcn-bg-copy');
+      const closeBtn = bridgeGuideEl.querySelector('.figcn-bg-close');
+      if (copyBtn) {
+        copyBtn.onclick = () => {
+          const text = manifestPath;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).catch(() => {});
+          }
+          copyBtn.textContent = '已复制路径 ✓';
+          showToast('已复制 manifest.json 路径');
+          setTimeout(() => { copyBtn.textContent = '复制清单路径'; }, 1600);
+        };
+      }
+      if (closeBtn) {
+        closeBtn.onclick = () => closeAllPopovers();
+      }
+      bridgeGuideEl.classList.add('is-open');
+      positionLeftOfAnchor(bridgeGuideEl, anchor);
+    }
+
+    function positionLeftOfAnchor(el, anchor) {
+      const aRect = anchor.getBoundingClientRect();
+      const w = el.offsetWidth || 260;
+      const h = el.offsetHeight || 200;
+      const left = Math.max(8, aRect.left - w - 10);
+      const top = Math.max(52, Math.min(window.innerHeight - h - 12, aRect.top));
+      el.style.left = `${left}px`;
+      el.style.top = `${top}px`;
+    }
+
+    function openSubmenu(entry, anchor) {
+      closeAllPopovers();
+      hideTooltip();
+      if (!submenuEl) {
+        submenuEl = document.createElement('div');
+        submenuEl.id = 'figcn-plugin-submenu';
+        document.body.appendChild(submenuEl);
+      }
+      submenuEl.innerHTML = '';
+      const title = document.createElement('div');
+      title.className = 'figcn-pm-title';
+      title.textContent = entry.name;
+      submenuEl.appendChild(title);
+
+      for (const cmd of entry.commands) {
+        const btn = document.createElement('button');
+        btn.className = 'figcn-pm-item';
+        btn.textContent = cmd.name;
+        btn.onclick = () => {
+          closeAllPopovers();
+          launchPlugin(entry, cmd.command);
+        };
+        submenuEl.appendChild(btn);
+      }
+      submenuEl.classList.add('is-open');
+      positionLeftOfAnchor(submenuEl, anchor);
+    }
+
+    function openContextMenu(entry, anchor) {
+      closeAllPopovers();
+      hideTooltip();
+      if (!ctxEl) {
+        ctxEl = document.createElement('div');
+        ctxEl.id = 'figcn-plugin-ctx';
+        document.body.appendChild(ctxEl);
+      }
+      ctxEl.innerHTML = '';
+      const title = document.createElement('div');
+      title.className = 'figcn-pm-title';
+      title.textContent = entry.name;
+      ctxEl.appendChild(title);
+
+      const items = [
+        { label: '立即运行', action: () => launchPlugin(entry, entry.commands[0]?.command || '') },
+        { label: '移到最前', action: () => movePin(entry.id, 'top') },
+        { label: '上移一位', action: () => movePin(entry.id, -1) },
+        { label: '下移一位', action: () => movePin(entry.id, 1) },
+        { label: '从快捷栏移除', danger: true, action: () => togglePin(entry.id, entry.name) },
+      ];
+      for (const it of items) {
+        const btn = document.createElement('button');
+        btn.className = 'figcn-pm-item' + (it.danger ? ' is-danger' : '');
+        btn.textContent = it.label;
+        btn.onclick = () => {
+          closeAllPopovers();
+          it.action();
+        };
+        ctxEl.appendChild(btn);
+      }
+      ctxEl.classList.add('is-open');
+      positionLeftOfAnchor(ctxEl, anchor);
+    }
+
+    function renderPickerList(listEl) {
+      const plugins = collectPlugins();
+      const q = pickerSearchQuery.trim().toLowerCase();
+      const filtered = q
+        ? plugins.filter((p) => p.name.toLowerCase().includes(q) || (p.tagline || '').toLowerCase().includes(q))
+        : plugins;
+
+      listEl.innerHTML = '';
+      if (!filtered.length) {
+        const empty = document.createElement('div');
+        empty.className = 'figcn-pp-empty';
+        empty.textContent = plugins.length
+          ? '未找到匹配的插件'
+          : '暂无已安装或最近使用的插件\n也可在左侧「工具」中点击插件右侧固定按钮';
+        listEl.appendChild(empty);
+        return;
+      }
+
+      for (const p of filtered) {
+        const row = document.createElement('div');
+        row.className = 'figcn-pp-row';
+
+        if (p.icon) {
+          const img = document.createElement('img');
+          img.className = 'figcn-pp-icon';
+          img.src = p.icon;
+          img.alt = p.name;
+          row.appendChild(img);
+        } else {
+          const fb = document.createElement('div');
+          fb.className = 'figcn-pb-fallback' + (p.isLocal ? ' is-local' : '');
+          fb.style.width = '22px';
+          fb.style.height = '22px';
+          fb.style.flexShrink = '0';
+          fb.innerHTML = p.isLocal ? PB_ICONS.code : (p.name.slice(0, 1).toUpperCase() || 'P');
+          row.appendChild(fb);
+        }
+
+        const meta = document.createElement('div');
+        meta.className = 'figcn-pp-meta';
+        const nameEl = document.createElement('div');
+        nameEl.className = 'figcn-pp-name';
+        nameEl.textContent = p.name;
+        meta.appendChild(nameEl);
+        if (p.isLocal || p.tagline) {
+          const tagEl = document.createElement('div');
+          tagEl.className = 'figcn-pp-tag';
+          tagEl.textContent = p.isLocal ? '本地开发插件' : p.tagline;
+          meta.appendChild(tagEl);
+        }
+        row.appendChild(meta);
+
+        const isBridge = isFigcnBridgePlugin(p);
+        const pinned = isBridge || isPinned(p.id);
+        const pinBtn = document.createElement('button');
+        pinBtn.className = 'figcn-pp-pin' + (pinned ? ' is-pinned' : '');
+        pinBtn.textContent = isBridge ? '常驻置顶' : (pinned ? '已固定' : '+ 固定');
+        if (isBridge) {
+          pinBtn.style.opacity = '0.72';
+          pinBtn.style.cursor = 'default';
+          pinBtn.onclick = (e) => e.stopPropagation();
+        } else {
+          pinBtn.onclick = (e) => {
+            e.stopPropagation();
+            togglePin(p.id, p.name);
+            renderPickerList(listEl);
+            const cnt = pickerEl && pickerEl.querySelector('.figcn-pp-count');
+            if (cnt) cnt.textContent = `已固定 ${getPinnedIds().length} 个`;
+          };
+        }
+        row.appendChild(pinBtn);
+
+        row.onclick = () => {
+          closeAllPopovers();
+          launchPlugin(p, p.commands.length === 1 ? p.commands[0].command : '');
+        };
+
+        listEl.appendChild(row);
+      }
+    }
+
+    function togglePicker(anchor) {
+      if (pickerEl && pickerEl.classList.contains('is-open')) {
+        closeAllPopovers();
+        return;
+      }
+      closeAllPopovers();
+      hideTooltip();
+      if (!pickerEl) {
+        pickerEl = document.createElement('div');
+        pickerEl.id = 'figcn-plugin-picker';
+        pickerEl.addEventListener('wheel', (e) => {
+          e.stopPropagation();
+        }, { passive: true });
+        document.body.appendChild(pickerEl);
+      }
+      pickerEl.innerHTML = '';
+
+      const head = document.createElement('div');
+      head.className = 'figcn-pp-head';
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = '常用插件管理';
+      const countSpan = document.createElement('span');
+      countSpan.className = 'figcn-pp-count';
+      countSpan.textContent = `已固定 ${getPinnedIds().length} 个`;
+      head.appendChild(titleSpan);
+      head.appendChild(countSpan);
+      pickerEl.appendChild(head);
+
+      const input = document.createElement('input');
+      input.className = 'figcn-pp-search';
+      input.type = 'text';
+      input.placeholder = '搜索已安装 / 最近使用 / 本地插件…';
+      input.value = pickerSearchQuery;
+      pickerEl.appendChild(input);
+
+      const listEl = document.createElement('div');
+      listEl.className = 'figcn-pp-list';
+      listEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        listEl.scrollTop += e.deltaY;
+      }, { passive: false });
+      pickerEl.appendChild(listEl);
+
+      input.addEventListener('input', () => {
+        pickerSearchQuery = input.value;
+        renderPickerList(listEl);
+      });
+
+      renderPickerList(listEl);
+      pickerEl.classList.add('is-open');
+      anchor.classList.add('is-active');
+      positionLeftOfAnchor(pickerEl, anchor);
+      setTimeout(() => input.focus(), 20);
+    }
+
+    // ---- 动态紧贴右侧属性面板边缘 ----
+    function computeRightOffset() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      let bestLeft = vw;
+
+      const selectors = [
+        '[data-testid="properties-panel"]',
+        '[class*="properties_panel--propertiesPanel"]',
+        '[class*="right_panel--"]',
+        'aside',
+      ];
+      for (const sel of selectors) {
+        const nodes = document.querySelectorAll(sel);
+        for (const el of nodes) {
+          if (el.id && el.id.startsWith('figcn-')) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width >= 200 && r.width <= 520 && r.height >= vh * 0.45 && r.right >= vw - 6 && r.left > vw * 0.5) {
+            if (r.left < bestLeft) bestLeft = r.left;
+          }
+        }
+      }
+      if (bestLeft < vw) {
+        return Math.max(10, Math.round(vw - bestLeft + 8));
+      }
+      return 10;
+    }
+
+    function updateSidebarPosition() {
+      const bar = document.getElementById('figcn-plugin-bar');
+      if (!bar) return;
+      const rightPx = computeRightOffset();
+      bar.style.right = `${rightPx}px`;
+    }
+
+    // ---- 渲染右侧插件侧边栏 ----
+    let lastRenderedSig = '';
+    function computePinnedSignature(pinnedEntries) {
+      return `${userState.plugin_sidebar_collapsed ? '1' : '0'}|${pinnedEntries.map((e) => `${e.id}:${e.icon}`).join(',')}`;
+    }
+
+    function renderSidebar() {
+      const existing = document.getElementById('figcn-plugin-bar');
+      if (!isEditorPage()) {
+        if (existing) existing.remove();
+        closeAllPopovers();
+        lastRenderedSig = '';
+        return;
+      }
+
+      const bar = existing || document.createElement('div');
+      bar.id = 'figcn-plugin-bar';
+      bar.classList.toggle('is-collapsed', !!userState.plugin_sidebar_collapsed);
+      bar.innerHTML = '';
+
+      if (userState.plugin_sidebar_collapsed) {
+        lastRenderedSig = '1|';
+        const expandBtn = document.createElement('button');
+        expandBtn.className = 'figcn-pb-ctrl';
+        expandBtn.innerHTML = PB_ICONS.expand;
+        expandBtn.addEventListener('mouseenter', () => showTooltip(expandBtn, '展开常用插件栏'));
+        expandBtn.addEventListener('mouseleave', hideTooltip);
+        expandBtn.onclick = () => {
+          hideTooltip();
+          userState.plugin_sidebar_collapsed = false;
+          persistState();
+          renderSidebar();
+        };
+        bar.appendChild(expandBtn);
+        if (!existing) document.body.appendChild(bar);
+        updateSidebarPosition();
+        return;
+      }
+
+      const plugins = collectPlugins();
+      const bridgeEntry = plugins.find((p) => isFigcnBridgePlugin(p)) || null;
+      const byId = new Map(plugins.map((p) => [p.id, p]));
+      const pinnedEntries = getPinnedIds()
+        .map((id) => byId.get(id))
+        .filter((e) => e && !isFigcnBridgePlugin(e));
+      lastRenderedSig = `${bridgeEntry ? 'B1' : 'B0'}|${computePinnedSignature(pinnedEntries)}`;
+
+      // 顶部常驻：FigCN Bridge（所有用户固定置顶，不可删除；启动后自动收纳进侧边栏）
+      const bridgeBtn = document.createElement('button');
+      bridgeBtn.className = 'figcn-pb-item figcn-pb-bridge';
+      bridgeBtn.innerHTML = PB_ICONS.figcnLogo + '<span class="figcn-pb-status-dot"></span>';
+      bridgeBtn.addEventListener('mouseenter', () => {
+        const winAlive = !!findBridgePluginWindow();
+        const sub = !bridgeEntry
+          ? '尚未导入 · 点击查看 3 步快速导入引导'
+          : (winAlive
+            ? (bridgeTucked
+              ? (mcpHealth.bridgeConnected ? '● AI MCP 已连接 · 点击展开完整界面' : '后台运行中 · 点击展开完整界面')
+              : '点击收纳回侧边栏')
+            : '点击 0ms 秒开 FigCN Bridge');
+        showTooltip(bridgeBtn, 'FigCN Bridge', sub);
+      });
+      bridgeBtn.addEventListener('mouseleave', hideTooltip);
+      bridgeBtn.onclick = (e) => {
+        e.stopPropagation();
+        const latestBridge = collectPlugins().find((p) => isFigcnBridgePlugin(p));
+        if (!latestBridge) {
+          openBridgeInstallGuide(bridgeBtn);
+          return;
+        }
+        const win = findBridgePluginWindow();
+        if (win) {
+          closeAllPopovers();
+          bridgeTucked = !bridgeTucked;
+          syncBridgeWindowTuck();
+          updateBridgeStatusDot();
+          return;
+        }
+        closeAllPopovers();
+        bridgeTucked = false;
+        if (launchPlugin(latestBridge, '')) {
+          // 窗口一挂载立刻停靠到侧边栏左侧；点画布空白处自动收纳回侧边栏
+          let tries = 0;
+          const dockTimer = setInterval(() => {
+            tries++;
+            if (syncBridgeWindowTuck() || tries >= 25) {
+              clearInterval(dockTimer);
+              updateBridgeStatusDot();
+            }
+          }, 80);
+          setTimeout(pollMcpHealth, 800);
+        }
+      };
+      bridgeBtn.oncontextmenu = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const win = findBridgePluginWindow();
+        if (!win) return;
+        closeAllPopovers();
+        hideTooltip();
+        if (!ctxEl) {
+          ctxEl = document.createElement('div');
+          ctxEl.id = 'figcn-plugin-ctx';
+          document.body.appendChild(ctxEl);
+        }
+        ctxEl.innerHTML = '';
+        const title = document.createElement('div');
+        title.className = 'figcn-pm-title';
+        title.textContent = 'FigCN Bridge';
+        ctxEl.appendChild(title);
+
+        const toggleItem = document.createElement('button');
+        toggleItem.className = 'figcn-pm-item';
+        toggleItem.textContent = bridgeTucked ? '展开完整界面' : '收起到侧边栏';
+        toggleItem.onclick = () => {
+          closeAllPopovers();
+          bridgeTucked = !bridgeTucked;
+          syncBridgeWindowTuck();
+        };
+        ctxEl.appendChild(toggleItem);
+
+        const stopItem = document.createElement('button');
+        stopItem.className = 'figcn-pm-item is-danger';
+        stopItem.textContent = '停止 FigCN Bridge';
+        stopItem.onclick = () => {
+          closeAllPopovers();
+          if (stopBridgePluginWindow()) {
+            bridgeTucked = true;
+            showToast('已停止 FigCN Bridge');
+            setTimeout(pollMcpHealth, 350);
+          }
+        };
+        ctxEl.appendChild(stopItem);
+
+        ctxEl.classList.add('is-open');
+        positionLeftOfAnchor(ctxEl, bridgeBtn);
+      };
+      bar.appendChild(bridgeBtn);
+      updateBridgeStatusDot();
+
+      const topSep = document.createElement('span');
+      topSep.className = 'figcn-pb-sep';
+      bar.appendChild(topSep);
+
+      if (pinnedEntries.length > 0) {
+        const listEl = document.createElement('div');
+        listEl.className = 'figcn-pb-list';
+        listEl.addEventListener('wheel', (e) => {
+          if (listEl.scrollHeight > listEl.clientHeight) {
+            e.preventDefault();
+            e.stopPropagation();
+            listEl.scrollTop += e.deltaY;
+          }
+        }, { passive: false });
+
+        for (const entry of pinnedEntries) {
+          const btn = document.createElement('button');
+          btn.className = 'figcn-pb-item';
+          if (entry.icon) {
+            const img = document.createElement('img');
+            img.src = entry.icon;
+            img.alt = entry.name;
+            btn.appendChild(img);
+          } else {
+            const fb = document.createElement('div');
+            fb.className = 'figcn-pb-fallback' + (entry.isLocal ? ' is-local' : '');
+            fb.innerHTML = entry.isLocal ? PB_ICONS.code : (entry.name.slice(0, 1).toUpperCase() || 'P');
+            btn.appendChild(fb);
+          }
+          if (entry.commands.length > 1) {
+            const dot = document.createElement('span');
+            dot.className = 'figcn-pb-subdot';
+            btn.appendChild(dot);
+          }
+
+          btn.addEventListener('mouseenter', () => {
+            const sub = entry.commands.length > 1
+              ? `点击选择 ${entry.commands.length} 个子命令 · 右键管理`
+              : (entry.isLocal ? '本地开发插件 · 右键管理' : '点击秒开 · 右键管理');
+            showTooltip(btn, entry.name, sub);
+          });
+          btn.addEventListener('mouseleave', hideTooltip);
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            if (entry.commands.length > 1) {
+              openSubmenu(entry, btn);
+            } else {
+              closeAllPopovers();
+              launchPlugin(entry, entry.commands.length === 1 ? entry.commands[0].command : '');
+            }
+          };
+          btn.oncontextmenu = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openContextMenu(entry, btn);
+          };
+
+          listEl.appendChild(btn);
+        }
+
+        bar.appendChild(listEl);
+
+        const sep = document.createElement('span');
+        sep.className = 'figcn-pb-sep';
+        bar.appendChild(sep);
+      }
+
+      const addBtn = document.createElement('button');
+      addBtn.className = 'figcn-pb-ctrl figcn-pb-add';
+      addBtn.innerHTML = PB_ICONS.plus;
+      addBtn.addEventListener('mouseenter', () => {
+        showTooltip(
+          addBtn,
+          '添加 / 管理常用插件',
+          pinnedEntries.length ? `已固定 ${pinnedEntries.length} 个` : '也可在左侧「工具」栏直接固定'
+        );
+      });
+      addBtn.addEventListener('mouseleave', hideTooltip);
+      addBtn.onclick = (e) => {
+        e.stopPropagation();
+        togglePicker(addBtn);
+      };
+      bar.appendChild(addBtn);
+
+      const collapseBtn = document.createElement('button');
+      collapseBtn.className = 'figcn-pb-ctrl';
+      collapseBtn.innerHTML = PB_ICONS.collapse;
+      collapseBtn.addEventListener('mouseenter', () => showTooltip(collapseBtn, '收起插件栏'));
+      collapseBtn.addEventListener('mouseleave', hideTooltip);
+      collapseBtn.onclick = () => {
+        hideTooltip();
+        closeAllPopovers();
+        userState.plugin_sidebar_collapsed = true;
+        persistState();
+        renderSidebar();
+      };
+      bar.appendChild(collapseBtn);
+
+      if (!existing) document.body.appendChild(bar);
+      updateSidebarPosition();
+    }
+
+    // ---- 左侧「工具」面板集成：行内固定图标 + "..." 菜单注入「添加到快捷栏」 ----
+    let lastToolsMorePlugin = null;
+    let lastToolsMoreAt = 0;
+
+    function findPluginByName(rawName, plugins) {
+      const target = (rawName || '').trim().toLowerCase();
+      if (!target) return null;
+      return (
+        plugins.find((p) => p.name.toLowerCase() === target) ||
+        plugins.find((p) => target.startsWith(p.name.toLowerCase()) && p.name.length >= 2) ||
+        null
+      );
+    }
+
+    function extractPluginNameFromMoreButton(btn) {
+      const aria = (btn.getAttribute('aria-label') || '').trim();
+      const mEn = aria.match(/^More actions for\s+(.+)$/i);
+      if (mEn) return mEn[1].trim();
+      const mZh = aria.match(/^(.+?)\s*的更多操作$/);
+      if (mZh) return mZh[1].trim();
+      // 回退：向上查找行容器内的首行文本
+      let row = btn.parentElement;
+      for (let i = 0; i < 4 && row; i++) {
+        const r = row.getBoundingClientRect();
+        if (r.width >= 180 && r.height >= 36 && r.height <= 90) {
+          const firstLine = (row.innerText || '').split('\n').map((s) => s.trim()).find(Boolean);
+          if (firstLine) return firstLine;
+          break;
+        }
+        row = row.parentElement;
+      }
+      return '';
+    }
+
+    function refreshToolsPanelPinButtons() {
+      if (!isEditorPage()) return;
+      const plugins = collectPlugins();
+      if (!plugins.length) return;
+
+      const moreBtns = document.querySelectorAll(
+        'button[aria-label^="More actions for "], button[aria-label$="的更多操作"], button[data-tooltip*="更多"], button[aria-label="更多操作"]'
+      );
+      for (const moreBtn of moreBtns) {
+        if (moreBtn.closest('#figcn-plugin-bar, #figcn-ui3-bar')) continue;
+        const rect = moreBtn.getBoundingClientRect();
+        // 仅处理左侧工具面板内的插件行
+        if (rect.width === 0 || rect.height === 0 || rect.left > 460 || rect.top < 80) continue;
+
+        const name = extractPluginNameFromMoreButton(moreBtn);
+        const entry = findPluginByName(name, plugins);
+        if (!entry || isFigcnBridgePlugin(entry)) continue;
+
+        // 绑定点击监听以便在 "..." 弹出菜单中注入「添加到快捷栏」
+        if (!moreBtn.dataset.figcnMoreHooked) {
+          moreBtn.dataset.figcnMoreHooked = '1';
+          moreBtn.addEventListener('pointerdown', () => {
+            lastToolsMorePlugin = entry;
+            lastToolsMoreAt = Date.now();
+          }, true);
+        }
+
+        const parent = moreBtn.parentElement;
+        if (!parent) continue;
+        let pinBtn = parent.querySelector('.figcn-tools-pin-btn');
+        if (!pinBtn) {
+          pinBtn = document.createElement('button');
+          pinBtn.type = 'button';
+          pinBtn.className = 'figcn-tools-pin-btn';
+          parent.insertBefore(pinBtn, moreBtn);
+        }
+
+        const pinned = isPinned(entry.id);
+        pinBtn.classList.toggle('is-pinned', pinned);
+        pinBtn.innerHTML = pinned ? PB_ICONS.pinFilled : PB_ICONS.pin;
+        pinBtn.title = pinned ? '从右侧快捷栏移除' : '添加到右侧快捷栏';
+        pinBtn.dataset.figcnPluginId = entry.id;
+        pinBtn.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          togglePin(entry.id, entry.name);
+        };
+      }
+    }
+
+    function tryInjectIntoToolsOverflowMenu() {
+      if (!lastToolsMorePlugin || Date.now() - lastToolsMoreAt > 1200) return;
+      const menus = document.querySelectorAll('[role="menu"]');
+      for (const menu of menus) {
+        if (menu.querySelector('.figcn-tools-menu-pin')) continue;
+        const rect = menu.getBoundingClientRect();
+        if (rect.width === 0 || rect.left > 520) continue;
+        const txt = (menu.innerText || '').trim();
+        if (!/(从最近项目中移除|Remove from recents|移除|卸载|Uninstall|Save|收藏|保存)/i.test(txt)) {
+          continue;
+        }
+        const entry = lastToolsMorePlugin;
+        const pinned = isPinned(entry.id);
+        const item = document.createElement('div');
+        item.className = 'figcn-tools-menu-pin';
+        item.setAttribute('role', 'menuitem');
+        item.innerHTML = `${pinned ? PB_ICONS.pinFilled : PB_ICONS.pin}<span>${pinned ? '从快捷栏移除' : '添加到快捷栏'}</span>`;
+        item.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        });
+        item.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          togglePin(entry.id, entry.name);
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        });
+        const existingMenuItem = menu.querySelector('[role="menuitem"]');
+        const targetContainer = (existingMenuItem && existingMenuItem.parentElement) || menu;
+        targetContainer.appendChild(item);
+      }
+    }
+
+    // ---- 事件监听与生命周期 ----
+    document.addEventListener('mousedown', (e) => {
+      const target = e.target;
+      if (!target || !target.closest) return;
+      if (
+        !target.closest('#figcn-plugin-bar') &&
+        !target.closest('#figcn-plugin-picker') &&
+        !target.closest('#figcn-plugin-submenu') &&
+        !target.closest('#figcn-plugin-ctx') &&
+        !target.closest('#figcn-bridge-guide') &&
+        !target.closest('#figcn-bridge-panel')
+      ) {
+        closeAllPopovers();
+        if (!bridgeTucked && !target.closest('[data-figcn-bridge-docked="1"]')) {
+          bridgeTucked = true;
+          syncBridgeWindowTuck();
+        }
+      }
+    }, true);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeAllPopovers();
+        if (!bridgeTucked) {
+          bridgeTucked = true;
+          syncBridgeWindowTuck();
+        }
+      }
+    }, true);
+
+    window.addEventListener('resize', updateSidebarPosition);
+
+    let domScanTimer = null;
+    function scheduleToolsScan() {
+      if (domScanTimer) return;
+      domScanTimer = setTimeout(() => {
+        domScanTimer = null;
+        syncBridgeWindowTuck();
+        updateBridgeStatusDot();
+        refreshToolsPanelPinButtons();
+        tryInjectIntoToolsOverflowMenu();
+      }, 120);
+    }
+
+    const toolsObserver = new MutationObserver(scheduleToolsScan);
+    toolsObserver.observe(document.body || document.documentElement, {
+      childList: true,
+      subtree: true,
+    });
+
+    function syncSidebarIfHydrated() {
+      if (!isEditorPage()) return;
+      if (!document.getElementById('figcn-plugin-bar')) {
+        renderSidebar();
+        return;
+      }
+      if (userState.plugin_sidebar_collapsed) return;
+      const plugins = collectPlugins();
+      const bridgeEntry = plugins.find((p) => isFigcnBridgePlugin(p)) || null;
+      const byId = new Map(plugins.map((p) => [p.id, p]));
+      const pinnedEntries = getPinnedIds()
+        .map((id) => byId.get(id))
+        .filter((e) => e && !isFigcnBridgePlugin(e));
+      const sig = `${bridgeEntry ? 'B1' : 'B0'}|${computePinnedSignature(pinnedEntries)}`;
+      if (sig !== lastRenderedSig) {
+        renderSidebar();
+      }
+    }
+
+    // 初次等待 Figma store 就绪后渲染，并订阅 store 变化以在插件数据异步加载完成后自动刷新
+    let storeSubscribed = false;
+    let storeRenderTimer = null;
+    function attachStoreSubscription() {
+      if (storeSubscribed) return;
+      const internals = getFigmaInternals();
+      if (!internals || !internals.realStore || typeof internals.realStore.subscribe !== 'function') return;
+      storeSubscribed = true;
+      const scheduleSync = () => {
+        if (storeRenderTimer) return;
+        storeRenderTimer = setTimeout(() => {
+          storeRenderTimer = null;
+          syncSidebarIfHydrated();
+        }, 250);
+      };
+      internals.realStore.subscribe(scheduleSync);
+      const atomObj = internals.localAtomMod && internals.localAtomProp
+        ? internals.localAtomMod[internals.localAtomProp]
+        : null;
+      if (atomObj && Array.isArray(internals.jotaiStores)) {
+        for (const st of internals.jotaiStores) {
+          try { st.sub(atomObj, scheduleSync); } catch {}
+        }
+      }
+    }
+
+    let bootAttempts = 0;
+    const bootTimer = setInterval(() => {
+      bootAttempts++;
+      if (isEditorPage() && getFigmaInternals()) {
+        attachStoreSubscription();
+        renderSidebar();
+        refreshToolsPanelPinButtons();
+        clearInterval(bootTimer);
+      } else if (bootAttempts > 30) {
+        renderSidebar();
+        clearInterval(bootTimer);
+      }
+    }, 500);
+
+    let lastPath = location.pathname;
+    pollMcpHealth();
+    setInterval(pollMcpHealth, 2500);
+    setInterval(() => {
+      if (location.pathname !== lastPath) {
+        lastPath = location.pathname;
+        renderSidebar();
+      } else if (isEditorPage()) {
+        attachStoreSubscription();
+        syncSidebarIfHydrated();
+        updateSidebarPosition();
+      }
+    }, 1000);
+  }
+
   function bootstrap() {
-    if (!flags.font_picker && !flags.ui3_toolbar) return;
+    if (!flags.font_picker && !flags.ui3_toolbar && !flags.plugin_sidebar) return;
     console.log('[FigCN] 增强模块已激活:', flags);
     injectBaseStyles();
     if (flags.font_picker) initFontPickerEnhancer();
     if (flags.ui3_toolbar) initUi3Toolbar();
+    if (flags.plugin_sidebar) initPluginSidebar();
   }
 
   if (document.readyState === 'loading') {

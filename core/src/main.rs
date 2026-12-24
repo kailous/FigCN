@@ -44,6 +44,9 @@ enum Commands {
         /// 启用上下文菜单（按选中图层类型动态切换）
         #[arg(long, default_value_t = false)]
         enhance_ui3_toolbar: bool,
+        /// 启用常用插件侧边栏（右侧贴边浮窗，0ms 原生秒开插件）
+        #[arg(long, default_value_t = false)]
+        enhance_plugin_sidebar: bool,
         /// 启用本地原生双协议 Figma MCP 服务（支持 Streamable HTTP 与 SSE）
         #[arg(long, default_value_t = false)]
         mcp: bool,
@@ -105,6 +108,7 @@ async fn main() -> Result<()> {
             enhance_plugin_search,
             enhance_font_picker,
             enhance_ui3_toolbar,
+            enhance_plugin_sidebar,
             mcp,
             mcp_port,
         } => {
@@ -127,6 +131,7 @@ async fn main() -> Result<()> {
                 plugin_search: enhance_plugin_search,
                 font_picker: enhance_font_picker,
                 ui3_toolbar: enhance_ui3_toolbar,
+                plugin_sidebar: enhance_plugin_sidebar,
             };
             let enhance_engine = Arc::new(enhance::EnhanceEngine::new(
                 enhance_flags,
@@ -157,10 +162,17 @@ async fn main() -> Result<()> {
                 Arc::clone(&fast_dns),
             ));
 
+            let mcp_state = if mcp {
+                Some(mcp::McpState::new(mcp_port))
+            } else {
+                None
+            };
+
             let state = Arc::new(proxy::ProxyState {
                 ca,
                 rules,
                 enhance: enhance_engine,
+                mcp: mcp_state.clone(),
                 upstream: upstream_mode,
                 fast_dns,
                 tls_connector,
@@ -177,18 +189,19 @@ async fn main() -> Result<()> {
             );
             if enhance_flags.any_enabled() {
                 println!(
-                    "[FigCN] 增强模块: 中文搜插件={} | 中文字体={} | UI3快捷栏={}",
+                    "[FigCN] 增强模块: 中文搜插件={} | 中文字体={} | 上下文菜单={} | 插件侧边栏={}",
                     enhance_flags.plugin_search,
                     enhance_flags.font_picker,
-                    enhance_flags.ui3_toolbar
+                    enhance_flags.ui3_toolbar,
+                    enhance_flags.plugin_sidebar
                 );
             }
             state.rules.spawn_startup_preload();
             state.enhance.spawn_startup_preload();
             state.fast_dns.spawn_background_tasks();
-            if mcp {
+            if let Some(ms) = mcp_state {
                 tokio::spawn(async move {
-                    if let Err(e) = mcp::run_mcp_server(mcp_port).await {
+                    if let Err(e) = mcp::run_mcp_server_with_state(ms).await {
                         eprintln!("[FigCN] MCP 服务启动失败 (127.0.0.1:{mcp_port}): {e:#}");
                     }
                 });

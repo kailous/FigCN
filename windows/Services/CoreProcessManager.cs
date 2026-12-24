@@ -44,6 +44,7 @@ public sealed class CoreProcessManager
         bool enhancePluginSearch,
         bool enhanceFontPicker,
         bool enhanceUi3Toolbar,
+        bool enhancePluginSidebar,
         bool mcpEnabled,
         int mcpPort,
         Action<string> onLog,
@@ -89,6 +90,10 @@ public sealed class CoreProcessManager
         if (enhanceUi3Toolbar)
         {
             psi.ArgumentList.Add("--enhance-ui3-toolbar");
+        }
+        if (enhancePluginSidebar)
+        {
+            psi.ArgumentList.Add("--enhance-plugin-sidebar");
         }
         if (mcpEnabled)
         {

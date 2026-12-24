@@ -134,11 +134,12 @@
 
         <!-- 增强功能（规则远程热更新） -->
         <TextBlock Text="增强功能（规则远程热更新）" FontSize="11" Foreground="#A0A0A0" Margin="0,0,0,4" />
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-            <CheckBox x:Name="EnhancePluginSearchCheck" Content="中文搜插件" Margin="0,0,12,0" ToolTip="代理层将插件搜索中文关键词自动映射为英文" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
-            <CheckBox x:Name="EnhanceFontPickerCheck" Content="中文字体" Margin="0,0,12,0" ToolTip="字体中文名显示、中文/拼音搜索候选与常用字体收藏" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
-            <CheckBox x:Name="EnhanceUi3ToolbarCheck" Content="上下文菜单" ToolTip="按选中图层类型动态切换的画布上下文快捷菜单" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
-        </StackPanel>
+        <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
+            <CheckBox x:Name="EnhancePluginSearchCheck" Content="中文搜插件" Margin="0,0,12,4" ToolTip="代理层将插件搜索中文关键词自动映射为英文" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
+            <CheckBox x:Name="EnhanceFontPickerCheck" Content="中文字体" Margin="0,0,12,4" ToolTip="字体中文名显示、中文/拼音搜索候选与常用字体收藏" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
+            <CheckBox x:Name="EnhanceUi3ToolbarCheck" Content="上下文菜单" Margin="0,0,12,4" ToolTip="按选中图层类型动态切换的画布上下文快捷菜单" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
+            <CheckBox x:Name="EnhancePluginSidebarCheck" Content="插件侧边栏" Margin="0,0,0,4" ToolTip="紧贴右侧属性栏的快捷插件栏，支持 0ms 秒开与工具栏一键固定" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
+        </WrapPanel>
 
         <!-- AI MCP 服务（默认折叠，不干扰基础汉化体验） -->
         <Expander Header="AI MCP 服务（兼容 DeepSeek Harness / Cherry Studio / Trae / 通义灵码 / Cursor）" Foreground="#C8C8C8" FontSize="11.5" Margin="0,0,0,10" IsExpanded="False">

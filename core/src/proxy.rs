@@ -26,6 +26,7 @@ pub struct ProxyState {
     pub ca: Arc<CaAuthority>,
     pub rules: Arc<RuleEngine>,
     pub enhance: Arc<EnhanceEngine>,
+    pub mcp: Option<Arc<crate::mcp::McpState>>,
     pub upstream: Arc<UpstreamMode>,
     pub fast_dns: Arc<FastDnsMap>,
     pub tls_connector: TlsConnector,
@@ -476,7 +477,7 @@ async fn handle_figma_https_request(
                     .header("Access-Control-Allow-Origin", "*")
                     .header("Cache-Control", "no-cache")
                     .header("X-FigCN-Source", source)
-                    .body(full_body(bytes))
+                    .body(full_body(Bytes::from(bytes)))
                     .unwrap();
                 return Ok(resp);
             }
@@ -570,6 +571,24 @@ async fn handle_enhance_virtual_route(
             .header("Cache-Control", "no-store")
             .body(full_body(state.enhance.read_user_state()))
             .unwrap(),
+        (&Method::GET, "/__figcn__/mcp-health") => {
+            let payload = match &state.mcp {
+                Some(mcp_state) => mcp_state.health_json().await,
+                None => serde_json::json!({
+                    "ok": true,
+                    "enabled": false,
+                    "bridgeConnected": false,
+                    "bridgeClients": 0,
+                }),
+            };
+            let bytes = serde_json::to_vec(&payload).unwrap_or_else(|_| b"{}".to_vec());
+            Response::builder()
+                .status(StatusCode::OK)
+                .header("Content-Type", "application/json; charset=utf-8")
+                .header("Cache-Control", "no-store")
+                .body(full_body(Bytes::from(bytes)))
+                .unwrap()
+        }
         (&Method::POST, "/__figcn__/state.json") => match req.into_body().collect().await {
             Ok(collected) => match state.enhance.write_user_state(&collected.to_bytes()) {
                 Ok(()) => Response::builder()

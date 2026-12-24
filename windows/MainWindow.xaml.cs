@@ -25,6 +25,7 @@ public record AppConfig(
     bool EnhancePluginSearch = true,
     bool EnhanceFontPicker = false,
     bool EnhanceUi3Toolbar = false,
+    bool EnhancePluginSidebar = true,
     string? IgnoredUpdateVersion = null,
     bool McpEnabled = false,
     int McpPort = 18456
@@ -204,6 +205,7 @@ public partial class MainWindow : Window
         EnhancePluginSearchCheck.IsChecked = _config.EnhancePluginSearch;
         EnhanceFontPickerCheck.IsChecked = _config.EnhanceFontPicker;
         EnhanceUi3ToolbarCheck.IsChecked = _config.EnhanceUi3Toolbar;
+        EnhancePluginSidebarCheck.IsChecked = _config.EnhancePluginSidebar;
         McpEnabledCheck.IsChecked = _config.McpEnabled;
         var autoStartOn = AutoStartManager.IsEnabled();
         AutoStartCheck.IsChecked = autoStartOn;
@@ -286,6 +288,7 @@ public partial class MainWindow : Window
             EnhancePluginSearch: EnhancePluginSearchCheck.IsChecked == true,
             EnhanceFontPicker: EnhanceFontPickerCheck.IsChecked == true,
             EnhanceUi3Toolbar: EnhanceUi3ToolbarCheck.IsChecked == true,
+            EnhancePluginSidebar: EnhancePluginSidebarCheck.IsChecked == true,
             IgnoredUpdateVersion: _config.IgnoredUpdateVersion,
             McpEnabled: McpEnabledCheck.IsChecked == true,
             McpPort: _config.McpPort is >= 1024 and <= 65535 ? _config.McpPort : 18456
@@ -439,6 +442,7 @@ public partial class MainWindow : Window
         EnhancePluginSearchCheck.IsEnabled = !locked;
         EnhanceFontPickerCheck.IsEnabled = !locked;
         EnhanceUi3ToolbarCheck.IsEnabled = !locked;
+        EnhancePluginSidebarCheck.IsEnabled = !locked;
         McpEnabledCheck.IsEnabled = !locked;
         HostInput.IsEnabled = !locked;
         PortInput.IsEnabled = !locked;
@@ -710,6 +714,7 @@ public partial class MainWindow : Window
                 _config.EnhancePluginSearch,
                 _config.EnhanceFontPicker,
                 _config.EnhanceUi3Toolbar,
+                _config.EnhancePluginSidebar,
                 _config.McpEnabled,
                 _config.McpPort is >= 1024 and <= 65535 ? _config.McpPort : 18456,
                 onLog: AppendLog,

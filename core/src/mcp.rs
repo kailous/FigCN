@@ -141,6 +141,18 @@ impl McpState {
         !self.bridge_clients.is_empty()
     }
 
+    pub async fn health_json(&self) -> Value {
+        let meta = self.bridge_meta.read().await.clone();
+        json!({
+            "ok": true,
+            "enabled": true,
+            "port": self.port,
+            "bridgeConnected": self.has_bridge(),
+            "bridgeClients": self.bridge_clients.len(),
+            "bridgeInfo": meta,
+        })
+    }
+
     async fn invoke_bridge(&self, tool: &str, args: Value) -> Result<Value, String> {
         let sender = self
             .bridge_clients
@@ -184,10 +196,9 @@ impl McpState {
 }
 
 /// 启动本地原生双协议 MCP Server（仅绑定 127.0.0.1）
-pub async fn run_mcp_server(port: u16) -> Result<()> {
-    let addr = format!("127.0.0.1:{port}");
+pub async fn run_mcp_server_with_state(state: Arc<McpState>) -> Result<()> {
+    let addr = format!("127.0.0.1:{}", state.port);
     let listener = TcpListener::bind(&addr).await?;
-    let state = McpState::new(port);
 
     println!("[FigCN] MCP 服务已就绪: http://{addr}/mcp (Streamable HTTP) | http://{addr}/sse (SSE)");
 

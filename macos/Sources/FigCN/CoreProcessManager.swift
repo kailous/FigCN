@@ -38,6 +38,7 @@ final class CoreProcessManager {
         enhancePluginSearch: Bool,
         enhanceFontPicker: Bool,
         enhanceUi3Toolbar: Bool,
+        enhancePluginSidebar: Bool,
         mcpEnabled: Bool,
         mcpPort: Int,
         onLog: @escaping @Sendable (String) -> Void,
@@ -71,6 +72,9 @@ final class CoreProcessManager {
         }
         if enhanceUi3Toolbar {
             args += ["--enhance-ui3-toolbar"]
+        }
+        if enhancePluginSidebar {
+            args += ["--enhance-plugin-sidebar"]
         }
         if mcpEnabled {
             args += ["--mcp", "--mcp-port", String(mcpPort)]

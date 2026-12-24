@@ -46,12 +46,13 @@ struct AppConfig: Codable, Equatable {
     var enhancePluginSearch: Bool = true
     var enhanceFontPicker: Bool = false
     var enhanceUi3Toolbar: Bool = false
+    var enhancePluginSidebar: Bool = true
     var mcpEnabled: Bool = false
     var mcpPort: Int = 18456
 
     enum CodingKeys: String, CodingKey {
         case listenHost, port, upstreamEnabled, upstream, fastDirectEnabled, launchAtLogin
-        case enhancePluginSearch, enhanceFontPicker, enhanceUi3Toolbar
+        case enhancePluginSearch, enhanceFontPicker, enhanceUi3Toolbar, enhancePluginSidebar
         case mcpEnabled, mcpPort
     }
 
@@ -65,6 +66,7 @@ struct AppConfig: Codable, Equatable {
         enhancePluginSearch: Bool = true,
         enhanceFontPicker: Bool = false,
         enhanceUi3Toolbar: Bool = false,
+        enhancePluginSidebar: Bool = true,
         mcpEnabled: Bool = false,
         mcpPort: Int = 18456
     ) {
@@ -77,6 +79,7 @@ struct AppConfig: Codable, Equatable {
         self.enhancePluginSearch = enhancePluginSearch
         self.enhanceFontPicker = enhanceFontPicker
         self.enhanceUi3Toolbar = enhanceUi3Toolbar
+        self.enhancePluginSidebar = enhancePluginSidebar
         self.mcpEnabled = mcpEnabled
         self.mcpPort = mcpPort
     }
@@ -92,6 +95,7 @@ struct AppConfig: Codable, Equatable {
         enhancePluginSearch = try c.decodeIfPresent(Bool.self, forKey: .enhancePluginSearch) ?? true
         enhanceFontPicker = try c.decodeIfPresent(Bool.self, forKey: .enhanceFontPicker) ?? false
         enhanceUi3Toolbar = try c.decodeIfPresent(Bool.self, forKey: .enhanceUi3Toolbar) ?? false
+        enhancePluginSidebar = try c.decodeIfPresent(Bool.self, forKey: .enhancePluginSidebar) ?? true
         mcpEnabled = try c.decodeIfPresent(Bool.self, forKey: .mcpEnabled) ?? false
         mcpPort = try c.decodeIfPresent(Int.self, forKey: .mcpPort) ?? 18456
     }
