@@ -25,7 +25,7 @@ final class AppState: ObservableObject {
     @Published var updateProgressText: String?
 
     var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.0.3"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.0.4"
     }
 
     private let coreManager = CoreProcessManager()

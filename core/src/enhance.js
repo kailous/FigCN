@@ -8,7 +8,13 @@
 
   let flags = { font_picker: false, ui3_toolbar: false };
   let rules = null;
-  let userState = { favorite_fonts: [], ui3_dock: 'bottom', ui3_collapsed: false };
+  let userState = {
+    favorite_fonts: [],
+    ui3_dock: 'bottom',
+    ui3_collapsed: false,
+    ui3_context_only: true,
+    ui3_pinned_actions: [],
+  };
 
   async function loadConfigAndState() {
     try {
@@ -202,13 +208,25 @@
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
         border: 1px solid rgba(255, 255, 255, 0.1);
-        box-shadow: 0 6px 22px rgba(0, 0, 0, 0.32);
+        box-shadow: 0 6px 22px rgba(0, 0, 0, 0.34);
         color: #e8e8e8;
         font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
         user-select: none;
+        opacity: 1;
+        transition: opacity 0.16s ease, transform 0.16s ease;
       }
       #figcn-ui3-bar.dock-top { top: 52px; }
       #figcn-ui3-bar.dock-bottom { bottom: 68px; }
+      #figcn-ui3-bar.is-hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #figcn-ui3-bar.dock-bottom.is-hidden {
+        transform: translate(-50%, 8px);
+      }
+      #figcn-ui3-bar.dock-top.is-hidden {
+        transform: translate(-50%, -8px);
+      }
       #figcn-ui3-bar button {
         all: unset;
         position: relative;
@@ -226,8 +244,10 @@
         background: rgba(255, 255, 255, 0.12);
         color: #ffffff;
       }
-      #figcn-ui3-bar button:active {
-        background: rgba(13, 153, 255, 0.38);
+      #figcn-ui3-bar button:active,
+      #figcn-ui3-bar button.is-active {
+        background: rgba(13, 153, 255, 0.34);
+        color: #ffffff;
       }
       #figcn-ui3-bar button svg {
         width: 16px;
@@ -246,12 +266,35 @@
         background: rgba(255, 255, 255, 0.12);
         margin: 0 3px;
       }
+      #figcn-ui3-bar .figcn-ctx-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 22px;
+        padding: 0 7px;
+        margin-right: 2px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.06);
+        font-size: 11px;
+        font-weight: 500;
+        color: rgba(255, 255, 255, 0.78);
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+      }
+      #figcn-ui3-bar .figcn-ctx-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        background: var(--figcn-ctx-accent, #9aa0a6);
+        flex-shrink: 0;
+      }
       #figcn-ui3-bar .figcn-bar-ctrl {
         width: 24px;
         height: 28px;
-        opacity: 0.6;
+        opacity: 0.65;
       }
-      #figcn-ui3-bar .figcn-bar-ctrl:hover {
+      #figcn-ui3-bar .figcn-bar-ctrl:hover,
+      #figcn-ui3-bar .figcn-bar-ctrl.is-active {
         opacity: 1;
       }
       #figcn-ui3-bar .figcn-bar-ctrl svg {
@@ -285,6 +328,114 @@
       }
       #figcn-ui3-bar button[data-tip]:hover::after {
         opacity: 1;
+      }
+      #figcn-ui3-more-menu {
+        position: fixed;
+        z-index: 100002;
+        display: none;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 186px;
+        padding: 5px;
+        border-radius: 10px;
+        background: rgba(36, 36, 36, 0.97);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.44);
+        color: #ececec;
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+        user-select: none;
+      }
+      #figcn-ui3-more-menu.is-open {
+        display: flex;
+      }
+      #figcn-ui3-more-menu .figcn-more-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 4px 5px 4px 8px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 12px;
+        line-height: 1.3;
+        color: #ececec;
+        transition: background 0.1s;
+      }
+      #figcn-ui3-more-menu .figcn-more-item:hover {
+        background: rgba(13, 153, 255, 0.24);
+        color: #ffffff;
+      }
+      #figcn-ui3-more-menu .figcn-more-left {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+        flex: 1;
+      }
+      #figcn-ui3-more-menu .figcn-more-left svg {
+        width: 14px;
+        height: 14px;
+        opacity: 0.9;
+        flex-shrink: 0;
+      }
+      #figcn-ui3-more-menu .figcn-more-right {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+      #figcn-ui3-more-menu .figcn-more-kbd {
+        font-size: 10.5px;
+        opacity: 0.58;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      #figcn-ui3-more-menu .figcn-pin-btn {
+        all: unset;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 5px;
+        color: rgba(255, 255, 255, 0.42);
+        cursor: pointer;
+        transition: background 0.12s, color 0.12s, opacity 0.12s;
+      }
+      #figcn-ui3-more-menu .figcn-pin-btn:hover {
+        background: rgba(255, 255, 255, 0.14);
+        color: #ffffff;
+      }
+      #figcn-ui3-more-menu .figcn-pin-btn.is-pinned {
+        color: #38bdf8;
+        background: rgba(56, 189, 248, 0.16);
+      }
+      #figcn-ui3-more-menu .figcn-pin-btn svg {
+        width: 13px;
+        height: 13px;
+        display: block;
+      }
+      #figcn-ui3-more-menu .figcn-more-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 3px;
+        padding: 5px 7px 2px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        font-size: 10.5px;
+        color: rgba(255, 255, 255, 0.52);
+      }
+      #figcn-ui3-more-menu .figcn-more-reset {
+        all: unset;
+        cursor: pointer;
+        color: #38bdf8;
+        font-size: 10.5px;
+        padding: 1px 4px;
+        border-radius: 4px;
+      }
+      #figcn-ui3-more-menu .figcn-more-reset:hover {
+        background: rgba(56, 189, 248, 0.16);
       }
     `;
     const remotePatches = Array.isArray(rules && rules.css_patches)
@@ -835,10 +986,12 @@
     scheduleScan();
   }
 
-  // ==================== 2. UI3 悬浮快捷操作栏（Figma 风格图标 + 官方快捷键派发） ====================
+  // ==================== 2. UI3 选中图层上下文快捷面板（智能浮现 + 官方快捷键派发） ====================
   const UI3_ICONS = {
     // 4-diamond Figma Component icon
     component: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"><path d="M8 1.8L10.3 4.1L8 6.4L5.7 4.1L8 1.8Z"/><path d="M8 9.6L10.3 11.9L8 14.2L5.7 11.9L8 9.6Z"/><path d="M4.1 5.7L6.4 8L4.1 10.3L1.8 8L4.1 5.7Z"/><path d="M11.9 5.7L14.2 8L11.9 10.3L9.6 8L11.9 5.7Z"/></svg>',
+    // Multiple Components icon
+    multiComponent: '<svg viewBox="4 4 16 16" fill="none"><path fill="currentColor" d="M10.225 13.082a.5.5 0 0 1 .629.064l2 2a.5.5 0 0 1 0 .707l-2 2a.5.5 0 0 1-.707 0l-2-2a.5.5 0 0 1 0-.707l2-2zm4.922 2.064a.5.5 0 1 1 .707.707l-2 2a.5.5 0 1 1-.707-.707zm-5.94.354 1.293 1.293 1.293-1.293-1.293-1.293zM6.725 9.582a.5.5 0 0 1 .629.064l2 2a.5.5 0 0 1 0 .707l-2 2a.5.5 0 0 1-.708 0l-2-2a.5.5 0 0 1 0-.707l2-2zm7 0a.5.5 0 0 1 .629.064l2 2a.5.5 0 0 1 0 .707l-2 2a.5.5 0 0 1-.707 0l-2-2a.5.5 0 0 1 0-.707l2-2zm2.922.064a.5.5 0 0 1 .707 0l2 2a.5.5 0 0 1 0 .707l-2 2a.5.5 0 1 1-.707-.707L18.293 12l-1.646-1.646a.5.5 0 0 1 0-.708M5.707 12 7 13.293 8.293 12 7 10.707zm7 0L14 13.293 15.293 12 14 10.707zm-2.482-5.918a.5.5 0 0 1 .629.064l2 2a.5.5 0 0 1 0 .708l-2 2a.5.5 0 0 1-.707 0l-2-2a.5.5 0 0 1 0-.708l2-2zM9.207 8.5 10.5 9.793 11.793 8.5 10.5 7.207zm3.94-2.354a.5.5 0 0 1 .707 0l2 2a.5.5 0 1 1-.707.708l-2-2a.5.5 0 0 1 0-.708"></path></svg>',
     // Broken diamond Detach Instance icon
     detach: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2L13.8 8L8 13.8L2.2 8L8 2.2Z" stroke-dasharray="2.6 2.2"/><path d="M6.2 6.2L9.8 9.8M9.8 6.2L6.2 9.8"/></svg>',
     // Figma Mask crescent-circle icon
@@ -849,8 +1002,49 @@
     flatten: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L8 12.3L13 9.5"/><path d="M8 2.5V8.5"/><path d="M5.6 6.3L8 8.7L10.4 6.3"/></svg>',
     // Auto layout icon
     autolayout: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"><rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2"/><rect x="4.6" y="4.8" width="2.5" height="6.4" rx="0.6" fill="currentColor" stroke="none"/><rect x="8.9" y="4.8" width="2.5" height="4.2" rx="0.6" fill="currentColor" stroke="none"/></svg>',
+    // Remove auto layout icon
+    removeAutolayout: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2" stroke-dasharray="2.4 2"/><path d="M5.5 8H10.5"/></svg>',
+    // Frame selection icon (#)
+    frame: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M5.2 2.2V13.8M10.8 2.2V13.8M2.2 5.2H13.8M2.2 10.8H13.8"/></svg>',
+    // Text style icons
+    bold: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 3.2H8.6A2.3 2.3 0 0 1 8.6 7.8H4.8V3.2Z"/><path d="M4.8 7.8H9.2A2.5 2.5 0 0 1 9.2 12.8H4.8V7.8Z"/></svg>',
+    italic: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M6.8 3.2H11.6M4.4 12.8H9.2M9.2 3.2L6.8 12.8"/></svg>',
+    underline: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 3V7.6A3.4 3.4 0 0 0 11.4 7.6V3"/><path d="M3.5 13H12.5"/></svg>',
+    textLeft: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"><path d="M2.6 4H13.4M2.6 8H9.8M2.6 12H11.8"/></svg>',
+    textCenter: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"><path d="M2.6 4H13.4M4.4 8H11.6M3.4 12H12.6"/></svg>',
+    textRight: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"><path d="M2.6 4H13.4M6.2 8H13.4M4.2 12H13.4"/></svg>',
+    // Alignment icons for multi-selection
+    alignLeft: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><path d="M2.8 2.4V13.6"/><rect x="5" y="4.2" width="8" height="2.8" rx="0.7" fill="currentColor" stroke="none"/><rect x="5" y="9" width="5.2" height="2.8" rx="0.7" fill="currentColor" stroke="none"/></svg>',
+    alignHCenter: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><path d="M8 2.2V13.8"/><rect x="3.2" y="4.2" width="9.6" height="2.8" rx="0.7" fill="currentColor" stroke="none"/><rect x="4.8" y="9" width="6.4" height="2.8" rx="0.7" fill="currentColor" stroke="none"/></svg>',
+    alignRight: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><path d="M13.2 2.4V13.6"/><rect x="3" y="4.2" width="8" height="2.8" rx="0.7" fill="currentColor" stroke="none"/><rect x="5.8" y="9" width="5.2" height="2.8" rx="0.7" fill="currentColor" stroke="none"/></svg>',
+    alignTop: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><path d="M2.4 2.8H13.6"/><rect x="4.2" y="5" width="2.8" height="8" rx="0.7" fill="currentColor" stroke="none"/><rect x="9" y="5" width="2.8" height="5.2" rx="0.7" fill="currentColor" stroke="none"/></svg>',
+    alignVCenter: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><path d="M2.2 8H13.8"/><rect x="4.2" y="3.2" width="2.8" height="9.6" rx="0.7" fill="currentColor" stroke="none"/><rect x="9" y="4.8" width="2.8" height="6.4" rx="0.7" fill="currentColor" stroke="none"/></svg>',
+    alignBottom: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><path d="M2.4 13.2H13.6"/><rect x="4.2" y="3" width="2.8" height="8" rx="0.7" fill="currentColor" stroke="none"/><rect x="9" y="5.8" width="2.8" height="5.2" rx="0.7" fill="currentColor" stroke="none"/></svg>',
     // Outline stroke icon
     outline: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><rect x="5.5" y="5.5" width="5" height="5" rx="0.8"/></svg>',
+    // Group selection icon
+    group: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><rect x="2.3" y="2.3" width="11.4" height="11.4" rx="1.8" stroke-dasharray="2.4 2"/><rect x="4.8" y="4.8" width="3.8" height="3.8" rx="0.7"/><rect x="7.4" y="7.4" width="3.8" height="3.8" rx="0.7" fill="currentColor" stroke="none"/></svg>',
+    // Ungroup selection icon
+    ungroup: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><rect x="2.4" y="2.4" width="5" height="5" rx="1"/><rect x="8.6" y="8.6" width="5" height="5" rx="1"/><path d="M10.5 3.2L12.8 5.5M12.8 3.2L10.5 5.5"/></svg>',
+    // Flip horizontal icon
+    flipH: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2V13.8" stroke-dasharray="2 1.8"/><path d="M6.2 4.2L2.4 11.8H6.2V4.2Z" fill="currentColor" stroke="none"/><path d="M9.8 4.2L13.6 11.8H9.8V4.2Z"/></svg>',
+    // Flip vertical icon
+    flipV: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 8H13.8" stroke-dasharray="2 1.8"/><path d="M4.2 6.2L11.8 2.4V6.2H4.2Z" fill="currentColor" stroke="none"/><path d="M4.2 9.8L11.8 13.6V9.8H4.2Z"/></svg>',
+    // Copy style properties
+    copyProps: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><rect x="5.4" y="5.4" width="8" height="8" rx="1.5"/><path d="M10.6 5.4V3.8A1.4 1.4 0 0 0 9.2 2.4H3.8A1.4 1.4 0 0 0 2.4 3.8V9.2A1.4 1.4 0 0 0 3.8 10.6H5.4"/></svg>',
+    // Paste style properties
+    pasteProps: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="4" width="9.6" height="9.8" rx="1.6"/><path d="M6 2.5H10A1 1 0 0 1 11 3.5V4.8H5V3.5A1 1 0 0 1 6 2.5Z"/><path d="M6.2 9.2L7.6 10.6L10.2 7.8"/></svg>',
+    // Toggle visibility
+    hide: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8C3.6 5.2 5.6 4 8 4C10.4 4 12.4 5.2 14 8C12.4 10.8 10.4 12 8 12C5.6 12 3.6 10.8 2 8Z"/><circle cx="8" cy="8" r="1.8"/></svg>',
+    // Toggle lock
+    lock: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7.2" width="9" height="6.4" rx="1.5"/><path d="M5.5 7.2V5.3A2.5 2.5 0 0 1 10.5 5.3V7.2"/></svg>',
+    // Bring to front / Send to back
+    bringFront: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="7" height="7" rx="1.2" fill="currentColor" stroke="none"/><path d="M11.5 6.5H12.3A1.2 1.2 0 0 1 13.5 7.7V12.3A1.2 1.2 0 0 1 12.3 13.5H7.7A1.2 1.2 0 0 1 6.5 12.3V11.5"/></svg>',
+    sendBack: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="6.5" width="7" height="7" rx="1.2" fill="currentColor" stroke="none"/><path d="M4.5 9.5H3.7A1.2 1.2 0 0 1 2.5 8.3V3.7A1.2 1.2 0 0 1 3.7 2.5H8.3A1.2 1.2 0 0 1 9.5 3.7V4.5"/></svg>',
+    more: '<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg>',
+    pin: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 2.4L13.6 6.4L11.2 8.2L10.6 10.6L5.4 5.4L7.8 4.8L9.6 2.4Z"/><path d="M7.6 8.4L3 13"/></svg>',
+    pinFilled: '<svg viewBox="0 0 16 16" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 2.4L13.6 6.4L11.2 8.2L10.6 10.6L5.4 5.4L7.8 4.8L9.6 2.4Z"/><path d="M7.6 8.4L3 13" fill="none"/></svg>',
+    contextMode: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5V3H5.5M10.5 3H13V5.5M13 10.5V13H10.5M5.5 13H3V10.5"/><circle cx="8" cy="8" r="2" fill="currentColor" stroke="none"/></svg>',
     dockTop: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3.5H13"/><path d="M8 12.5V6"/><path d="M5.2 8.6L8 5.8L10.8 8.6"/></svg>',
     dockBottom: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12.5H13"/><path d="M8 3.5V10"/><path d="M5.2 7.4L8 10.2L10.8 7.4"/></svg>',
     collapse: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M4 8H12"/></svg>',
@@ -860,12 +1054,64 @@
   function initUi3Toolbar() {
     const cfg = (rules && rules.dom_selectors && rules.dom_selectors.ui3_toolbar) || {};
     const prefixes = cfg.editor_path_prefixes || ['/design/', '/file/', '/board/', '/slides/'];
-    const actions = cfg.actions || [];
-    if (!actions.length) return;
+    const fallbackActions = cfg.actions || [];
+    const contextsMap = cfg.contexts || {};
+    const contextDetectors = cfg.context_detectors || {};
+    const moreActions = cfg.more_actions || [];
+    const selectionSelectors = cfg.selection_indicators || [
+      "input[aria-label='X']",
+      "input[aria-label='Y']",
+      "input[aria-label='W']",
+      "input[aria-label='H']",
+      "input[aria-label='宽度']",
+      "input[aria-label='高度']",
+      "input[aria-label='旋转']",
+      "input[aria-label='Rotation']",
+      "[data-testid*='alignment']",
+      "[class*='transform_panel']",
+      "[class*='position_panel']",
+    ];
+    if (!fallbackActions.length && !Object.keys(contextsMap).length) return;
 
     function isEditorPage() {
       const p = location.pathname || '';
       return prefixes.some((pre) => p.startsWith(pre));
+    }
+
+    function formatShortcutLabel(sc) {
+      if (!sc || !sc.key) return '';
+      const metaKey = sc.metaOnMac !== undefined
+        ? (isMac ? !!sc.metaOnMac : false)
+        : (isMac ? !!sc.metaOrCtrl : false);
+      const ctrlKey = sc.ctrlOnMac !== undefined || sc.ctrlOnWin !== undefined
+        ? (isMac ? !!sc.ctrlOnMac : !!sc.ctrlOnWin)
+        : (!isMac ? !!sc.metaOrCtrl : false);
+      const altKey = sc.altOnWin !== undefined
+        ? (isMac ? !!sc.alt : !!sc.altOnWin)
+        : !!sc.alt;
+      const shiftKey = !!sc.shift;
+      const keyLabel = sc.key.length === 1 ? sc.key.toUpperCase() : sc.key;
+      if (isMac) {
+        return `${ctrlKey ? '⌃' : ''}${altKey ? '⌥' : ''}${shiftKey ? '⇧' : ''}${metaKey ? '⌘' : ''}${keyLabel}`;
+      }
+      const parts = [];
+      if (ctrlKey) parts.push('Ctrl');
+      if (altKey) parts.push('Alt');
+      if (shiftKey) parts.push('Shift');
+      parts.push(keyLabel);
+      return parts.join('+');
+    }
+
+    function resolveKeyCode(sc) {
+      if (!sc) return 0;
+      if (typeof sc.keyCode === 'number') return sc.keyCode;
+      if (sc.code === 'BracketLeft' || sc.key === '[') return 219;
+      if (sc.code === 'BracketRight' || sc.key === ']') return 221;
+      if (sc.key && sc.key.length === 1) {
+        const ch = sc.key.toUpperCase().charCodeAt(0);
+        if ((ch >= 65 && ch <= 90) || (ch >= 48 && ch <= 57)) return ch;
+      }
+      return 0;
     }
 
     function dispatchShortcut(sc) {
@@ -883,50 +1129,407 @@
         ? (isMac ? !!sc.alt : !!sc.altOnWin)
         : !!sc.alt;
       const shiftKey = !!sc.shift;
+      const keyCode = resolveKeyCode(sc);
 
       const evInit = {
         key: sc.key,
         code: sc.code,
+        keyCode,
+        which: keyCode,
         metaKey,
         ctrlKey,
         altKey,
         shiftKey,
         bubbles: true,
         cancelable: true,
+        composed: true,
       };
       target.dispatchEvent(new KeyboardEvent('keydown', evInit));
       target.dispatchEvent(new KeyboardEvent('keyup', evInit));
+    }
+
+    // 触发无原生快捷键的内置动作（如「创建多个组件」）：通过右侧属性栏原生「更多操作」菜单精准点击
+    function dispatchFigmaAction(fa) {
+      if (!fa) return false;
+
+      const menuLabels = Array.isArray(fa.menuLabels) ? fa.menuLabels : [];
+      if (!menuLabels.length) return false;
+
+      const triggerNativeClick = (el) => {
+        const opts = { bubbles: true, cancelable: true, view: window };
+        el.dispatchEvent(new PointerEvent('pointerdown', opts));
+        el.dispatchEvent(new MouseEvent('mousedown', opts));
+        el.dispatchEvent(new PointerEvent('pointerup', opts));
+        el.dispatchEvent(new MouseEvent('mouseup', opts));
+        el.click();
+      };
+
+      const clickMatchingMenuItem = () => {
+        const candidates = document.querySelectorAll(
+          "[role='menuitem'], [role='menuitemcheckbox'], [role='option'], [data-testid*='dropdown'] button, [class*='dropdown'] [role='button'], [class*='menu'] button"
+        );
+        for (const el of candidates) {
+          if (el.offsetWidth <= 0 || el.offsetHeight <= 0) continue;
+          const txt = (el.textContent || '').trim();
+          const aria = (el.getAttribute('aria-label') || '').trim();
+          if (menuLabels.some((lbl) => txt === lbl || txt.startsWith(lbl) || aria === lbl)) {
+            triggerNativeClick(el);
+            return true;
+          }
+        }
+        return false;
+      };
+
+      // 如果菜单已经打开，直接点对应项
+      if (clickMatchingMenuItem()) return true;
+
+      // 优先找右侧属性栏顶部的「更多操作」按钮（selection-actions-overflow-menu-button）
+      const triggerSelectors = [
+        "[data-testid='selection-actions-overflow-menu-button']",
+        "[data-testid*='component-actions']",
+        "[aria-label='更多操作']",
+        "[aria-label='More actions']",
+        "[aria-label*='Component actions']",
+        "[aria-label*='组件操作']",
+      ];
+      let triggerBtn = null;
+      for (const sel of triggerSelectors) {
+        const nodes = document.querySelectorAll(sel);
+        for (const node of nodes) {
+          if (isVisibleInInspector(node)) {
+            triggerBtn = node;
+            break;
+          }
+        }
+        if (triggerBtn) break;
+      }
+
+      if (triggerBtn) {
+        triggerNativeClick(triggerBtn);
+        let attempts = 0;
+        const pollMenu = () => {
+          attempts += 1;
+          if (clickMatchingMenuItem()) return;
+          if (attempts < 6) {
+            setTimeout(pollMenu, 50);
+          }
+        };
+        setTimeout(pollMenu, 40);
+        return true;
+      }
+      return false;
+    }
+
+    function executeAction(act) {
+      if (!act) return;
+      if (act.figmaAction) {
+        dispatchFigmaAction(act.figmaAction);
+        return;
+      }
+      if (act.shortcut) {
+        dispatchShortcut(act.shortcut);
+      }
+    }
+
+    function isVisibleInInspector(el) {
+      if (!el || el.offsetWidth <= 0 || el.offsetHeight <= 0) return false;
+      const rect = el.getBoundingClientRect();
+      return rect.left > window.innerWidth * 0.55;
+    }
+
+    function matchInspectorSelectors(selectors) {
+      if (!Array.isArray(selectors) || !selectors.length) return false;
+      for (const sel of selectors) {
+        try {
+          const nodes = document.querySelectorAll(sel);
+          for (const el of nodes) {
+            if (isVisibleInInspector(el)) return true;
+          }
+        } catch {}
+      }
+      return false;
+    }
+
+    // 深度上下文感知：识别未选中 / 多选 / 文本 / 组件实例 / 自动布局 / 普通图层
+    function detectSelectionContext() {
+      let hasSelection = false;
+      let hasMixedInput = false;
+      for (const sel of selectionSelectors) {
+        try {
+          const nodes = document.querySelectorAll(sel);
+          for (const el of nodes) {
+            if (isVisibleInInspector(el)) {
+              hasSelection = true;
+              if (el.tagName === 'INPUT') {
+                const v = (el.value || '').trim().toLowerCase();
+                if (v === 'mixed' || v === '混合') {
+                  hasMixedInput = true;
+                }
+              }
+            }
+          }
+        } catch {}
+      }
+      if (!hasSelection) return 'none';
+      if (hasMixedInput || matchInspectorSelectors(contextDetectors.multi)) return 'multi';
+      if (matchInspectorSelectors(contextDetectors.text)) return 'text';
+      if (matchInspectorSelectors(contextDetectors.instance)) return 'instance';
+      if (matchInspectorSelectors(contextDetectors.autolayout)) return 'autolayout';
+      return 'default';
+    }
+
+    function getContextSpec(ctxKey) {
+      const effectiveKey = ctxKey === 'none' ? 'default' : ctxKey;
+      const spec = contextsMap[effectiveKey] || contextsMap.default;
+      if (spec && Array.isArray(spec.actions) && spec.actions.length) {
+        return spec;
+      }
+      return { badge: '图层', accent: '#9aa0a6', actions: fallbackActions };
+    }
+
+    function getPinnedIds() {
+      return Array.isArray(userState.ui3_pinned_actions) ? userState.ui3_pinned_actions : [];
+    }
+
+    function isActionPinned(id) {
+      return getPinnedIds().includes(id);
+    }
+
+    function togglePinAction(id) {
+      const list = [...getPinnedIds()];
+      const idx = list.indexOf(id);
+      if (idx >= 0) {
+        list.splice(idx, 1);
+      } else {
+        list.push(id);
+      }
+      userState.ui3_pinned_actions = list;
+      persistState();
+    }
+
+    let moreMenu = null;
+    let moreBtnRef = null;
+    let renderedContext = null;
+    let rebuildBarInner = null;
+
+    function closeMoreMenu() {
+      if (moreMenu) moreMenu.classList.remove('is-open');
+      if (moreBtnRef) moreBtnRef.classList.remove('is-active');
+    }
+
+    function positionMoreMenu(anchorBtn, bar) {
+      if (!moreMenu || !anchorBtn || !bar) return;
+      const rect = anchorBtn.getBoundingClientRect();
+      const menuRect = moreMenu.getBoundingClientRect();
+      const left = Math.max(12, Math.min(window.innerWidth - menuRect.width - 12, rect.left + rect.width / 2 - menuRect.width / 2));
+      moreMenu.style.left = `${left}px`;
+      if (bar.classList.contains('dock-top')) {
+        moreMenu.style.top = `${rect.bottom + 8}px`;
+        moreMenu.style.bottom = 'auto';
+      } else {
+        moreMenu.style.bottom = `${window.innerHeight - rect.top + 8}px`;
+        moreMenu.style.top = 'auto';
+      }
+    }
+
+    function renderMoreMenuContent(bar) {
+      if (!moreMenu) return;
+      moreMenu.innerHTML = '';
+      for (const act of moreActions) {
+        const item = document.createElement('div');
+        item.className = 'figcn-more-item';
+        const svg = (act.svg && act.svg.startsWith('<svg'))
+          ? act.svg
+          : (UI3_ICONS[act.icon] || UI3_ICONS[act.id] || '');
+        const kbd = formatShortcutLabel(act.shortcut);
+        const pinned = isActionPinned(act.id);
+
+        const left = document.createElement('span');
+        left.className = 'figcn-more-left';
+        left.innerHTML = `${svg}<span>${act.label}</span>`;
+        item.appendChild(left);
+
+        const right = document.createElement('span');
+        right.className = 'figcn-more-right';
+        if (kbd) {
+          const kbdEl = document.createElement('span');
+          kbdEl.className = 'figcn-more-kbd';
+          kbdEl.textContent = kbd;
+          right.appendChild(kbdEl);
+        }
+
+        const pinBtn = document.createElement('button');
+        pinBtn.className = 'figcn-pin-btn' + (pinned ? ' is-pinned' : '');
+        pinBtn.innerHTML = pinned ? UI3_ICONS.pinFilled : UI3_ICONS.pin;
+        pinBtn.title = pinned ? '从上下文菜单取消固定' : '固定到上下文菜单';
+        pinBtn.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          togglePinAction(act.id);
+          if (typeof rebuildBarInner === 'function') {
+            rebuildBarInner(renderedContext || 'default', true);
+          }
+          renderMoreMenuContent(bar);
+          if (moreBtnRef) {
+            moreBtnRef.classList.add('is-active');
+            positionMoreMenu(moreBtnRef, bar);
+          }
+        });
+        right.appendChild(pinBtn);
+        item.appendChild(right);
+
+        item.addEventListener('mousedown', (e) => {
+          if (e.target.closest('.figcn-pin-btn')) return;
+          e.preventDefault();
+          e.stopPropagation();
+          closeMoreMenu();
+          executeAction(act);
+          scheduleVisibilityCheck();
+        });
+        moreMenu.appendChild(item);
+      }
+
+      const pinnedCount = getPinnedIds().length;
+      const footer = document.createElement('div');
+      footer.className = 'figcn-more-footer';
+      const tip = document.createElement('span');
+      tip.textContent = pinnedCount > 0 ? `已固定 ${pinnedCount} 个到主栏` : '点右侧图钉可放到外面';
+      footer.appendChild(tip);
+
+      if (pinnedCount > 0) {
+        const resetBtn = document.createElement('button');
+        resetBtn.className = 'figcn-more-reset';
+        resetBtn.textContent = '恢复默认';
+        resetBtn.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          userState.ui3_pinned_actions = [];
+          persistState();
+          if (typeof rebuildBarInner === 'function') {
+            rebuildBarInner(renderedContext || 'default', true);
+          }
+          renderMoreMenuContent(bar);
+          if (moreBtnRef) {
+            moreBtnRef.classList.add('is-active');
+            positionMoreMenu(moreBtnRef, bar);
+          }
+        });
+        footer.appendChild(resetBtn);
+      }
+      moreMenu.appendChild(footer);
+    }
+
+    function ensureMoreMenu(bar) {
+      if (!moreMenu || !document.body.contains(moreMenu)) {
+        moreMenu = document.createElement('div');
+        moreMenu.id = 'figcn-ui3-more-menu';
+        document.body.appendChild(moreMenu);
+      }
+      renderMoreMenuContent(bar);
+      return moreMenu;
+    }
+
+    function toggleMoreMenu(anchorBtn, bar) {
+      if (!moreActions.length) return;
+      const wasOpen = !!(moreMenu && moreMenu.classList.contains('is-open'));
+      if (wasOpen) {
+        closeMoreMenu();
+        return;
+      }
+      const menu = ensureMoreMenu(bar);
+      menu.classList.add('is-open');
+      anchorBtn.classList.add('is-active');
+      positionMoreMenu(anchorBtn, bar);
+    }
+
+    function updateVisibilityAndContext() {
+      const bar = document.getElementById('figcn-ui3-bar');
+      if (!bar) return;
+      const ctx = detectSelectionContext();
+      const effectiveCtx = ctx === 'none' ? 'default' : ctx;
+
+      if (!userState.ui3_collapsed && effectiveCtx !== renderedContext && typeof rebuildBarInner === 'function') {
+        rebuildBarInner(effectiveCtx);
+      }
+
+      if (userState.ui3_collapsed || !userState.ui3_context_only) {
+        bar.classList.remove('is-hidden');
+        return;
+      }
+      if (ctx !== 'none') {
+        bar.classList.remove('is-hidden');
+      } else {
+        bar.classList.add('is-hidden');
+        closeMoreMenu();
+      }
+    }
+
+    let visTimer = null;
+    function scheduleVisibilityCheck() {
+      if (visTimer) return;
+      visTimer = setTimeout(() => {
+        visTimer = null;
+        updateVisibilityAndContext();
+      }, 110);
     }
 
     function renderBar() {
       const existing = document.getElementById('figcn-ui3-bar');
       if (!isEditorPage()) {
         if (existing) existing.remove();
+        closeMoreMenu();
+        renderedContext = null;
+        rebuildBarInner = null;
         return;
       }
-      if (existing) return;
+      if (existing) {
+        updateVisibilityAndContext();
+        return;
+      }
 
       const bar = document.createElement('div');
       bar.id = 'figcn-ui3-bar';
       bar.className = userState.ui3_dock === 'top' ? 'dock-top' : 'dock-bottom';
 
-      function rebuildInner() {
+      function rebuildInner(ctxKey, keepMenuOpen) {
+        if (!keepMenuOpen) closeMoreMenu();
+        moreBtnRef = null;
         bar.innerHTML = '';
         if (userState.ui3_collapsed) {
+          renderedContext = null;
           const expandBtn = document.createElement('button');
           expandBtn.className = 'figcn-bar-expand';
           expandBtn.innerHTML = `${UI3_ICONS.bolt}<span>FigCN</span>`;
-          expandBtn.setAttribute('data-tip', '展开 UI3 快捷操作栏');
+          expandBtn.setAttribute('data-tip', '展开上下文菜单');
           expandBtn.onclick = () => {
             userState.ui3_collapsed = false;
             persistState();
-            rebuildInner();
+            const detected = detectSelectionContext();
+            rebuildInner(detected === 'none' ? 'default' : detected);
+            updateVisibilityAndContext();
           };
           bar.appendChild(expandBtn);
           return;
         }
 
-        for (const act of actions) {
+        const effectiveKey = ctxKey || 'default';
+        renderedContext = effectiveKey;
+        const spec = getContextSpec(effectiveKey);
+        const actions = spec.actions || fallbackActions;
+        const shownIds = new Set(actions.map((a) => a.id));
+        const pinnedExtras = getPinnedIds()
+          .map((id) => moreActions.find((a) => a.id === id))
+          .filter((a) => a && !shownIds.has(a.id));
+
+        if (spec.badge) {
+          const badge = document.createElement('span');
+          badge.className = 'figcn-ctx-badge';
+          if (spec.accent) badge.style.setProperty('--figcn-ctx-accent', spec.accent);
+          badge.innerHTML = `<span class="figcn-ctx-dot"></span><span>${spec.badge}</span>`;
+          bar.appendChild(badge);
+        }
+
+        const appendActionBtn = (act) => {
           const btn = document.createElement('button');
           const svg = (act.svg && act.svg.startsWith('<svg'))
             ? act.svg
@@ -939,26 +1542,86 @@
             btn.style.padding = '0 7px';
             btn.style.fontSize = '11.5px';
           }
-          btn.setAttribute('data-tip', act.title || act.label);
-          btn.setAttribute('aria-label', act.label || act.title || '');
+          const kbd = formatShortcutLabel(act.shortcut);
+          const baseTitle = act.title || act.label || '';
+          const tip = kbd && !baseTitle.includes('(') ? `${baseTitle} (${kbd})` : baseTitle;
+          btn.setAttribute('data-tip', tip);
+          btn.setAttribute('aria-label', act.label || baseTitle);
           btn.addEventListener('mousedown', (e) => {
             e.preventDefault();
-            dispatchShortcut(act.shortcut || {});
+            closeMoreMenu();
+            executeAction(act);
+            scheduleVisibilityCheck();
           });
           bar.appendChild(btn);
+        };
+
+        let prevGroup = null;
+        for (const act of actions) {
+          if (prevGroup && act.group && act.group !== prevGroup) {
+            const groupSep = document.createElement('span');
+            groupSep.className = 'figcn-bar-sep';
+            bar.appendChild(groupSep);
+          }
+          prevGroup = act.group || prevGroup;
+          appendActionBtn(act);
+        }
+
+        if (pinnedExtras.length) {
+          const pinSep = document.createElement('span');
+          pinSep.className = 'figcn-bar-sep';
+          bar.appendChild(pinSep);
+          for (const act of pinnedExtras) {
+            appendActionBtn(act);
+          }
+        }
+
+        if (moreActions.length) {
+          const moreBtn = document.createElement('button');
+          moreBtn.innerHTML = UI3_ICONS.more;
+          moreBtn.setAttribute('data-tip', '更多图层操作');
+          moreBtn.setAttribute('aria-label', '更多图层操作');
+          moreBtn.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleMoreMenu(moreBtn, bar);
+          });
+          moreBtnRef = moreBtn;
+          bar.appendChild(moreBtn);
         }
 
         const sep = document.createElement('span');
         sep.className = 'figcn-bar-sep';
         bar.appendChild(sep);
 
+        const ctxBtn = document.createElement('button');
+        ctxBtn.className = 'figcn-bar-ctrl' + (userState.ui3_context_only ? ' is-active' : '');
+        ctxBtn.innerHTML = UI3_ICONS.contextMode;
+        ctxBtn.setAttribute(
+          'data-tip',
+          userState.ui3_context_only ? '上下文模式：选中图层时浮现（点击切换常驻）' : '常驻模式（点击切换仅选中时浮现）'
+        );
+        ctxBtn.onclick = () => {
+          userState.ui3_context_only = !userState.ui3_context_only;
+          ctxBtn.className = 'figcn-bar-ctrl' + (userState.ui3_context_only ? ' is-active' : '');
+          ctxBtn.setAttribute(
+            'data-tip',
+            userState.ui3_context_only ? '上下文模式：选中图层时浮现（点击切换常驻）' : '常驻模式（点击切换仅选中时浮现）'
+          );
+          persistState();
+          updateVisibilityAndContext();
+        };
+        bar.appendChild(ctxBtn);
+
         const dockBtn = document.createElement('button');
         dockBtn.className = 'figcn-bar-ctrl';
         dockBtn.innerHTML = userState.ui3_dock === 'top' ? UI3_ICONS.dockBottom : UI3_ICONS.dockTop;
         dockBtn.setAttribute('data-tip', userState.ui3_dock === 'top' ? '停靠到底部' : '停靠到顶部');
         dockBtn.onclick = () => {
+          closeMoreMenu();
           userState.ui3_dock = userState.ui3_dock === 'top' ? 'bottom' : 'top';
-          bar.className = userState.ui3_dock === 'top' ? 'dock-top' : 'dock-bottom';
+          bar.classList.toggle('dock-top', userState.ui3_dock === 'top');
+          bar.classList.toggle('dock-bottom', userState.ui3_dock !== 'top');
           dockBtn.innerHTML = userState.ui3_dock === 'top' ? UI3_ICONS.dockBottom : UI3_ICONS.dockTop;
           dockBtn.setAttribute('data-tip', userState.ui3_dock === 'top' ? '停靠到底部' : '停靠到顶部');
           persistState();
@@ -968,18 +1631,41 @@
         const hideBtn = document.createElement('button');
         hideBtn.className = 'figcn-bar-ctrl';
         hideBtn.innerHTML = UI3_ICONS.collapse;
-        hideBtn.setAttribute('data-tip', '收起快捷栏');
+        hideBtn.setAttribute('data-tip', '收起上下文菜单');
         hideBtn.onclick = () => {
           userState.ui3_collapsed = true;
           persistState();
-          rebuildInner();
+          rebuildInner('default');
+          updateVisibilityAndContext();
         };
         bar.appendChild(hideBtn);
       }
 
-      rebuildInner();
+      rebuildBarInner = rebuildInner;
+      const initialCtx = detectSelectionContext();
+      rebuildInner(initialCtx === 'none' ? 'default' : initialCtx);
       document.body.appendChild(bar);
+      updateVisibilityAndContext();
     }
+
+    document.addEventListener('mousedown', (e) => {
+      if (moreMenu && moreMenu.classList.contains('is-open')) {
+        if (!e.target.closest('#figcn-ui3-more-menu') && !e.target.closest('#figcn-ui3-bar')) {
+          closeMoreMenu();
+        }
+      }
+    }, true);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeMoreMenu();
+    }, true);
+    document.addEventListener('pointerup', scheduleVisibilityCheck, true);
+    document.addEventListener('keyup', scheduleVisibilityCheck, true);
+
+    const selObserver = new MutationObserver(scheduleVisibilityCheck);
+    selObserver.observe(document.body || document.documentElement, {
+      childList: true,
+      subtree: true,
+    });
 
     renderBar();
     let lastPath = location.pathname;
@@ -987,6 +1673,8 @@
       if (location.pathname !== lastPath) {
         lastPath = location.pathname;
         renderBar();
+      } else if (isEditorPage()) {
+        updateVisibilityAndContext();
       }
     }, 1000);
   }

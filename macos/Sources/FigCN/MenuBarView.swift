@@ -213,10 +213,10 @@ struct MenuBarView: View {
                     .onChange(of: state.config.enhanceFontPicker) { _ in state.saveConfig() }
                     .help("字体中文名显示、中文/拼音搜索候选与常用字体收藏")
 
-                Toggle("UI3 快捷栏", isOn: $state.config.enhanceUi3Toolbar)
+                Toggle("上下文菜单", isOn: $state.config.enhanceUi3Toolbar)
                     .disabled(state.phase == .running || state.phase.isBusy)
                     .onChange(of: state.config.enhanceUi3Toolbar) { _ in state.saveConfig() }
-                    .help("画布悬浮高频操作快捷栏")
+                    .help("按选中图层类型动态切换的画布上下文快捷菜单")
             }
             .toggleStyle(.checkbox)
             .font(.caption)

@@ -43,7 +43,7 @@
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="FigCN" FontSize="15" FontWeight="SemiBold" />
-                    <TextBlock x:Name="VersionText" Text="v3.0.3" FontSize="11" Foreground="#888888" Margin="6,0,0,1" VerticalAlignment="Bottom" />
+                    <TextBlock x:Name="VersionText" Text="v3.0.4" FontSize="11" Foreground="#888888" Margin="6,0,0,1" VerticalAlignment="Bottom" />
                 </StackPanel>
                 <TextBlock Text="Figma 汉化代理助手" FontSize="11.5" Foreground="#A0A0A0" />
             </StackPanel>
@@ -137,7 +137,7 @@
         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
             <CheckBox x:Name="EnhancePluginSearchCheck" Content="中文搜插件" Margin="0,0,12,0" ToolTip="代理层将插件搜索中文关键词自动映射为英文" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
             <CheckBox x:Name="EnhanceFontPickerCheck" Content="中文字体" Margin="0,0,12,0" ToolTip="字体中文名显示、中文/拼音搜索候选与常用字体收藏" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
-            <CheckBox x:Name="EnhanceUi3ToolbarCheck" Content="UI3 快捷栏" ToolTip="画布悬浮高频操作快捷栏" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
+            <CheckBox x:Name="EnhanceUi3ToolbarCheck" Content="上下文菜单" ToolTip="按选中图层类型动态切换的画布上下文快捷菜单" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
         </StackPanel>
 
         <!-- 开机自启动 -->
