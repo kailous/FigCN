@@ -373,9 +373,105 @@
       transition: color 0.15s;
     }
     .footer-link:hover { color: var(--text); }
+
+    /* 迷你悬浮胶囊模式（216 × 48，停靠侧边不挡画布） */
+    body.is-mini {
+      padding: 6px 10px;
+      overflow: hidden;
+    }
+    body.is-mini .full-view { display: none !important; }
+    .mini-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      height: 36px;
+    }
+    body.is-mini .mini-bar { display: flex; }
+    .mini-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .mini-logo {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .mini-logo svg { width: 100%; height: 100%; display: block; }
+    .mini-status {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mini-count {
+      font-size: 10px;
+      color: var(--text-2);
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+    }
+    .icon-btn {
+      all: unset;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-2);
+      background: rgba(255, 255, 255, 0.06);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.14s, color 0.14s;
+    }
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: var(--text);
+    }
+    .icon-btn svg { width: 13px; height: 13px; display: block; }
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
   </style>
 </head>
 <body>
+  <!-- 迷你悬浮胶囊视图 -->
+  <div class="mini-bar">
+    <div class="mini-left">
+      <div class="mini-logo">
+        <svg viewBox="0 0 128 128" fill="none">
+          <rect width="128" height="128" fill="#181818"/>
+          <path d="M33 34C33 25.7157 39.7157 19 48 19H63V49H48C39.7157 49 33 42.2843 33 34Z" stroke="#F94A3A" stroke-width="8"/>
+          <path d="M33 64C33 55.7157 39.7157 49 48 49H63V64C63 72.2843 56.2843 79 48 79C39.7157 79 33 72.2843 33 64Z" stroke="#8935FE" stroke-width="8"/>
+          <path d="M63 19H78C86.2843 19 93 25.7157 93 34C93 42.2843 86.2843 49 78 49H63V19Z" stroke="#FFB0A7" stroke-width="8"/>
+          <path d="M63 64C63 55.7157 69.7157 49 78 49C86.2843 49 93 55.7157 93 64C93 72.2843 86.2843 79 78 79C69.7157 79 63 72.2843 63 64Z" stroke="#39C3FF" stroke-width="8"/>
+          <path d="M56 91H42C37.0294 91 33 95.0294 33 100C33 104.971 37.0294 109 42 109H56" stroke="#08D060" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M70 109V91L93 109V91" stroke="#08D060" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <span id="miniDot" class="pulse-dot" style="color:#fbbf24;"></span>
+      <span id="miniStatus" class="mini-status">连接中…</span>
+      <span id="miniCount" class="mini-count" style="display:none;">0</span>
+    </div>
+    <button id="expandBtn" class="icon-btn" title="展开完整面板">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6L8 10L12 6"/></svg>
+    </button>
+  </div>
+
+  <!-- 完整视图 -->
+  <div class="full-view">
   <div id="hero" class="hero">
     <div class="hero-top">
       <div class="logo-wrap">
@@ -393,10 +489,15 @@
         <div class="hero-title">FigCN Bridge</div>
         <div id="heroSub" class="hero-sub">正在连接本地 FigCN 助手…</div>
       </div>
-      <span id="statusPill" class="status-pill connecting">
-        <span class="pulse-dot"></span>
-        <span id="statusLabel">连接中</span>
-      </span>
+      <div class="hero-actions">
+        <span id="statusPill" class="status-pill connecting">
+          <span class="pulse-dot"></span>
+          <span id="statusLabel">连接中</span>
+        </span>
+        <button id="collapseBtn" class="icon-btn" title="缩小为侧边悬浮胶囊">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10L8 6L12 10"/></svg>
+        </button>
+      </div>
     </div>
 
     <div class="canvas-chip">
@@ -448,6 +549,7 @@
     <a class="footer-link" href="https://figcn.rainforest.org.cn/" target="_blank" rel="noopener">FigCN 官网</a>
     <button id="reconnectBtn" class="footer-link">重新连接</button>
   </div>
+  </div><!-- /.full-view -->
 
   <script>
     // 纯本地回环通道（零云端中转，不触碰 figma.com 域名）
@@ -480,6 +582,18 @@
     const callCountEl = document.getElementById('callCount');
     const reconnectBtn = document.getElementById('reconnectBtn');
     const retryBtn = document.getElementById('retryBtn');
+    const collapseBtn = document.getElementById('collapseBtn');
+    const expandBtn = document.getElementById('expandBtn');
+    const miniDotEl = document.getElementById('miniDot');
+    const miniStatusEl = document.getElementById('miniStatus');
+    const miniCountEl = document.getElementById('miniCount');
+
+    function setMiniMode(mini) {
+      document.body.classList.toggle('is-mini', mini);
+      parent.postMessage({ pluginMessage: { type: 'ui-resize', mini: !!mini, dock: mini ? 'left' : null } }, '*');
+    }
+    collapseBtn.addEventListener('click', () => setMiniMode(true));
+    expandBtn.addEventListener('click', () => setMiniMode(false));
 
     let activeBase = ENDPOINTS[0];
     let endpointIndex = 0;
@@ -495,22 +609,32 @@
         statusLabelEl.textContent = '已连接';
         heroSubEl.textContent = '保持窗口打开，随时响应 AI 协作';
         guideCardEl.classList.remove('is-visible');
+        miniDotEl.style.color = '#4ade80';
+        miniStatusEl.textContent = 'AI 已连接';
       } else if (state === 'connecting') {
         heroEl.classList.remove('is-connected');
         statusPillEl.className = 'status-pill connecting';
         statusLabelEl.textContent = '连接中';
         heroSubEl.textContent = '正在连接本地 FigCN 助手…';
+        miniDotEl.style.color = '#fbbf24';
+        miniStatusEl.textContent = '连接中…';
       } else {
         heroEl.classList.remove('is-connected');
         statusPillEl.className = 'status-pill';
         statusLabelEl.textContent = '未连接';
         heroSubEl.textContent = '未检测到本地 FigCN MCP 服务';
         guideCardEl.classList.add('is-visible');
+        miniDotEl.style.color = '#6b7280';
+        miniStatusEl.textContent = '未连接';
       }
     }
 
     function renderActivity() {
       callCountEl.textContent = totalCalls > 0 ? `已协作 ${totalCalls} 次` : '';
+      if (totalCalls > 0) {
+        miniCountEl.textContent = String(totalCalls);
+        miniCountEl.style.display = 'inline-block';
+      }
       if (!recentLogs.length) {
         activityBoxEl.innerHTML = `
           <div class="activity-empty">

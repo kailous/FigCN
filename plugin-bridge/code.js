@@ -1,5 +1,20 @@
 // FigCN Bridge — 官方 Figma Plugin API 轻量桥接执行器
-figma.showUI(__html__, { width: 312, height: 404, themeColors: true });
+const FULL_SIZE = { width: 312, height: 404 };
+const MINI_SIZE = { width: 216, height: 48 };
+figma.showUI(__html__, { width: FULL_SIZE.width, height: FULL_SIZE.height, themeColors: true });
+
+function dockToSide(side) {
+  if (typeof figma.ui.reposition !== 'function') return;
+  try {
+    // 贴靠画布左侧或右侧边缘（相对视口偏移）
+    const vp = figma.viewport.bounds;
+    if (side === 'left') {
+      figma.ui.reposition(16, 76);
+    } else if (side === 'right' && vp) {
+      figma.ui.reposition(Math.max(20, Math.round(figma.viewport.bounds.width || 1000)), 76);
+    }
+  } catch {}
+}
 
 const WRITE_TOOLS = new Set([
   'figma_create_frame',
@@ -479,7 +494,17 @@ async function executeTool(tool, args, readOnly) {
 }
 
 figma.ui.onmessage = async (msg) => {
-  if (!msg || msg.type !== 'mcp-command') return;
+  if (!msg) return;
+  if (msg.type === 'ui-resize') {
+    if (msg.mini) {
+      figma.ui.resize(MINI_SIZE.width, MINI_SIZE.height);
+      if (msg.dock) dockToSide(msg.dock);
+    } else {
+      figma.ui.resize(FULL_SIZE.width, FULL_SIZE.height);
+    }
+    return;
+  }
+  if (msg.type !== 'mcp-command') return;
   try {
     const data = await executeTool(msg.tool, msg.args || {}, !!msg.readOnly);
     figma.ui.postMessage({
