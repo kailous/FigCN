@@ -25,7 +25,9 @@ public record AppConfig(
     bool EnhancePluginSearch = true,
     bool EnhanceFontPicker = false,
     bool EnhanceUi3Toolbar = false,
-    string? IgnoredUpdateVersion = null
+    string? IgnoredUpdateVersion = null,
+    bool McpEnabled = false,
+    int McpPort = 18456
 );
 
 public record VersionManifest(
@@ -202,6 +204,7 @@ public partial class MainWindow : Window
         EnhancePluginSearchCheck.IsChecked = _config.EnhancePluginSearch;
         EnhanceFontPickerCheck.IsChecked = _config.EnhanceFontPicker;
         EnhanceUi3ToolbarCheck.IsChecked = _config.EnhanceUi3Toolbar;
+        McpEnabledCheck.IsChecked = _config.McpEnabled;
         var autoStartOn = AutoStartManager.IsEnabled();
         AutoStartCheck.IsChecked = autoStartOn;
         AutoStartHint.Visibility = autoStartOn ? Visibility.Visible : Visibility.Collapsed;
@@ -283,7 +286,9 @@ public partial class MainWindow : Window
             EnhancePluginSearch: EnhancePluginSearchCheck.IsChecked == true,
             EnhanceFontPicker: EnhanceFontPickerCheck.IsChecked == true,
             EnhanceUi3Toolbar: EnhanceUi3ToolbarCheck.IsChecked == true,
-            IgnoredUpdateVersion: _config.IgnoredUpdateVersion
+            IgnoredUpdateVersion: _config.IgnoredUpdateVersion,
+            McpEnabled: McpEnabledCheck.IsChecked == true,
+            McpPort: _config.McpPort is >= 1024 and <= 65535 ? _config.McpPort : 18456
         );
         try
         {
@@ -434,6 +439,7 @@ public partial class MainWindow : Window
         EnhancePluginSearchCheck.IsEnabled = !locked;
         EnhanceFontPickerCheck.IsEnabled = !locked;
         EnhanceUi3ToolbarCheck.IsEnabled = !locked;
+        McpEnabledCheck.IsEnabled = !locked;
         HostInput.IsEnabled = !locked;
         PortInput.IsEnabled = !locked;
         PrimaryButton.IsEnabled = !_isBusy;
@@ -704,6 +710,8 @@ public partial class MainWindow : Window
                 _config.EnhancePluginSearch,
                 _config.EnhanceFontPicker,
                 _config.EnhanceUi3Toolbar,
+                _config.McpEnabled,
+                _config.McpPort is >= 1024 and <= 65535 ? _config.McpPort : 18456,
                 onLog: AppendLog,
                 onReady: () => Dispatcher.Invoke(() =>
                 {
@@ -1154,6 +1162,75 @@ public partial class MainWindow : Window
             if (rv != lv) return rv > lv;
         }
         return false;
+    }
+
+    private void OnCopyMcpConfigClick(object sender, RoutedEventArgs e)
+    {
+        var port = _config.McpPort is >= 1024 and <= 65535 ? _config.McpPort : 18456;
+        var snippet = "{\n  \"mcpServers\": {\n    \"figcn\": {\n      \"type\": \"sse\",\n      \"url\": \"http://127.0.0.1:" + port + "/sse\"\n    }\n  }\n}";
+        try
+        {
+            System.Windows.Clipboard.SetText(snippet);
+            AppendLog($"[MCP] 已复制 SSE 配置到剪贴板 (http://127.0.0.1:{port}/sse，Streamable HTTP 为 /mcp)。");
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"[MCP] 复制配置失败：{ex.Message}");
+        }
+    }
+
+    private string EnsureFixedBridgePluginDir()
+    {
+        var fixedDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            ".figcn",
+            "plugin-bridge"
+        );
+        Directory.CreateDirectory(fixedDir);
+
+        var procDir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
+        var candidates = new[]
+        {
+            Path.Combine(procDir, "plugin-bridge"),
+            Path.Combine(AppContext.BaseDirectory, "plugin-bridge"),
+            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "plugin-bridge"))
+        };
+        var srcDir = candidates.FirstOrDefault(Directory.Exists);
+        if (srcDir != null)
+        {
+            foreach (var name in new[] { "manifest.json", "code.js", "ui.html", "icon.png", "icon.svg" })
+            {
+                var src = Path.Combine(srcDir, name);
+                if (File.Exists(src))
+                {
+                    File.Copy(src, Path.Combine(fixedDir, name), overwrite: true);
+                }
+            }
+        }
+        return fixedDir;
+    }
+
+    private void OnOpenBridgePluginClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var dir = EnsureFixedBridgePluginDir();
+            var manifest = Path.Combine(dir, "manifest.json");
+            if (File.Exists(manifest))
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{manifest}\"") { UseShellExecute = true });
+                AppendLog($"[MCP] 已同步并定位固定插件路径：{manifest}（导入一次永久生效）");
+            }
+            else
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", dir) { UseShellExecute = true });
+                AppendLog($"[MCP] 已打开桥接插件目录：{dir}");
+            }
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"[MCP] 打开插件目录失败：{ex.Message}");
+        }
     }
 
     private void OnQuitClick(object sender, RoutedEventArgs e)

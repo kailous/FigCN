@@ -46,10 +46,13 @@ struct AppConfig: Codable, Equatable {
     var enhancePluginSearch: Bool = true
     var enhanceFontPicker: Bool = false
     var enhanceUi3Toolbar: Bool = false
+    var mcpEnabled: Bool = false
+    var mcpPort: Int = 18456
 
     enum CodingKeys: String, CodingKey {
         case listenHost, port, upstreamEnabled, upstream, fastDirectEnabled, launchAtLogin
         case enhancePluginSearch, enhanceFontPicker, enhanceUi3Toolbar
+        case mcpEnabled, mcpPort
     }
 
     init(
@@ -61,7 +64,9 @@ struct AppConfig: Codable, Equatable {
         launchAtLogin: Bool = false,
         enhancePluginSearch: Bool = true,
         enhanceFontPicker: Bool = false,
-        enhanceUi3Toolbar: Bool = false
+        enhanceUi3Toolbar: Bool = false,
+        mcpEnabled: Bool = false,
+        mcpPort: Int = 18456
     ) {
         self.listenHost = listenHost
         self.port = port
@@ -72,6 +77,8 @@ struct AppConfig: Codable, Equatable {
         self.enhancePluginSearch = enhancePluginSearch
         self.enhanceFontPicker = enhanceFontPicker
         self.enhanceUi3Toolbar = enhanceUi3Toolbar
+        self.mcpEnabled = mcpEnabled
+        self.mcpPort = mcpPort
     }
 
     init(from decoder: Decoder) throws {
@@ -85,7 +92,70 @@ struct AppConfig: Codable, Equatable {
         enhancePluginSearch = try c.decodeIfPresent(Bool.self, forKey: .enhancePluginSearch) ?? true
         enhanceFontPicker = try c.decodeIfPresent(Bool.self, forKey: .enhanceFontPicker) ?? false
         enhanceUi3Toolbar = try c.decodeIfPresent(Bool.self, forKey: .enhanceUi3Toolbar) ?? false
+        mcpEnabled = try c.decodeIfPresent(Bool.self, forKey: .mcpEnabled) ?? false
+        mcpPort = try c.decodeIfPresent(Int.self, forKey: .mcpPort) ?? 18456
     }
+}
+
+enum McpClientPreset: String, CaseIterable, Identifiable {
+    case cherryStudio = "Cherry Studio"
+    case trae = "Trae / 通义灵码"
+    case cursor = "Cursor / Antigravity"
+    case sseUrl = "仅复制 SSE 地址"
+
+    var id: String { rawValue }
+
+    func configSnippet(port: Int) -> String {
+        switch self {
+        case .cherryStudio:
+            return """
+            {
+              "mcpServers": {
+                "figcn": {
+                  "type": "sse",
+                  "url": "http://127.0.0.1:\(port)/sse"
+                }
+              }
+            }
+            """
+        case .trae:
+            return """
+            {
+              "mcpServers": {
+                "figcn": {
+                  "url": "http://127.0.0.1:\(port)/sse"
+                }
+              }
+            }
+            """
+        case .cursor:
+            return """
+            {
+              "mcpServers": {
+                "figcn": {
+                  "url": "http://127.0.0.1:\(port)/mcp"
+                }
+              }
+            }
+            """
+        case .sseUrl:
+            return "http://127.0.0.1:\(port)/sse"
+        }
+    }
+}
+
+struct McpHealthBridgeInfo: Codable {
+    let fileName: String?
+    let pageName: String?
+    let selectionCount: Int?
+    let readOnly: Bool?
+}
+
+struct McpHealthResponse: Codable {
+    let ok: Bool
+    let bridgeConnected: Bool
+    let bridgeClients: Int?
+    let bridgeInfo: McpHealthBridgeInfo?
 }
 
 struct DetectResult: Codable {

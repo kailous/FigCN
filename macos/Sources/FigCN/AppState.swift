@@ -23,9 +23,14 @@ final class AppState: ObservableObject {
     @Published var isCheckingUpdate: Bool = false
     @Published var isInstallingUpdate: Bool = false
     @Published var updateProgressText: String?
+    @Published var mcpServerOnline: Bool = false
+    @Published var mcpBridgeConnected: Bool = false
+    @Published var mcpBridgeFileName: String = ""
+    @Published var mcpBridgeReadOnly: Bool = false
+    @Published var isUpdatingBridgePlugin: Bool = false
 
     var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.0.6"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.0.0"
     }
 
     private let coreManager = CoreProcessManager()
@@ -35,6 +40,7 @@ final class AppState: ObservableObject {
     private var hijackDebounceWorkItem: DispatchWorkItem?
     private var workspaceObserver: NSObjectProtocol?
     private var updateCheckTimer: Timer?
+    private var mcpHealthTimer: Timer?
     private var hijackMutedForCurrentSession = false
     private var lastHijackNotificationDate: Date?
     private var lastNotifiedUpdateVersion: String?
@@ -53,6 +59,7 @@ final class AppState: ObservableObject {
     init() {
         loadConfig()
         config.launchAtLogin = LaunchAtLoginManager.isEnabled
+        syncBundledBridgePlugin()
         loadCachedSpeedSummary()
         checkLeftoverBackupOnLaunch()
         startProxyWatcher()
@@ -541,6 +548,8 @@ final class AppState: ObservableObject {
                 enhancePluginSearch: config.enhancePluginSearch,
                 enhanceFontPicker: config.enhanceFontPicker,
                 enhanceUi3Toolbar: config.enhanceUi3Toolbar,
+                mcpEnabled: config.mcpEnabled,
+                mcpPort: config.mcpPort,
                 onLog: { [weak self] line in
                     Task { @MainActor in
                         self?.appendLog(line)
@@ -551,11 +560,13 @@ final class AppState: ObservableObject {
                         guard let self else { return }
                         self.caInstalled = CertManager.isCATrusted
                         self.applySystemProxyAfterReady(host: host, port: port)
+                        self.startMcpHealthPollingIfNeeded()
                     }
                 },
                 onExit: { [weak self] code in
                     Task { @MainActor in
                         guard let self else { return }
+                        self.stopMcpHealthPolling()
                         if self.phase == .running || self.phase == .starting {
                             self.phase = code == 0 ? .idle : .error("内核退出(\(code))")
                             self.clearHijackState(logRecovery: false)
@@ -616,6 +627,7 @@ final class AppState: ObservableObject {
         guard phase == .running || phase == .starting else { return }
         phase = .stopping
         appendLog("[停止] 正在停止代理内核…")
+        stopMcpHealthPolling()
         coreManager.stop()
         clearHijackState(logRecovery: false)
 
@@ -806,7 +818,168 @@ final class AppState: ObservableObject {
         }
     }
 
+    // MARK: - AI MCP 服务与桥接插件
+
+    func startMcpHealthPollingIfNeeded() {
+        stopMcpHealthPolling()
+        guard config.mcpEnabled else { return }
+        pollMcpHealthOnce()
+        mcpHealthTimer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.pollMcpHealthOnce()
+            }
+        }
+    }
+
+    func stopMcpHealthPolling() {
+        mcpHealthTimer?.invalidate()
+        mcpHealthTimer = nil
+        mcpServerOnline = false
+        mcpBridgeConnected = false
+        mcpBridgeFileName = ""
+        mcpBridgeReadOnly = false
+    }
+
+    func pollMcpHealthOnce() {
+        guard config.mcpEnabled, phase == .running || phase == .starting else {
+            mcpServerOnline = false
+            mcpBridgeConnected = false
+            return
+        }
+        let port = config.mcpPort
+        guard let url = URL(string: "http://127.0.0.1:\(port)/health") else { return }
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 1.5)
+        req.httpMethod = "GET"
+
+        Task.detached {
+            do {
+                let (data, resp) = try await URLSession.shared.data(for: req)
+                guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else {
+                    await MainActor.run {
+                        self.mcpServerOnline = false
+                        self.mcpBridgeConnected = false
+                    }
+                    return
+                }
+                let decoded = try JSONDecoder().decode(McpHealthResponse.self, from: data)
+                await MainActor.run {
+                    self.mcpServerOnline = decoded.ok
+                    self.mcpBridgeConnected = decoded.bridgeConnected
+                    self.mcpBridgeFileName = decoded.bridgeInfo?.fileName ?? ""
+                    self.mcpBridgeReadOnly = decoded.bridgeInfo?.readOnly ?? false
+                }
+            } catch {
+                await MainActor.run {
+                    self.mcpServerOnline = false
+                    self.mcpBridgeConnected = false
+                }
+            }
+        }
+    }
+
+    func copyMcpConfig(for preset: McpClientPreset) {
+        let text = preset.configSnippet(port: config.mcpPort)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        showFeedback(.success, "已复制 \(preset.rawValue) 配置")
+    }
+
+    var bridgePluginInstallDir: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".figcn/plugin-bridge")
+    }
+
+    func resolveBundledBridgePluginDirectory() -> URL? {
+        let fm = FileManager.default
+        if let res = Bundle.main.resourceURL?.appendingPathComponent("plugin-bridge"),
+           fm.fileExists(atPath: res.appendingPathComponent("manifest.json").path) {
+            return res
+        }
+        let candidates = [
+            URL(fileURLWithPath: fm.currentDirectoryPath).appendingPathComponent("plugin-bridge"),
+            URL(fileURLWithPath: fm.currentDirectoryPath).deletingLastPathComponent().appendingPathComponent("plugin-bridge"),
+            URL(fileURLWithPath: "/Users/kailous/Documents/Repos/FigCN/plugin-bridge"),
+        ]
+        for url in candidates where fm.fileExists(atPath: url.appendingPathComponent("manifest.json").path) {
+            return url
+        }
+        return nil
+    }
+
+    /// 将内置桥接插件同步到固定目录 ~/.figcn/plugin-bridge，避免升级 App 后路径失效
+    @discardableResult
+    func syncBundledBridgePlugin() -> URL? {
+        let fm = FileManager.default
+        let dest = bridgePluginInstallDir
+        try? fm.createDirectory(at: dest, withIntermediateDirectories: true)
+
+        if let src = resolveBundledBridgePluginDirectory() {
+            let files = ["manifest.json", "code.js", "ui.html", "icon.png", "icon.svg"]
+            for name in files {
+                let s = src.appendingPathComponent(name)
+                let d = dest.appendingPathComponent(name)
+                guard fm.fileExists(atPath: s.path) else { continue }
+                try? fm.removeItem(at: d)
+                try? fm.copyItem(at: s, to: d)
+            }
+        }
+        return fm.fileExists(atPath: dest.appendingPathComponent("manifest.json").path) ? dest : nil
+    }
+
+    /// 直接从 GitHub 仓库拉取最新 FigCN Bridge 插件文件到固定目录 ~/.figcn/plugin-bridge
+    func updateBridgePluginFromRepo() {
+        guard !isUpdatingBridgePlugin else { return }
+        isUpdatingBridgePlugin = true
+        let dest = bridgePluginInstallDir
+        appendLog("[MCP] 正在从 GitHub 仓库同步最新 FigCN Bridge 插件到 \(dest.path)…")
+
+        Task.detached {
+            let fm = FileManager.default
+            try? fm.createDirectory(at: dest, withIntermediateDirectories: true)
+            let base = "https://raw.githubusercontent.com/kailous/FigCN/main/plugin-bridge/"
+            let files = ["manifest.json", "code.js", "ui.html", "icon.png", "icon.svg"]
+            var updated = 0
+
+            for name in files {
+                guard let url = URL(string: base + name) else { continue }
+                var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+                req.setValue("FigCN-Updater", forHTTPHeaderField: "User-Agent")
+                do {
+                    let (data, resp) = try await URLSession.shared.data(for: req)
+                    if let http = resp as? HTTPURLResponse, http.statusCode == 200, !data.isEmpty {
+                        try data.write(to: dest.appendingPathComponent(name), options: .atomic)
+                        updated += 1
+                    }
+                } catch {}
+            }
+
+            let updatedCount = updated
+            await MainActor.run {
+                self.isUpdatingBridgePlugin = false
+                if updatedCount >= 3 {
+                    self.appendLog("[MCP] 已更新 \(updatedCount) 个插件文件到 \(dest.path)")
+                    self.showFeedback(.success, "FigCN Bridge 已同步到最新版（免重新导入）")
+                } else {
+                    _ = self.syncBundledBridgePlugin()
+                    self.appendLog("[MCP] 远端拉取未完成，已同步本地内置版本到 \(dest.path)")
+                    self.showFeedback(.info, "已同步内置插件到 ~/.figcn/plugin-bridge")
+                }
+            }
+        }
+    }
+
+    func openBridgePluginFolder() {
+        if let dir = syncBundledBridgePlugin() {
+            let manifest = dir.appendingPathComponent("manifest.json")
+            NSWorkspace.shared.activateFileViewerSelecting([manifest])
+            showFeedback(.info, "已定位 ~/.figcn/plugin-bridge/manifest.json（导入一次永久生效）")
+        } else {
+            showFeedback(.error, "未能初始化 ~/.figcn/plugin-bridge，请点击「同步插件」")
+        }
+    }
+
     func quitApp() {
+        stopMcpHealthPolling()
         if phase == .running || phase == .starting {
             coreManager.stop()
             if SystemProxyManager.hasBackupFile {
