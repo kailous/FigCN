@@ -32,8 +32,8 @@ jobs:
         run: |
           bash scripts/build-macos-app.sh
           cd dist-swift
-          lipo -verify_arch arm64 FigCN.app/Contents/MacOS/FigCN
-          lipo -verify_arch arm64 FigCN.app/Contents/MacOS/figcn-core
+          lipo FigCN.app/Contents/MacOS/FigCN -verify_arch arm64
+          lipo FigCN.app/Contents/MacOS/figcn-core -verify_arch arm64
           ditto -c -k --keepParent FigCN.app FigCN-mac-arm64.zip
 
       - name: 上传 macOS 产物
