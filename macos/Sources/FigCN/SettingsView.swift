@@ -34,7 +34,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     @ObservedObject var state: AppState
     @State private var selectedTab: SettingsTab
-    @State private var selectedMcpPreset: McpClientPreset = .cherryStudio
+    @State private var selectedMcpPreset: McpClientPreset = .deepseekCursor
     @State private var portText: String = ""
     @State private var mcpPortText: String = ""
 
@@ -430,9 +430,11 @@ struct SettingsView: View {
 
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
-                        Text(selectedMcpPreset == .sseUrl ? "SSE 端点地址" : "MCP JSON 配置")
+                        Text(selectedMcpPreset.transportBadge)
                             .font(.system(size: 10.5, weight: .medium))
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                         Spacer()
                         Button {
                             state.copyMcpConfig(for: selectedMcpPreset)

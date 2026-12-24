@@ -141,7 +141,7 @@
         </StackPanel>
 
         <!-- AI MCP 服务（默认折叠，不干扰基础汉化体验） -->
-        <Expander Header="AI MCP 服务（兼容 Cherry Studio / Trae / 通义灵码 / Cursor）" Foreground="#C8C8C8" FontSize="11.5" Margin="0,0,0,10" IsExpanded="False">
+        <Expander Header="AI MCP 服务（兼容 DeepSeek Harness / Cherry Studio / Trae / 通义灵码 / Cursor）" Foreground="#C8C8C8" FontSize="11.5" Margin="0,0,0,10" IsExpanded="False">
             <StackPanel Margin="0,6,0,0">
                 <Grid Margin="0,0,0,6">
                     <Grid.ColumnDefinitions>

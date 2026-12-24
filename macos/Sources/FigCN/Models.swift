@@ -98,15 +98,33 @@ struct AppConfig: Codable, Equatable {
 }
 
 enum McpClientPreset: String, CaseIterable, Identifiable {
+    case deepseekCursor = "DeepSeek / Cursor"
     case cherryStudio = "Cherry Studio"
     case trae = "Trae / 通义灵码"
-    case cursor = "Cursor / Antigravity"
-    case sseUrl = "仅复制 SSE 地址"
+    case mcpUrl = "仅复制 /mcp 地址"
 
     var id: String { rawValue }
 
+    var transportBadge: String {
+        switch self {
+        case .deepseekCursor, .mcpUrl: return "Streamable HTTP · 适配 DeepSeek Harness / Cursor / Claude / Antigravity"
+        case .cherryStudio, .trae: return "HTTP + SSE · 适配 Cherry Studio / Trae / 通义灵码 / Cline"
+        }
+    }
+
     func configSnippet(port: Int) -> String {
         switch self {
+        case .deepseekCursor:
+            return """
+            {
+              "mcpServers": {
+                "figcn": {
+                  "type": "streamable-http",
+                  "url": "http://127.0.0.1:\(port)/mcp"
+                }
+              }
+            }
+            """
         case .cherryStudio:
             return """
             {
@@ -128,18 +146,8 @@ enum McpClientPreset: String, CaseIterable, Identifiable {
               }
             }
             """
-        case .cursor:
-            return """
-            {
-              "mcpServers": {
-                "figcn": {
-                  "url": "http://127.0.0.1:\(port)/mcp"
-                }
-              }
-            }
-            """
-        case .sseUrl:
-            return "http://127.0.0.1:\(port)/sse"
+        case .mcpUrl:
+            return "http://127.0.0.1:\(port)/mcp"
         }
     }
 }
