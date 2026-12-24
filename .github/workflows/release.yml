@@ -17,7 +17,7 @@ permissions:
 jobs:
   build-macos:
     name: 构建原生 macOS 应用 (SwiftUI + figcn-core)
-    runs-on: macos-latest
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
 
