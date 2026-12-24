@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigCN 更新日志 — 最新版本 v3.0.3 下载与功能迭代记录</title>
-  <meta name="description" content="查看 FigCN（Figma 中文汉化与智能加速助手）完整版本更新日志：v3.0.3 新增 macOS/Windows 开机自启动，并升级中文字体中文/拼音搜索候选体验。" />
+  <title>FigCN 更新日志 — 最新版本 v3.0.4 下载与功能迭代记录</title>
+  <meta name="description" content="查看 FigCN（Figma 中文汉化与智能加速助手）完整版本更新日志：v3.0.4 升级「上下文菜单」支持按图层类型智能切换、创建多个组件一键直达与自定义固定，并扩充 165 个中文字体词典。" />
   <meta name="keywords" content="FigCN 更新日志,FigCN 3.0,FigCN 下载,Figma 汉化最新版本,Figma 智能加速,Figma 中文搜插件,Figma UI3" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
@@ -24,7 +24,7 @@
   <meta property="og:site_name" content="FigCN" />
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/changelog.html" />
-  <meta property="og:title" content="FigCN 更新日志 — v3.0.3 开机自启动 + 中文字体搜索升级" />
+  <meta property="og:title" content="FigCN 更新日志 — v3.0.4 智能上下文菜单 + 自定义固定" />
   <meta property="og:description" content="记录 FigCN 从原生 2.0 架构重构到 3.0 智能双路加速与效率增强模块的每一次演进。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
@@ -56,7 +56,7 @@
         "name": "FigCN 更新日志",
         "url": "https://figcn.rainforest.org.cn/changelog.html",
         "inLanguage": "zh-CN",
-        "dateModified": "2026-12-18"
+        "dateModified": "2026-12-24"
       }
     ]
   }
@@ -224,11 +224,32 @@
       </div>
 
       <div class="release-list">
-        <article class="release-card latest" id="v3.0.3">
+        <article class="release-card latest" id="v3.0.4">
+          <div class="release-head">
+            <div class="release-ver">
+              <h2>v3.0.4</h2>
+              <span class="badge-latest">最新版</span>
+            </div>
+            <time class="release-date" datetime="2026-12-24">2026-12-24</time>
+          </div>
+          <ul>
+            <li><strong>全新「上下文菜单」（原「UI3 快捷栏」升级更名）</strong>：默认采用智能上下文模式，仅在选中画布图层时平滑浮现，未选中时自动淡出不遮挡画布，支持一键切换常驻模式与顶部/底部停靠。</li>
+            <li><strong>按图层类型自动切换 5 套专属动作组</strong>：自动识别 <strong>文本 / 多选 / 组件实例 / 自动布局 / 普通图层</strong>，在左侧显示对应彩色标签并切换高频工具；多选上下文内置六向对齐、<strong>创建组件 (⌥⌘K)</strong> 与 <strong>创建多个组件</strong>（原生无快捷键，一键直达）。</li>
+            <li><strong>自定义固定常用按钮</strong>：在「更多 ⋯」菜单中点击任意功能右侧图钉即可固定到外层主栏，自动去重并持久化保存，支持一键恢复默认。</li>
+            <li><strong>中文字体词典大幅扩充</strong>：扩充至 165 个常用中文字体映射与 113 组拼音/首字母检索规则，覆盖主流商业与免费开源中文字体，支持云端热更新。</li>
+          </ul>
+          <div class="release-links">
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v3.0.4/FigCN-mac-arm64.zip" download>下载 macOS 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v3.0.4/FigCN-win-x64.zip" download>下载 Windows 版</a>
+            <a class="inline-link" href="https://figcn.rainforest.org.cn/post/20">查看详细使用教程</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/tag/v3.0.4" target="_blank" rel="noopener noreferrer">查看 Release 说明 →</a>
+          </div>
+        </article>
+
+        <article class="release-card" id="v3.0.3">
           <div class="release-head">
             <div class="release-ver">
               <h2>v3.0.3</h2>
-              <span class="badge-latest">最新版</span>
             </div>
             <time class="release-date" datetime="2026-12-23">2026-12-23</time>
           </div>

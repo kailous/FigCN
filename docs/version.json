@@ -1,8 +1,8 @@
 {
-  "version": "3.0.3",
+  "version": "3.0.4",
   "download_url": "https://figcn.rainforest.org.cn/",
-  "release_url": "https://github.com/kailous/FigCN/releases/tag/v3.0.3",
-  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v3.0.3/FigCN-mac-arm64.zip",
-  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v3.0.3/FigCN-win-x64.zip",
-  "notes": "新增 macOS / Windows 原生开机自启动（支持开机静默自动开启汉化代理）；中文字体增强全新整合中文与拼音搜索候选列表，支持方向键/回车快速定位字体。"
+  "release_url": "https://github.com/kailous/FigCN/releases/tag/v3.0.4",
+  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v3.0.4/FigCN-mac-arm64.zip",
+  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v3.0.4/FigCN-win-x64.zip",
+  "notes": "全新升级「上下文菜单」：支持按文本/多选/实例/自动布局/普通图层智能切换专属动作组、一键触发「创建多个组件」、在「更多」菜单点击图钉自定义固定常用按钮；中文字体词典扩充至 165 个常用中文字体。"
 }
