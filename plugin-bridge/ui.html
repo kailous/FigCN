@@ -374,9 +374,9 @@
     }
     .footer-link:hover { color: var(--text); }
 
-    /* 迷你悬浮胶囊模式（216 × 48，停靠侧边不挡画布） */
+    /* 迷你悬浮胶囊模式（164 × 32，自动贴靠画布右上角） */
     body.is-mini {
-      padding: 6px 10px;
+      padding: 3px 8px;
       overflow: hidden;
     }
     body.is-mini .full-view { display: none !important; }
@@ -384,27 +384,27 @@
       display: none;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      height: 36px;
+      gap: 6px;
+      height: 26px;
     }
     body.is-mini .mini-bar { display: flex; }
     .mini-left {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
       min-width: 0;
     }
     .mini-logo {
-      width: 22px;
-      height: 22px;
-      border-radius: 6px;
+      width: 17px;
+      height: 17px;
+      border-radius: 4.5px;
       overflow: hidden;
       flex-shrink: 0;
       border: 1px solid rgba(255, 255, 255, 0.12);
     }
     .mini-logo svg { width: 100%; height: 100%; display: block; }
     .mini-status {
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 500;
       color: var(--text);
       white-space: nowrap;
@@ -412,17 +412,17 @@
       text-overflow: ellipsis;
     }
     .mini-count {
-      font-size: 10px;
+      font-size: 9.5px;
       color: var(--text-2);
-      padding: 1px 5px;
+      padding: 0.5px 4.5px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.08);
       flex-shrink: 0;
     }
     .icon-btn {
       all: unset;
-      width: 24px;
-      height: 24px;
+      width: 20px;
+      height: 20px;
       border-radius: 50%;
       display: inline-flex;
       align-items: center;
@@ -590,7 +590,7 @@
 
     function setMiniMode(mini) {
       document.body.classList.toggle('is-mini', mini);
-      parent.postMessage({ pluginMessage: { type: 'ui-resize', mini: !!mini, dock: mini ? 'left' : null } }, '*');
+      parent.postMessage({ pluginMessage: { type: 'ui-resize', mini: !!mini } }, '*');
     }
     collapseBtn.addEventListener('click', () => setMiniMode(true));
     expandBtn.addEventListener('click', () => setMiniMode(false));

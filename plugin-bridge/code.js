@@ -1,17 +1,15 @@
 // FigCN Bridge — 官方 Figma Plugin API 轻量桥接执行器
 const FULL_SIZE = { width: 312, height: 404 };
-const MINI_SIZE = { width: 216, height: 48 };
+const MINI_SIZE = { width: 164, height: 32 };
 figma.showUI(__html__, { width: FULL_SIZE.width, height: FULL_SIZE.height, themeColors: true });
 
-function dockToSide(side) {
+function dockToTopRight() {
   if (typeof figma.ui.reposition !== 'function') return;
   try {
-    // 贴靠画布左侧或右侧边缘（相对视口偏移）
-    const vp = figma.viewport.bounds;
-    if (side === 'left') {
-      figma.ui.reposition(16, 76);
-    } else if (side === 'right' && vp) {
-      figma.ui.reposition(Math.max(20, Math.round(figma.viewport.bounds.width || 1000)), 76);
+    const b = figma.viewport.bounds;
+    if (b) {
+      // Figma reposition 使用画布坐标，传右上角边界会自动贴靠画布右上角
+      figma.ui.reposition(b.x + b.width, b.y);
     }
   } catch {}
 }
@@ -498,9 +496,10 @@ figma.ui.onmessage = async (msg) => {
   if (msg.type === 'ui-resize') {
     if (msg.mini) {
       figma.ui.resize(MINI_SIZE.width, MINI_SIZE.height);
-      if (msg.dock) dockToSide(msg.dock);
+      dockToTopRight();
     } else {
       figma.ui.resize(FULL_SIZE.width, FULL_SIZE.height);
+      dockToTopRight();
     }
     return;
   }
