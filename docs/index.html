@@ -190,11 +190,11 @@
       <div class="hero-content">
         <div class="eyebrow">
           <span class="eyebrow-dot"></span>
-          FigCN 3.0 · 汉化 · 智能加速 · 效率增强
+          FigCN 4.0 · 全场景汉化 · 智能加速 · 本地 AI MCP
         </div>
         <h1>不用改客户端，<br />让官方 Figma 时刻说中文。</h1>
         <p class="hero-sub">
-          不修改官方安装包，不装浏览器插件。集全中文界面、双路智能加速、中文搜插件、中文字体气泡与收藏、上下文菜单于一身，随官方升级始终同步。
+          不修改官方安装包，不装浏览器插件。集四大场景 100% 全中文、双路智能加速、上下文菜单与原生本地 Figma MCP 于一身，全面兼容 DeepSeek / Cherry Studio / Trae / Cursor 等国内外 AI Agent。
         </p>
         <div class="cta-group">
           <a class="btn btn-white" id="macDownloadBtn" href="https://github.com/kailous/FigCN/releases/download/v4.0.0/FigCN-mac-arm64.zip" download>下载 macOS 版 <span class="btn-ver" data-ver-badge>v4.0.0</span></a>
@@ -263,22 +263,22 @@
       <div class="bento-bottom">
         <div class="bento-card bento-highlight">
           <div>
-            <div class="bento-label">04 · 轻量常驻</div>
-            <h3>安静待在菜单栏，用完即走</h3>
-            <p>告别臃肿的后台进程。FigCN 仅在开启时默默工作，关闭即自动还原系统网络；内置本地缓存，就算网络偶尔波动也能稳定显示中文。</p>
+            <div class="bento-label">04 · 本地 AI MCP（v4.0 全新上线）</div>
+            <h3>零 Node.js 依赖，让 AI 直接读写 Figma 画布</h3>
+            <p>内置 Rust 双协议 MCP Server（Streamable HTTP + SSE），全面兼容 DeepSeek Harness、Cherry Studio、Trae、通义灵码、Cline、Cursor 与 Antigravity。配套开源 FigCN Bridge 插件，支持 90% 精简读选区、导出截图、提取变量、建画板与批量改文案，100% 本地隐私零云端中转。</p>
           </div>
           <div class="stat-row">
             <div class="stat-item">
-              <strong>4.4 MB</strong>
-              <span>macOS 完整体积</span>
+              <strong>10 个工具</strong>
+              <span>读写画布全闭环</span>
             </div>
             <div class="stat-item">
-              <strong>1 次授权</strong>
-              <span>后续启停免密码</span>
+              <strong>双协议</strong>
+              <span>/mcp + /sse 全兼容</span>
             </div>
             <div class="stat-item">
-              <strong>自动化工作流</strong>
-              <span>语言包与规则热更新</span>
+              <strong>100% 本地</strong>
+              <span>零 Node 依赖 · 只读保护</span>
             </div>
           </div>
         </div>
@@ -306,9 +306,9 @@
               <div class="pop-btn">恢复系统代理</div>
             </div>
             <div class="pop-log open" id="mockLog">
-              [FigCN] 已就绪，正在汉化 Figma<br />
+              [FigCN] 已就绪，正在汉化 Figma（4 大场景 100% 覆盖）<br />
               [FigCN] 智能加速就绪 · 6/6 域名已择优<br />
-              [FigCN] 中文语言包与增强规则已同步最新
+              [FigCN] MCP 服务就绪 · 支持 DeepSeek / Trae / Cursor
             </div>
             <div class="pop-footer">
               <button type="button" id="mockLogBtn">隐藏日志</button>
@@ -330,7 +330,7 @@
           <thead>
             <tr>
               <th>对比维度</th>
-              <th class="col-highlight">FigCN 3.0（本地代理）</th>
+              <th class="col-highlight">FigCN 4.0（本地代理 + MCP）</th>
               <th>传统客户端汉化补丁</th>
               <th>浏览器汉化插件</th>
             </tr>
@@ -365,6 +365,12 @@
               <td class="col-highlight"><span class="cmp-good">✓</span> 轻量内置（中文搜插件 / 中文字体 / 上下文菜单）</td>
               <td>视具体打包版本而定</td>
               <td>部分扩展很丰富（如 FigmaEX），仅限网页版</td>
+            </tr>
+            <tr>
+              <td><strong>本地 AI MCP（读写画布）</strong></td>
+              <td class="col-highlight"><span class="cmp-good">✓</span> 原生内置双协议 MCP，免 Node.js，兼容国内外 AI Agent</td>
+              <td>无</td>
+              <td>部分提供，仅限网页或需单独配置</td>
             </tr>
             <tr>
               <td><strong>系统平台与体积</strong></td>
