@@ -124,7 +124,7 @@ public partial class MainWindow : Window
     private string? _availableUpdateVersion;
     private string _availableUpdateUrl = "https://figcn.rainforest.org.cn/";
     private string? _availablePackageUrl;
-    private string _currentVersion = "4.1.0";
+    private string _currentVersion = "4.1.1";
     private bool _proxyHijacked;
     private bool _hijackMutedForCurrentSession;
     private DateTime? _hijackPendingSince;

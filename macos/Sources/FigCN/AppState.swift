@@ -30,7 +30,7 @@ final class AppState: ObservableObject {
     @Published var isUpdatingBridgePlugin: Bool = false
 
     var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.1.0"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.1.1"
     }
 
     private let coreManager = CoreProcessManager()

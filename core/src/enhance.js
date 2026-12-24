@@ -565,6 +565,17 @@
         display: block;
         background: #f59e0b;
       }
+      /* 保留 Figma 的原生图标节点，窗口复用时只需撤掉标记。 */
+      button[data-figcn-tuck-patched="1"] > * { display: none !important; }
+      button[data-figcn-tuck-patched="1"]::before {
+        content: "";
+        display: block;
+        width: 9px;
+        height: 2px;
+        border-radius: 1px;
+        background: currentColor;
+        margin: auto;
+      }
       /* 仅隐身收纳 FigCN Bridge 自身浮窗（保持 iframe 与 SSE 连接存活，其他插件完全不受影响） */
       [data-figcn-bridge-tucked="1"] {
         opacity: 0 !important;
@@ -575,6 +586,8 @@
       }
       /* 展开时将完整的 FigCN Bridge 原生界面紧贴停靠在侧边栏左侧 */
       [data-figcn-bridge-docked="1"] {
+        right: var(--figcn-bridge-right) !important;
+        top: var(--figcn-bridge-top) !important;
         position: fixed !important;
         left: auto !important;
         transform: none !important;
@@ -2282,7 +2295,6 @@
     const PB_ICONS = {
       plus: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
       collapse: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M6.2 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-      tuck: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3.5 8h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
       expand: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M9.8 4l-4 4 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
       pin: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M9.7 2.6l3.7 3.7-.9.9-1.1-.4-2.1 2.1.4 2.2-.9.9-2.2-2.2-3.1 3.1-.7-.7 3.1-3.1-2.2-2.2.9-.9 2.2.4 2.1-2.1-.4-1.1.9-.9z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>',
       pinFilled: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M9.7 2.6l3.7 3.7-.9.9-1.1-.4-2.1 2.1.4 2.2-.9.9-2.2-2.2-3.1 3.1-.7-.7 3.1-3.1-2.2-2.2.9-.9 2.2.4 2.1-2.1-.4-1.1.9-.9z" fill="currentColor" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>',
@@ -2718,52 +2730,29 @@
     let bridgeTucked = true;
     let bridgeAllowRealClose = false;
 
-    // 仅定位 FigCN Bridge 自己的最外层活跃插件浮窗（含存活的 iframe、标题与右上角关闭按钮），绝不触碰其他任何插件
-    function findBridgePluginWindow() {
-      const iframes = document.querySelectorAll('iframe');
-      for (const iframe of iframes) {
-        if (!iframe.isConnected) continue;
-        // 必须是存活且未被 Figma 隐藏的 iframe（我们收纳仅用 opacity:0 + offscreen，不会让 offsetWidth 变 0）
-        if (iframe.offsetWidth <= 0 || iframe.offsetHeight <= 0) continue;
-        const ifStyle = getComputedStyle(iframe);
-        if (ifStyle.display === 'none' || ifStyle.visibility === 'hidden') continue;
+    const bridgeCloseSelector = 'button[data-figcn-tuck-patched="1"], button[aria-label*="Close" i], button[aria-label*="关闭"], button[data-tooltip*="Close" i], button[data-tooltip*="关闭"]';
+    let bridgePatch = null;
 
+    function findBridgePluginWindow() {
+      for (const iframe of document.querySelectorAll('iframe')) {
+        if (!iframe.isConnected || !iframe.offsetWidth || !iframe.offsetHeight ||
+            getComputedStyle(iframe).visibility === 'hidden') continue;
         let cur = iframe.parentElement;
-        let best = null;
-        for (let depth = 0; depth < 12 && cur && cur !== document.body; depth++) {
-          if (cur.id && cur.id.startsWith('figcn-')) break;
-          const cStyle = getComputedStyle(cur);
-          if (cStyle.display === 'none' || cStyle.visibility === 'hidden') {
-            best = null;
-            break;
-          }
-          const alreadyMarked = cur.dataset.figcnBridgeTucked === '1' || cur.dataset.figcnBridgeDocked === '1';
+        for (let depth = 0; depth < 12 && cur && cur !== document.body; depth++, cur = cur.parentElement) {
+          if (cur.id.startsWith('figcn-')) break;
           const r = cur.getBoundingClientRect();
-          if (!alreadyMarked && (r.width > 540 || r.height > 680)) break;
-          if (alreadyMarked || (r.width >= 120 && r.height >= 40)) {
-            const texts = cur.querySelectorAll('span, div, p, h1, h2, h3, h4');
-            let matchedTitle = false;
-            for (const el of texts) {
-              if (el.children.length === 0 && (el.textContent || '').trim() === 'FigCN Bridge') {
-                matchedTitle = true;
-                break;
-              }
-            }
-            if (matchedTitle) {
-              best = cur;
-            }
+          if (r.width > 540 || r.height > 680) break;
+          if (r.width < 120 || r.height < 40) continue;
+          // 只检查包含关闭按钮的最近浮窗，避免跨到多个插件共用的父容器。
+          if (!cur.querySelector(bridgeCloseSelector)) continue;
+          if (cur.querySelectorAll('iframe').length !== 1) break;
+          for (const el of cur.querySelectorAll('span, div, p, h1, h2, h3, h4')) {
+            if (!el.childElementCount && el.textContent.trim() === 'FigCN Bridge' &&
+                el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden') return cur;
           }
-          cur = cur.parentElement;
+          break;
         }
-        if (best) return best;
       }
-      // 清理已关闭但被 Figma 复用的残留标记，防止影响重新打开
-      document.querySelectorAll('[data-figcn-bridge-tucked="1"], [data-figcn-bridge-docked="1"]').forEach((el) => {
-        delete el.dataset.figcnBridgeTucked;
-        delete el.dataset.figcnBridgeDocked;
-        el.style.removeProperty('right');
-        el.style.removeProperty('top');
-      });
       return null;
     }
 
@@ -2773,44 +2762,76 @@
       const bRect = bar.getBoundingClientRect();
       const rightPx = Math.max(60, Math.round(window.innerWidth - bRect.left + 10));
       const topPx = Math.max(52, Math.round(bRect.top));
-      win.style.setProperty('right', `${rightPx}px`, 'important');
-      win.style.setProperty('top', `${topPx}px`, 'important');
+      win.style.setProperty('--figcn-bridge-right', `${rightPx}px`, 'important');
+      win.style.setProperty('--figcn-bridge-top', `${topPx}px`, 'important');
+    }
+
+    function clearBridgePatch() {
+      if (!bridgePatch) return;
+      const { win, button, labels, observer } = bridgePatch;
+      bridgePatch = null;
+      observer.disconnect();
+      button.removeEventListener('click', onBridgeClose, true);
+      delete button.dataset.figcnTuckPatched;
+      for (const [name, original, patched] of labels) {
+        // Figma 可能已经为新插件写入了自己的提示。
+        if (button.getAttribute(name) !== patched) continue;
+        if (original === null) button.removeAttribute(name);
+        else button.setAttribute(name, original);
+      }
+      delete win.dataset.figcnBridgeTucked;
+      if (win.dataset.figcnBridgeDocked === '1') {
+        delete win.dataset.figcnBridgeDocked;
+        win.style.removeProperty('--figcn-bridge-right');
+        win.style.removeProperty('--figcn-bridge-top');
+      }
+    }
+
+    function onBridgeClose(e) {
+      if (bridgeAllowRealClose) return;
+      // 同一事件循环内切换插件时，DOM 观察器可能尚未运行。
+      if (!bridgePatch || bridgePatch.win !== findBridgePluginWindow() ||
+          bridgePatch.win.querySelector(bridgeCloseSelector) !== e.currentTarget) {
+        clearBridgePatch();
+        return;
+      }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      bridgeTucked = true;
+      syncBridgeWindowTuck();
+      updateBridgeStatusDot();
     }
 
     function patchBridgeCloseButton(win) {
-      if (!win) return;
-      const closeBtn = win.querySelector(
-        'button[aria-label*="Close" i], button[aria-label*="关闭"], button[data-tooltip*="Close" i], button[data-tooltip*="关闭"]'
-      );
-      if (!closeBtn || closeBtn.dataset.figcnTuckPatched === '1') return;
-      closeBtn.dataset.figcnTuckPatched = '1';
-      closeBtn.innerHTML = PB_ICONS.tuck;
-      closeBtn.setAttribute('aria-label', '收起到侧边栏');
-      closeBtn.setAttribute('data-tooltip', '收起到侧边栏');
-      closeBtn.setAttribute('title', '收起到侧边栏（保持 AI MCP 运行）');
-      closeBtn.addEventListener('click', (e) => {
-        if (bridgeAllowRealClose) return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        bridgeTucked = true;
-        syncBridgeWindowTuck();
-        updateBridgeStatusDot();
-      }, true);
+      const button = win && win.querySelector(bridgeCloseSelector);
+      if (bridgePatch && bridgePatch.win === win && bridgePatch.button === button) return;
+      clearBridgePatch();
+      if (!button) return;
+      const labels = ['aria-label', 'data-tooltip', 'title'].map(name => [
+        name, button.getAttribute(name),
+        name === 'title' ? '收起到侧边栏（保持 AI MCP 运行）' : '收起到侧边栏',
+      ]);
+      const observer = new MutationObserver(syncBridgeWindowTuck);
+      bridgePatch = { win, button, labels, observer };
+      button.dataset.figcnTuckPatched = '1';
+      for (const [name, , value] of labels) button.setAttribute(name, value);
+      button.addEventListener('click', onBridgeClose, true);
+      observer.observe(win, { childList: true, characterData: true, subtree: true });
     }
 
     function syncBridgeWindowTuck() {
       const win = findBridgePluginWindow();
+      patchBridgeCloseButton(win);
       const bridgeBtn = document.querySelector('#figcn-plugin-bar .figcn-pb-bridge');
       if (!win) {
         if (bridgeBtn) bridgeBtn.classList.remove('is-active');
         return false;
       }
-      patchBridgeCloseButton(win);
       if (bridgeTucked) {
         if (win.dataset.figcnBridgeDocked === '1') {
           delete win.dataset.figcnBridgeDocked;
-          win.style.removeProperty('right');
-          win.style.removeProperty('top');
+          win.style.removeProperty('--figcn-bridge-right');
+          win.style.removeProperty('--figcn-bridge-top');
         }
         if (win.dataset.figcnBridgeTucked !== '1') {
           win.dataset.figcnBridgeTucked = '1';
@@ -2830,12 +2851,7 @@
     function stopBridgePluginWindow() {
       const win = findBridgePluginWindow();
       if (!win) return false;
-      const closeBtn = win.querySelector(
-        'button[data-figcn-tuck-patched="1"], button[aria-label*="Close" i], button[aria-label*="关闭"], button[data-tooltip*="Close" i], button[data-tooltip*="关闭"]'
-      ) || Array.from(win.querySelectorAll('button')).find((b) => {
-        const r = b.getBoundingClientRect();
-        return r.width <= 36 && r.height <= 36;
-      });
+      const closeBtn = win.querySelector(bridgeCloseSelector);
       if (closeBtn) {
         bridgeAllowRealClose = true;
         try {
