@@ -30,7 +30,7 @@ final class AppState: ObservableObject {
     @Published var isUpdatingBridgePlugin: Bool = false
 
     var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.0.0"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.1.0"
     }
 
     private let coreManager = CoreProcessManager()
@@ -574,6 +574,7 @@ final class AppState: ObservableObject {
                 enhancePluginSearch: config.enhancePluginSearch,
                 enhanceFontPicker: config.enhanceFontPicker,
                 enhanceUi3Toolbar: config.enhanceUi3Toolbar,
+                enhancePluginSidebar: config.enhancePluginSidebar,
                 mcpEnabled: config.mcpEnabled,
                 mcpPort: config.mcpPort,
                 onLog: { [weak self] line in
