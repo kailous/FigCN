@@ -1,64 +1,73 @@
 const mockBtn = document.getElementById("mockToggleBtn");
-const mockStatus = document.getElementById("mockStatus");
+const mockHero = document.getElementById("mockHero");
+const mockHeroIcon = document.getElementById("mockHeroIcon");
 const mockStatusText = document.getElementById("mockStatusText");
-const mockLog = document.getElementById("mockLog");
-const mockLogBtn = document.getElementById("mockLogBtn");
+const mockHeroSub = document.getElementById("mockHeroSub");
+const mockSteps = document.getElementById("mockSteps");
+const mockToggleIc = document.getElementById("mockToggleIc");
+const mockToggleLabel = document.getElementById("mockToggleLabel");
+const mockMcpRowLabel = document.getElementById("mockMcpRowLabel");
+const mockToast = document.getElementById("mockToast");
+const mockUpstreamSwitch = document.getElementById("mockUpstreamSwitch");
+const mockUpstreamSub = document.getElementById("mockUpstreamSub");
 const headerEl = document.querySelector("header");
 const stageFrame = document.querySelector(".stage-frame");
 const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 let running = true;
+let mockToastTimer = null;
 
-function appendLog(line) {
-  if (!mockLog) return;
-  if (!mockLog.classList.contains("open")) {
-    mockLog.classList.add("open");
-    if (mockLogBtn) mockLogBtn.textContent = "隐藏日志";
+function showMockToast(text) {
+  if (!mockToast) return;
+  mockToast.textContent = text;
+  mockToast.hidden = false;
+  clearTimeout(mockToastTimer);
+  mockToastTimer = setTimeout(() => {
+    mockToast.hidden = true;
+  }, 2600);
+}
+
+function syncMockPopoverUI() {
+  mockHero?.classList.toggle("idle", !running);
+  if (mockHeroIcon) mockHeroIcon.textContent = running ? "✓" : "⏸";
+  if (mockStatusText) mockStatusText.textContent = running ? "运行中 · 已就绪" : "未启动 · 待机中";
+  if (mockHeroSub) {
+    const up = mockUpstreamSwitch?.checked ? " · 已串联上游" : "";
+    mockHeroSub.textContent = running
+      ? `127.0.0.1:8080${up} · 智能加速 · MCP 已连 Figma`
+      : "点击下方「开启汉化服务」即可使用";
   }
-  const lines = mockLog.innerHTML
-    .split("<br>")
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .slice(-3);
-  lines.push(line);
-  mockLog.innerHTML = lines.join("<br />");
-  mockLog.scrollTop = mockLog.scrollHeight;
+  if (mockToggleIc) mockToggleIc.textContent = running ? "⏹" : "▶";
+  if (mockToggleLabel) mockToggleLabel.textContent = running ? "停止汉化服务" : "开启汉化服务";
+  if (mockMcpRowLabel) mockMcpRowLabel.textContent = running ? "AI MCP · 已连接 Figma" : "AI MCP 配置与桥接…";
+  if (mockSteps) {
+    const steps = mockSteps.querySelectorAll(".pop-v4-step");
+    const lines = mockSteps.querySelectorAll(".pop-v4-line");
+    steps.forEach((el, idx) => el.classList.toggle("is-on", idx === 0 || running));
+    lines.forEach((el) => el.classList.toggle("is-on", running));
+  }
 }
 
 mockBtn?.addEventListener("click", () => {
   running = !running;
-  mockBtn.textContent = running ? "停止汉化并恢复网络" : "启动汉化助手";
-  mockBtn.classList.toggle("idle", !running);
-  mockStatus?.classList.toggle("idle", !running);
-  if (mockStatusText) {
-    mockStatusText.textContent = running ? "运行中" : "未启动";
+  syncMockPopoverUI();
+  showMockToast(running ? "✓ 已就绪，正在汉化 Figma 并开放本地 MCP" : "已停止代理并自动恢复系统网络");
+});
+
+mockUpstreamSwitch?.addEventListener("change", () => {
+  if (mockUpstreamSub) {
+    mockUpstreamSub.textContent = mockUpstreamSwitch.checked
+      ? "已自动识别 127.0.0.1:6152"
+      : "使用 Clash / Surge 时请开启";
   }
-  appendLog(running ? "[FigCN] 已就绪，正在汉化 Figma" : "[FigCN] 已停止并恢复系统网络");
+  syncMockPopoverUI();
+  showMockToast(mockUpstreamSwitch.checked ? "✓ 已自动探测并串联本地代理工具" : "已切换为智能加速直连模式");
 });
 
-mockLogBtn?.addEventListener("click", () => {
-  const open = mockLog?.classList.toggle("open");
-  mockLogBtn.textContent = open ? "隐藏日志" : "查看日志";
-});
-
-// 模拟卡片辅助按钮交互反馈
-const actionLogs = {
-  "重装证书": "[FigCN] 本地 CA 证书已检查并信任",
-  "更新语言包": "[FigCN] 已拉取最新 zh.json 语言包",
-  "清理 Figma 缓存": "[FigCN] Figma 英文缓存已清理",
-  "恢复系统代理": "[FigCN] 已还原系统原始网络设置",
-};
-
-document.querySelectorAll(".pop-btn").forEach((btn) => {
+document.querySelectorAll(".pop-v4-demo-act").forEach((btn) => {
   btn.addEventListener("click", () => {
-    const label = btn.textContent?.trim() || "";
-    btn.classList.remove("flash");
-    void btn.offsetWidth;
-    btn.classList.add("flash");
-    setTimeout(() => btn.classList.remove("flash"), 280);
-    if (actionLogs[label]) {
-      appendLog(actionLogs[label]);
-    }
+    const msg = btn.getAttribute("data-msg");
+    if (msg) showMockToast("✓ " + msg);
   });
 });
 
