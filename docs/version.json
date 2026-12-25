@@ -4,5 +4,5 @@
   "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.1.3",
   "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.3/FigCN-mac-arm64.zip",
   "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.3/FigCN-win-x64.zip",
-  "notes": "同步 Bridge 插件时校验三个必需文件，macOS 下载失败时自动切换至 GitHub API。macOS 修复同名根证书误判，增加证书异常提示，并支持在设置页直接查看和安装更新。"
+  "notes": "Windows 新增紧凑主面板、五个设置页和 Bridge 在线更新。双端同步时校验必需文件，下载失败时自动改用 GitHub API。支持证书异常提示和设置页内更新。"
 }
