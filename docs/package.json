@@ -4,6 +4,7 @@
   "type": "module",
   "dependencies": {
     "@neondatabase/serverless": "^0.10.4",
-    "@vercel/functions": "^3.13.0"
+    "@vercel/functions": "^3.13.0",
+    "pinyin-pro": "^3.29.5"
   }
 }

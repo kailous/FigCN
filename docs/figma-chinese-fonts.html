@@ -98,6 +98,16 @@
     .guide-cta-actions { display: flex; gap: 10px; flex-wrap: wrap; }
     .related-links { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border); font-size: 14px; color: var(--muted); }
     .related-links a { margin-right: 16px; }
+    #contribute {scroll-margin-top:100px}
+    #contribute button, .font-row input {padding:10px 14px;border-radius:9px;border:1px solid #ffffff30;background:#ffffff0b;color:inherit;font:inherit}
+    #contribute button {cursor:pointer}
+    #contribute button:hover, #contribute #drop.over {background:#798aff25;border-color:#94a3ff}
+    #contribute #drop {width:100%;padding:30px 12px;border:1px dashed #828bc0;margin:16px 0 8px}
+    #drop small {display:block;margin-top:7px;color:#adb4c7}
+    .font-row {display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;overflow-wrap:anywhere}
+    .font-row input {min-width:0;flex:1 1 200px}
+    #contribute .submit {background:#d8ddff;color:#171a30}
+    .font-row output {width:100%;color:#bac4ff}
   </style>
 </head>
 <body>
@@ -125,6 +135,17 @@
         <p>在 Figma 里选字体时，满屏的 <code>PingFang SC</code>、<code>Source Han Sans CN</code>、<code>Alibaba PuHuiTi</code>、<code>HYQiHei</code> 经常让人眼花缭乱。如果你主力使用官方桌面客户端，不想为了字体列表切回网页版，可以试试 FigCN 的轻量字体增强。</p>
       </div>
 
+      <section class="guide-section" id="contribute">
+        <h2>把缺少的字体加入中文搜索</h2>
+        <p>在本机识别字体，核对后只提交中英文家族名。审核通过后，FigCN 下次更新清单时就能搜到。</p>
+        <input hidden type="file" id="files" accept=".ttf,.otf,.ttc,.otc" multiple>
+        <button id="drop">拖入字体文件，或点击选择
+          <small>TTF · OTF · TTC · OTC　每个文件最多 64 MB，原文件不会上传</small>
+        </button>
+        <div id="results" aria-live="polite"></div>
+        <div id="review" hidden><h3>待审核字体</h3></div>
+      </section>
+      <script type="module" src="./contribute.js"></script>
       <section class="guide-section">
         <h2>常见中文字体在 Figma 里的英文名对照</h2>
         <div class="compare-table-wrap">

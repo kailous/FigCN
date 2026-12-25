@@ -1,4 +1,4 @@
-import { next, waitUntil } from "@vercel/functions";
+import { rewrite, next, waitUntil } from "@vercel/functions";
 import { neon } from "@neondatabase/serverless";
 
 export const config = { matcher: "/enhance-rules.json" };
@@ -33,5 +33,6 @@ export default function middleware(request) {
       /^FigCN-Core\/[\d.]+$/.test(request.headers.get("user-agent") || "")) {
     waitUntil(countPull(url).catch(() => console.warn("Rule pull count failed")));
   }
+  if (url && request.method === "GET") return rewrite(new URL("/api/fonts?rules=1", request.url));
   return next();
 }

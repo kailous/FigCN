@@ -97,6 +97,8 @@
     if (!adminToggleBtn) return;
     const on = isAdminLoggedIn();
     adminToggleBtn.classList.toggle("active", on);
+    const fontReviewLink = document.getElementById("fontReviewLink");
+    if (fontReviewLink) fontReviewLink.hidden = !on;
     adminToggleBtn.textContent = on ? "✓ 官方作者模式" : "🔑 管理员";
   }
 
