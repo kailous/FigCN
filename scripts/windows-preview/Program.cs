@@ -14,6 +14,7 @@ class Preview
         var window = new MainWindow();
         var root = (FrameworkElement)window.Content;
         var output = Directory.CreateDirectory("windows-preview").FullName;
+        RenderTargetBitmap home = null;
         void Capture(string name, int width, int height)
         {
             var size = new Size(width, height);
@@ -23,11 +24,36 @@ class Preview
             root.UpdateLayout();
             var bmp = new RenderTargetBitmap(width * 2, height * 2, 192, 192, PixelFormats.Pbgra32);
             bmp.Render(root);
+            if (name == "home") home = bmp;
+            if (name == "mcp")
+            {
+                var overview = new DrawingVisual();
+                using (var dc = overview.RenderOpen())
+                {
+                    dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(220, 226, 236)), null, new Rect(0, 0, 1170, 638));
+                    void Panel(BitmapSource image, double left)
+                    {
+                        var rect = new Rect(left, (638 - image.Height) / 2, image.Width, image.Height);
+                        dc.PushClip(new RectangleGeometry(rect, 10, 10));
+                        dc.DrawImage(image, rect);
+                        dc.Pop();
+                    }
+                    Panel(home, 24);
+                    Panel(bmp, 386);
+                }
+                var combined = new RenderTargetBitmap(2340, 1276, 192, 192, PixelFormats.Pbgra32);
+                combined.Render(overview);
+                Save("overview", combined);
+            }
+            Save(name, bmp);
+            Console.WriteLine($"{name} {width}x{height}");
+        }
+        void Save(string name, BitmapSource bmp)
+        {
             var png = new PngBitmapEncoder();
             png.Frames.Add(BitmapFrame.Create(bmp));
             using var file = File.Create(Path.Combine(output, name + ".png"));
             png.Save(file);
-            Console.WriteLine($"{name} {width}x{height}");
         }
         void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Capture("home", 338, 1400);

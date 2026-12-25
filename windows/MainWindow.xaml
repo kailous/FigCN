@@ -43,7 +43,7 @@
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
         <Style TargetType="Button">
-            <Setter Property="Background" Value="#333333" />
+            <Setter Property="Background" Value="#454549" />
             <Setter Property="Foreground" Value="#F3F3F3" />
             <Setter Property="BorderBrush" Value="#484848" />
             <Setter Property="Padding" Value="10,6" />
@@ -115,6 +115,7 @@
             </Grid>
         </Border>
 
+        <Grid>
         <ScrollViewer x:Name="Compact" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="14">
                 <Border Style="{StaticResource Card}" Margin="0,0,0,10">
@@ -128,7 +129,7 @@
                         </DockPanel>
                         <TextBlock x:Name="Endpoint" Style="{StaticResource Hint}"/>
                         <Grid Margin="0,15,0,0">
-                            <Border Background="#59595C" Margin="34,5,34,0" Height="1" VerticalAlignment="Top"/>
+                            <Border Background="#59595C" Margin="26,5,26,0" Height="1" VerticalAlignment="Top"/>
                             <UniformGrid Columns="4">
                                 <StackPanel>
                                     <Ellipse x:Name="CertStep" Width="11" Height="11" Fill="#606068"/>
@@ -208,7 +209,11 @@
                 <Button DockPanel.Dock="Bottom" Content="返回主面板" Tag="&#xE72B;" Margin="10" Style="{StaticResource Action}" Click="OnBackClick"/>
                 <StackPanel Margin="12,24,12,0">
                     <StackPanel Orientation="Horizontal" Margin="8,0,0,24">
-                        <Image Source="pack://application:,,,/Resources/icon.ico" Width="30" Height="30"/>
+                        <Image Width="30" Height="30">
+                            <Image.Source>
+                                <BitmapImage CacheOption="OnLoad" UriSource="pack://application:,,,/FigCN;component/Resources/figcn.png"/>
+                            </Image.Source>
+                        </Image>
                         <TextBlock Text="FigCN" Margin="9,0,0,0" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </StackPanel>
                     <StackPanel x:Name="Nav">
@@ -323,16 +328,35 @@
                         <TextBlock Style="{StaticResource Hint}" Text="在 Figma 的「插件 → 开发」中导入 manifest.json。更新后重新运行插件即可。"/>
                         </StackPanel></Border><TextBlock Text="快速接入 AI 客户端" Margin="2,0,0,8" Foreground="#C4C4CB" FontWeight="SemiBold"/>
                         <Border Style="{StaticResource Card}"><StackPanel>
-                        <DockPanel>
-                        <Button DockPanel.Dock="Right" x:Name="CopyMcpConfigButton" Content="复制配置" Click="OnCopyMcpConfigClick"/>
-                        <ComboBox x:Name="Preset" Width="220" HorizontalAlignment="Left" VerticalContentAlignment="Center" SelectionChanged="OnPresetChanged">
-                            <ComboBoxItem Foreground="Black">AI 接入提示词</ComboBoxItem>
-                            <ComboBoxItem Foreground="Black">DeepSeek / Cursor</ComboBoxItem>
-                            <ComboBoxItem Foreground="Black">Cherry Studio</ComboBoxItem>
-                            <ComboBoxItem Foreground="Black">Trae / 通义灵码</ComboBoxItem>
-                        </ComboBox>
-                        </DockPanel>
-                        <TextBox x:Name="Snippet" IsReadOnly="True" Margin="0,10,0,0" FontFamily="Consolas, Microsoft YaHei UI" TextWrapping="Wrap" Padding="10" Background="#222225"/>
+                        <ListBox x:Name="Preset" SelectionChanged="OnPresetChanged" Background="#222225"
+                                 BorderThickness="0" Padding="3" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="Segment" CornerRadius="5" Background="Transparent" Padding="0,6" Cursor="Hand">
+                                                    <ContentPresenter HorizontalAlignment="Center"/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Segment" Property="Background" Value="#36363B"/></Trigger>
+                                                    <Trigger Property="IsSelected" Value="True"><Setter TargetName="Segment" Property="Background" Value="#505058"/></Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <TextBlock FontSize="11">AI 接入提示词</TextBlock>
+                            <TextBlock FontSize="11">DeepSeek / Cursor</TextBlock>
+                            <TextBlock FontSize="11">Cherry Studio</TextBlock>
+                            <TextBlock FontSize="11">Trae / 通义灵码</TextBlock>
+                        </ListBox>
+                        <Button x:Name="CopyMcpConfigButton" Content="复制配置" HorizontalAlignment="Right" Padding="8,3" Margin="0,8,0,0" Click="OnCopyMcpConfigClick"/>
+                        <TextBox x:Name="Snippet" IsReadOnly="True" Margin="0,10,0,0" FontFamily="Consolas, Microsoft YaHei UI" TextWrapping="Wrap" Padding="9" FontSize="12" Background="#222225"/>
                         </StackPanel></Border>
                         </StackPanel>
                         <StackPanel Visibility="Collapsed">
@@ -399,6 +423,7 @@
                     </Grid>
                 </ScrollViewer>
             </DockPanel>
+        </Grid>
         </Grid>
     </DockPanel>
 </Window>
