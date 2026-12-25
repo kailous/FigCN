@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigCN 更新日志 — v4.1.1 修复插件窗口关闭行为</title>
-  <meta name="description" content="FigCN v4.1.1 更新日志。修复切换插件后普通插件的关闭按钮仍显示为“收起”的问题。现在只有 FigCN Bridge 会收起到侧边栏并保持 MCP 连接，其他插件点击 × 正常关闭。" />
+  <title>FigCN 更新日志 — v4.1.2 组件创建、字体收藏与侧边栏启动优化</title>
+  <meta name="description" content="FigCN v4.1.2 更新日志。修复上下文菜单和固定工具栏中「创建多个组件」点击无效的问题。优化字体收藏星标的对齐和点击区域，统一收藏栏与字体列表的图标。页面加载完成后立即显示插件侧边栏，随后补齐插件图标，减少启动时对编辑器的干扰。增加页面和资源加载失败日志，便于排查打开文件或刷新时的偶发报错。" />
   <meta name="keywords" content="FigCN 更新日志,常用插件侧边栏,FigCN MCP,FigCN 下载,Figma 汉化最新版本,Figma 智能加速,Figma 中文搜插件,Figma UI3" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
@@ -24,7 +24,7 @@
   <meta property="og:site_name" content="FigCN" />
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/changelog.html" />
-  <meta property="og:title" content="FigCN 更新日志 — v4.1.1 修复插件窗口关闭行为" />
+  <meta property="og:title" content="FigCN 更新日志 — v4.1.2 组件创建、字体收藏与侧边栏启动优化" />
   <meta property="og:description" content="查看各版本下载与更新记录，了解插件侧边栏、AI 协作及最新修复。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
@@ -224,11 +224,31 @@
       </div>
 
       <div class="release-list">
-        <article class="release-card latest" id="v4.1.1">
+        <article class="release-card latest" id="v4.1.2">
+          <div class="release-head">
+            <div class="release-ver">
+              <h2>v4.1.2</h2>
+              <span class="badge-latest">最新版</span>
+            </div>
+            <time class="release-date" datetime="2026-12-25">2026-12-25</time>
+          </div>
+          <ul>
+            <li>修复上下文菜单和固定工具栏中「创建多个组件」点击无效的问题。</li>
+            <li>优化字体收藏星标的对齐和点击区域，统一收藏栏与字体列表的图标。</li>
+            <li>页面加载完成后立即显示插件侧边栏，随后补齐插件图标，减少启动时对编辑器的干扰。</li>
+            <li>增加页面和资源加载失败日志，便于排查打开文件或刷新时的偶发报错。</li>
+          </ul>
+          <div class="release-links">
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.1.2/FigCN-mac-arm64.zip" download>下载 macOS 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.1.2/FigCN-win-x64.zip" download>下载 Windows 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/tag/v4.1.2" target="_blank" rel="noopener noreferrer">查看 Release 说明 →</a>
+          </div>
+        </article>
+
+        <article class="release-card" id="v4.1.1">
           <div class="release-head">
             <div class="release-ver">
               <h2>v4.1.1</h2>
-              <span class="badge-latest">最新版</span>
             </div>
             <time class="release-date" datetime="2026-12-24">2026-12-24</time>
           </div>

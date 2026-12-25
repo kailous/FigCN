@@ -1,8 +1,8 @@
 {
-  "version": "4.1.1",
+  "version": "4.1.2",
   "download_url": "https://figcn.rainforest.org.cn/",
-  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.1.1",
-  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.1/FigCN-mac-arm64.zip",
-  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.1/FigCN-win-x64.zip",
-  "notes": "修复切换插件后普通插件的关闭按钮仍显示为“收起”的问题。现在只有 FigCN Bridge 会收起到侧边栏并保持 MCP 连接，其他插件点击 × 正常关闭。"
+  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.1.2",
+  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.2/FigCN-mac-arm64.zip",
+  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.2/FigCN-win-x64.zip",
+  "notes": "修复上下文菜单和固定工具栏中「创建多个组件」点击无效的问题。优化字体收藏星标的对齐和点击区域，统一收藏栏与字体列表的图标。页面加载完成后立即显示插件侧边栏，随后补齐插件图标，减少启动时对编辑器的干扰。增加页面和资源加载失败日志，便于排查打开文件或刷新时的偶发报错。"
 }
