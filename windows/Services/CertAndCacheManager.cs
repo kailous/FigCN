@@ -22,14 +22,11 @@ public static class CertAndCacheManager
         try
         {
             using var target = new X509Certificate2(DefaultCertPath);
-            using var userRoot = new X509Store(StoreName.Root, StoreLocation.CurrentUser);
-            userRoot.Open(OpenFlags.ReadOnly);
-            if (userRoot.Certificates.Find(X509FindType.FindByThumbprint, target.Thumbprint, false).Count > 0)
-                return true;
-
-            using var machineRoot = new X509Store(StoreName.Root, StoreLocation.LocalMachine);
-            machineRoot.Open(OpenFlags.ReadOnly);
-            return machineRoot.Certificates.Find(X509FindType.FindByThumbprint, target.Thumbprint, false).Count > 0;
+            using var chain = new X509Chain();
+            chain.ChainPolicy.DisableCertificateDownloads = true;
+            chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck; // 本地自签根，无远端吊销服务
+            return chain.Build(target) && chain.ChainElements.Count == 1
+                && chain.ChainElements[0].Certificate.RawData.AsSpan().SequenceEqual(target.RawData);
         }
         catch
         {

@@ -13,6 +13,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: 安装 .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Render Windows WPF panels
+        run: dotnet run -c Release --project scripts/windows-preview/Preview.csproj
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-preview
+          path: windows-preview/*.png
+          if-no-files-found: error
+
       - name: 安装 Rust 工具链
         uses: dtolnay/rust-toolchain@stable
 
@@ -22,24 +36,20 @@ jobs:
           cd core
           cargo build --release
 
-      - name: 安装 .NET 8 SDK
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "8.0.x"
-
       - name: 发布原生 Windows WPF 测试版
         shell: bash
         run: |
-          dotnet publish windows/FigCN.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o dist-win/FigCN-Beta-win-x64
+          dotnet publish windows/FigCN.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o dist-win/FigCN-Beta-win-x64
           cp -f core/target/release/figcn-core.exe dist-win/FigCN-Beta-win-x64/figcn-core.exe
+          cp -R plugin-bridge dist-win/FigCN-Beta-win-x64/plugin-bridge
           test -f dist-win/FigCN-Beta-win-x64/figcn-core.exe
           ls -lh dist-win/FigCN-Beta-win-x64
           cd dist-win
-          powershell -Command "Compress-Archive -Path FigCN-Beta-win-x64\* -DestinationPath FigCN-Beta-2.0.0-win-x64.zip -Force"
+          powershell -Command "Compress-Archive -Path FigCN-Beta-win-x64\* -DestinationPath FigCN-win-x64.zip -Force"
 
       - name: 上传 Windows 测试版产物
         uses: actions/upload-artifact@v4
         with:
           name: FigCN-Windows-Beta-x64
-          path: dist-win/FigCN-Beta-2.0.0-win-x64.zip
+          path: dist-win/FigCN-win-x64.zip
           if-no-files-found: error

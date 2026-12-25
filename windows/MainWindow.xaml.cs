@@ -149,7 +149,7 @@ public partial class MainWindow : Window
         {
             Interval = TimeSpan.FromSeconds(3)
         };
-        _proxyWatchTimer.Tick += (_, _) => EvaluateProxyOwnership();
+        _proxyWatchTimer.Tick += (_, _) => { EvaluateProxyOwnership(); _ = PollHealthAsync(); };
         _feedbackTimer = new DispatcherTimer();
         _feedbackTimer.Tick += (_, _) =>
         {
@@ -162,7 +162,12 @@ public partial class MainWindow : Window
         };
         _updateCheckTimer.Tick += (_, _) => _ = CheckForUpdatesAsync(manual: false);
         _updateCheckTimer.Start();
+        MaxHeight = SystemParameters.WorkArea.Height;
         LoadConfig();
+        Preset.SelectedIndex = 0;
+        AboutVersion.Text = $"FigCN v{_currentVersion}";
+        CheckResult.Text = "Windows x64 · 测试版";
+        BridgeState.Text = BridgeFiles.IsReady(BridgeDirectory) ? "本地插件已就绪" : "首次使用请打开目录";
         LoadCachedSpeedSummary();
         UpdateFastDirectHint();
         RefreshBanners();
@@ -295,6 +300,7 @@ public partial class MainWindow : Window
         );
         try
         {
+            RefreshStatus();
             Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
             File.WriteAllText(ConfigPath, JsonSerializer.Serialize(_config));
         }
@@ -303,8 +309,8 @@ public partial class MainWindow : Window
 
     private void RefreshBanners()
     {
-        var trusted = CertAndCacheManager.IsCATrusted();
-        CertBanner.Visibility = trusted ? Visibility.Collapsed : Visibility.Visible;
+        var trusted = _trusted = CertAndCacheManager.IsCATrusted();
+        RefreshStatus();
         InstallCAButton.Content = trusted ? "重装证书" : "安装证书";
         BackupBanner.Visibility = SystemProxyManager.HasBackupFile && !_isRunning ? Visibility.Visible : Visibility.Collapsed;
         HijackBanner.Visibility = _isRunning && _proxyHijacked ? Visibility.Visible : Visibility.Collapsed;
@@ -447,6 +453,7 @@ public partial class MainWindow : Window
         HostInput.IsEnabled = !locked;
         PortInput.IsEnabled = !locked;
         PrimaryButton.IsEnabled = !_isBusy;
+        RefreshStatus();
         UpdateFastDirectHint();
     }
 
@@ -610,7 +617,7 @@ public partial class MainWindow : Window
         finally
         {
             _isTestingSpeed = false;
-            SpeedtestButton.Content = "测速";
+            SpeedtestButton.Content = "测速并优选节点";
             UpdateInputEnabledState();
         }
     }
@@ -696,6 +703,7 @@ public partial class MainWindow : Window
         SaveConfig();
         _isBusy = true;
         UpdateInputEnabledState();
+        ResetFailures();
         SetStatus("启动中…", "#E59400");
 
         var host = _config.ListenHost;
@@ -717,7 +725,7 @@ public partial class MainWindow : Window
                 _config.EnhancePluginSidebar,
                 _config.McpEnabled,
                 _config.McpPort is >= 1024 and <= 65535 ? _config.McpPort : 18456,
-                onLog: AppendLog,
+                onLog: HandleCoreLog,
                 onReady: () => Dispatcher.Invoke(() =>
                 {
                     try
@@ -728,9 +736,7 @@ public partial class MainWindow : Window
                         ClearHijackState(logRecovery: false);
                         _proxyWatchTimer.Start();
                         SetStatus("运行中", "#2ECC71");
-                        PrimaryButton.Content = "停止代理并恢复网络";
-                        PrimaryButton.Background = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#C0392B"));
-                        PrimaryButton.BorderBrush = PrimaryButton.Background;
+                        PrimaryButton.Content = "停止汉化服务";
                         AppendLog($"[系统代理] 已设置为 {host}:{port}。");
                         RefreshBanners();
                         UpdateInputEnabledState();
@@ -754,9 +760,7 @@ public partial class MainWindow : Window
                         _isBusy = false;
                         ClearHijackState(logRecovery: false);
                         SetStatus(code == 0 ? "未启动" : $"异常({code})", code == 0 ? "#888888" : "#E74C3C");
-                        PrimaryButton.Content = "启动汉化代理";
-                        PrimaryButton.Background = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#0A66C2"));
-                        PrimaryButton.BorderBrush = PrimaryButton.Background;
+                        PrimaryButton.Content = "开启汉化服务";
                         AppendLog($"[内核] 已退出，状态码: {code}");
                         UpdateInputEnabledState();
                     }
@@ -780,6 +784,7 @@ public partial class MainWindow : Window
         SetStatus("停止中…", "#E59400");
         _core.Stop();
         _isRunning = false;
+        ResetFailures();
         ClearHijackState(logRecovery: false);
 
         if (SystemProxyManager.HasBackupFile)
@@ -797,25 +802,26 @@ public partial class MainWindow : Window
 
         _isBusy = false;
         SetStatus("未启动", "#888888");
-        PrimaryButton.Content = "启动汉化代理";
-        PrimaryButton.Background = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#0A66C2"));
-        PrimaryButton.BorderBrush = PrimaryButton.Background;
+        PrimaryButton.Content = "开启汉化服务";
         RefreshBanners();
         UpdateInputEnabledState();
     }
 
     private async void OnInstallCAClick(object sender, RoutedEventArgs e)
     {
-        InstallCAButton.IsEnabled = false;
+        if (!InstallCAButton.IsEnabled) return;
+        QuickCert.IsEnabled = InstallCAButton.IsEnabled = false;
         InstallCAButton.Content = "安装中…";
         AppendLog("[证书] 正在准备并安装 FigCN 根证书...");
         try
         {
             var certPath = await CoreProcessManager.RunOneShotAsync("init-ca");
             var msg = CertAndCacheManager.InstallCA(certPath);
+            if (!CertAndCacheManager.IsCATrusted()) throw new InvalidOperationException("当前根证书未通过系统验证");
+            ResetFailures();
             AppendLog($"[证书] {msg}");
             RefreshBanners();
-            ShowFeedback(FeedbackTone.Success, "根证书已安装并受系统信任");
+            ShowFeedback(FeedbackTone.Success, "根证书已验证，请退出并重启 Figma");
         }
         catch (Exception ex)
         {
@@ -824,7 +830,7 @@ public partial class MainWindow : Window
         }
         finally
         {
-            InstallCAButton.IsEnabled = true;
+            QuickCert.IsEnabled = InstallCAButton.IsEnabled = true;
             RefreshBanners();
         }
     }
@@ -906,13 +912,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnToggleLogClick(object sender, RoutedEventArgs e)
-    {
-        var show = LogPanel.Visibility != Visibility.Visible;
-        LogPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        ToggleLogButton.Content = show ? "隐藏日志" : "查看日志";
-    }
-
     private void OnCopyLogsClick(object sender, RoutedEventArgs e)
     {
         var text = LogBox.Text.Trim();
@@ -943,7 +942,7 @@ public partial class MainWindow : Window
 
     private async void OnInstallUpdateClick(object sender, RoutedEventArgs e)
     {
-        if (_isInstallingUpdate) return;
+        if (_isInstallingUpdate || _isCheckingUpdate) return;
         if (string.IsNullOrWhiteSpace(_availablePackageUrl))
         {
             OpenUpdatePage();
@@ -951,6 +950,9 @@ public partial class MainWindow : Window
         }
 
         _isInstallingUpdate = true;
+        CheckUpdateButton.IsEnabled = DismissUpdate.IsEnabled = false;
+        UpdateProgress.Visibility = Visibility.Visible;
+        CheckResult.Text = $"正在下载 v{_availableUpdateVersion}…";
         InstallUpdateButton.IsEnabled = false;
         InstallUpdateButton.Content = "下载中…";
         AppendLog($"[更新] 开始自动下载 v{_availableUpdateVersion}（{_availablePackageUrl}）...");
@@ -973,6 +975,7 @@ public partial class MainWindow : Window
             }
 
             InstallUpdateButton.Content = "安装中…";
+            CheckResult.Text = "正在校验并安装更新…";
             ZipFile.ExtractToDirectory(zipPath, extractDir, overwriteFiles: true);
 
             var exeFile = Directory.GetFiles(extractDir, "FigCN.exe", SearchOption.AllDirectories).FirstOrDefault();
@@ -1013,6 +1016,9 @@ public partial class MainWindow : Window
         {
             try { Directory.Delete(tempDir, recursive: true); } catch { }
             _isInstallingUpdate = false;
+            CheckUpdateButton.IsEnabled = DismissUpdate.IsEnabled = true;
+            UpdateProgress.Visibility = Visibility.Collapsed;
+            CheckResult.Text = "自动更新失败，请手动下载";
             InstallUpdateButton.IsEnabled = true;
             InstallUpdateButton.Content = "立即更新";
             AppendLog($"[更新] 自动更新失败: {ex.Message}");
@@ -1037,24 +1043,28 @@ public partial class MainWindow : Window
             _config = _config with { IgnoredUpdateVersion = _availableUpdateVersion };
             SaveConfig();
         }
-        UpdateBanner.Visibility = Visibility.Collapsed;
+        QuickUpdate.Visibility = UpdateBanner.Visibility = Visibility.Collapsed;
+        CheckResult.Text = "已忽略此版本";
     }
 
     private async Task CheckForUpdatesAsync(bool manual)
     {
-        if (_isCheckingUpdate) return;
+        if (_isCheckingUpdate || _isInstallingUpdate) return;
         _isCheckingUpdate = true;
         CheckUpdateButton.Content = "检查中…";
-        CheckUpdateButton.IsEnabled = false;
+        CheckUpdateButton.IsEnabled = InstallUpdateButton.IsEnabled = false;
+        UpdateProgress.Visibility = Visibility.Visible;
         if (manual)
         {
+            CheckResult.Text = "正在检查新版本…";
             AppendLog($"[更新] 正在检查新版本（当前 v{_currentVersion}）...");
         }
 
         try
         {
             var (remoteVer, url, pkgUrl, notes) = await FetchLatestVersionAsync();
-            if (!string.IsNullOrEmpty(remoteVer) && IsVersionNewer(remoteVer, _currentVersion))
+            if (string.IsNullOrWhiteSpace(remoteVer)) throw new InvalidDataException("缺少版本号");
+            if (IsVersionNewer(remoteVer, _currentVersion))
             {
                 _availableUpdateVersion = remoteVer;
                 _availableUpdateUrl = string.IsNullOrWhiteSpace(url) ? "https://figcn.rainforest.org.cn/" : url!;
@@ -1073,19 +1083,19 @@ public partial class MainWindow : Window
                     {
                         UpdateNotesText.Visibility = Visibility.Collapsed;
                     }
-                    UpdateBanner.Visibility = Visibility.Visible;
-                }
-
-                if (manual)
-                {
-                    ShowFeedback(FeedbackTone.Info, $"发现新版本 v{remoteVer}，可点击顶部横幅前往下载");
+                    InstallUpdateButton.Content = string.IsNullOrWhiteSpace(pkgUrl) ? "前往下载" : "立即更新";
+                    ManualDownload.Visibility = string.IsNullOrWhiteSpace(pkgUrl) ? Visibility.Collapsed : Visibility.Visible;
+                    CheckResult.Text = "有可用更新";
+                    QuickUpdate.Content = $"发现新版 v{remoteVer} · 查看更新";
+                    QuickUpdate.Visibility = UpdateBanner.Visibility = Visibility.Visible;
                 }
             }
             else if (manual)
             {
-                UpdateBanner.Visibility = Visibility.Collapsed;
+                QuickUpdate.Visibility = UpdateBanner.Visibility = Visibility.Collapsed;
+                CheckResult.Text = "✓  当前已是最新版本";
                 AppendLog($"[更新] 当前已是最新版本（v{_currentVersion}）。");
-                ShowFeedback(FeedbackTone.Success, $"当前已是最新版本 v{_currentVersion}");
+
             }
         }
         catch (Exception ex)
@@ -1093,14 +1103,15 @@ public partial class MainWindow : Window
             if (manual)
             {
                 AppendLog($"[更新] 检查更新失败: {ex.Message}");
-                ShowFeedback(FeedbackTone.Error, "检查更新失败，请稍后重试");
+                CheckResult.Text = "检查更新失败，请稍后重试";
             }
         }
         finally
         {
             _isCheckingUpdate = false;
             CheckUpdateButton.Content = "检查更新";
-            CheckUpdateButton.IsEnabled = true;
+            CheckUpdateButton.IsEnabled = InstallUpdateButton.IsEnabled = true;
+            UpdateProgress.Visibility = Visibility.Collapsed;
         }
     }
 
@@ -1171,28 +1182,51 @@ public partial class MainWindow : Window
 
     private void OnCopyMcpConfigClick(object sender, RoutedEventArgs e)
     {
-        var port = _config.McpPort is >= 1024 and <= 65535 ? _config.McpPort : 18456;
-        var snippet = "{\n  \"mcpServers\": {\n    \"figcn\": {\n      \"type\": \"sse\",\n      \"url\": \"http://127.0.0.1:" + port + "/sse\"\n    }\n  }\n}";
         try
         {
-            System.Windows.Clipboard.SetText(snippet);
-            AppendLog($"[MCP] 已复制 SSE 配置到剪贴板 (http://127.0.0.1:{port}/sse，Streamable HTTP 为 /mcp)。");
+            System.Windows.Clipboard.SetText(Snippet.Text);
+            ShowFeedback(FeedbackTone.Success, "已复制到剪贴板");
+        }
+        catch (Exception ex) { ShowFeedback(FeedbackTone.Error, ex.Message); }
+    }
+
+    private static string BridgeDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".figcn", "plugin-bridge");
+
+    private async void OnSyncBridgeClick(object sender, RoutedEventArgs e)
+    {
+        SyncBridgeButton.IsEnabled = OpenBridgePluginButton.IsEnabled = false;
+        SyncBridgeButton.Content = "同步中…";
+        BridgeState.Text = "正在下载插件…";
+        try
+        {
+            await BridgeFiles.SyncAsync(UpdateHttp, BridgeDirectory, line => AppendLog("[MCP] " + line));
+            BridgeState.Text = "已同步最新版";
+            AppendLog("[MCP] 已校验并同步 FigCN Bridge");
+            ShowFeedback(FeedbackTone.Success, "插件已更新，请在 Figma 中重新运行");
         }
         catch (Exception ex)
         {
-            AppendLog($"[MCP] 复制配置失败：{ex.Message}");
+            AppendLog("[MCP] 远端插件同步失败：" + ex.Message);
+            if (BridgeFiles.IsReady(BridgeDirectory)) BridgeState.Text = "同步失败，保留现有插件";
+            else
+            {
+                try { EnsureFixedBridgePluginDir(); BridgeState.Text = "已恢复内置插件"; }
+                catch (Exception fallback) { BridgeState.Text = "请完整解压安装包"; AppendLog("[MCP] " + fallback.Message); }
+            }
+            ShowFeedback(FeedbackTone.Error, "在线同步失败，" + BridgeState.Text);
+        }
+        finally
+        {
+            SyncBridgeButton.Content = "更新插件";
+            SyncBridgeButton.IsEnabled = OpenBridgePluginButton.IsEnabled = true;
         }
     }
 
     private string EnsureFixedBridgePluginDir()
     {
-        var fixedDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            ".figcn",
-            "plugin-bridge"
-        );
-        Directory.CreateDirectory(fixedDir);
-
+        var fixedDir = BridgeDirectory;
+        if (BridgeFiles.IsReady(fixedDir)) return fixedDir;
         var procDir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
         var candidates = new[]
         {
@@ -1204,10 +1238,6 @@ public partial class MainWindow : Window
         if (srcDir != null)
         {
             BridgeFiles.Install(srcDir, fixedDir);
-        }
-        else if (BridgeFiles.IsReady(fixedDir))
-        {
-            AppendLog("[MCP] 内置插件不完整，保留已验证的本地插件。");
         }
         else
         {
@@ -1223,6 +1253,7 @@ public partial class MainWindow : Window
             var dir = EnsureFixedBridgePluginDir();
             var manifest = Path.Combine(dir, "manifest.json");
             Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{manifest}\"") { UseShellExecute = true });
+            BridgeState.Text = "本地插件已就绪";
             AppendLog($"[MCP] 已校验并定位插件：{manifest}");
         }
         catch (Exception ex)

@@ -26,3 +26,6 @@ Desktop.ini
 
 # 推广与运营素材（本地保留，不提交进代码库）
 marketing/
+
+scripts/windows-preview/bin/
+scripts/windows-preview/obj/
