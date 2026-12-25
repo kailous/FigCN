@@ -420,22 +420,6 @@
     @media (max-width: 370px) {
       .kpi-grid, .kpi-grid-sub { grid-template-columns:1fr; }
     }
-    .stats-disclosure {
-      margin-bottom: 16px;
-      padding: 15px 20px;
-      border: 1px solid #38bdf83d;
-      border-left: 3px solid #38bdf8;
-      border-radius: 12px;
-      background: #38bdf80a;
-      color: #cbd5e1;
-      font-size: 13px;
-      line-height: 1.75;
-      overflow-wrap: anywhere;
-    }
-    .stats-disclosure h2 { color: #bae6fd; font-size: 16px; margin-bottom: 4px; }
-    @media (max-width: 760px) {
-      .stats-disclosure { padding: 12px 14px; margin-bottom: 10px; }
-    }
   </style>
 </head>
 <body>
@@ -468,11 +452,6 @@
         <button type="button" class="btn btn-white" id="refreshBtn">刷新快照</button>
       </div>
     </div>
-
-    <aside class="stats-disclosure" aria-labelledby="disclosure-title">
-      <h2 id="disclosure-title">数据来源与隐私说明</h2>
-      <p>数据来自 GitHub、FigCN 官网、社区和增强规则请求。本页仅展示汇总数据，不追踪个人行为，也不读取你的 Figma 文件。</p>
-    </aside>
 
     <div class="notice-bar" id="noticeBar" hidden></div>
 
