@@ -984,24 +984,9 @@ final class AppState: ObservableObject {
         appendLog("[MCP] 正在从 GitHub 仓库同步最新 FigCN Bridge 插件到 \(dest.path)…")
 
         Task {
-            let base = "https://raw.githubusercontent.com/kailous/FigCN/main/plugin-bridge/"
-            var files: [String: Data] = [:]
-            for name in BridgeFiles.required + BridgeFiles.icons {
-                guard let url = URL(string: base + name) else { continue }
-                var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-                req.setValue("FigCN-Updater", forHTTPHeaderField: "User-Agent")
-                do {
-                    let (data, resp) = try await URLSession.shared.data(for: req)
-                    if let http = resp as? HTTPURLResponse, http.statusCode == 200, !data.isEmpty {
-                        files[name] = data
-                    }
-                } catch {
-                    appendLog("[MCP] 下载 \(name) 失败：\(error.localizedDescription)")
-                }
-            }
-
-            isUpdatingBridgePlugin = false
+            defer { isUpdatingBridgePlugin = false }
             do {
+                let files = try await BridgeFiles.download { appendLog("[MCP] " + $0) }
                 try BridgeFiles.install(files, to: dest)
                 appendLog("[MCP] 已校验并同步 Bridge 到 \(dest.path)")
                 showFeedback(.success, "FigCN Bridge 已同步到最新版（免重新导入）")

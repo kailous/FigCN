@@ -30,6 +30,8 @@ print("Swift Bridge sync passed")
 SWIFT
 swiftc macos/Sources/FigCN/BridgeFiles.swift "$work/main.swift" -o "$work/check"
 "$work/check" "$work/mac"
+swiftc macos/Sources/FigCN/BridgeFiles.swift macos/Tests/BridgeDownload.swift -o "$work/download"
+"$work/download"
 cp windows/Services/BridgeFiles.cs "$work/"
 cat > "$work/check.csproj" <<'XML'
 <Project Sdk="Microsoft.NET.Sdk">
