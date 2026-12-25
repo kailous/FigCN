@@ -64,6 +64,35 @@ try { BridgeFiles.Install(src,dst); throw new Exception("Expected write failure"
 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
 if (File.ReadAllText(Path.Combine(dst,"code.js")) != File.ReadAllText("plugin-bridge/code.js"))
     throw new Exception("Rollback failed");
-Console.WriteLine("C# Bridge sync passed");
+Directory.Delete(ui);
+var mock = new BridgeHandler();
+using var client = new HttpClient(mock);
+var messages = new List<string>();
+await BridgeFiles.SyncAsync(client, dst, messages.Add);
+if (!BridgeFiles.IsReady(dst) || !messages.Any(m => m.Contains("manifest.json") && m.Contains("503"))
+    || !messages.Any(m => m.Contains("code.js") && m.Contains("GitHub API")))
+    throw new Exception("Fallback failed");
+mock.Offline = true;
+try { await BridgeFiles.SyncAsync(client, dst, messages.Add); throw new Exception("Bad manifest accepted"); }
+catch (InvalidDataException ex) when (ex.Message.Contains("manifest.json")) { }
+if (!BridgeFiles.IsReady(dst)) throw new Exception("Lost previous plugin");
+Console.WriteLine("C# Bridge sync and fallback passed");
+
+class BridgeHandler : HttpMessageHandler
+{
+    internal bool Offline;
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken token)
+    {
+        var api = req.RequestUri!.Host == "api.github.com";
+        var name = Path.GetFileName(req.RequestUri.AbsolutePath);
+        if (api && !req.Headers.Accept.Any(a => a.MediaType == "application/vnd.github.raw+json"))
+            throw new Exception("Wrong API format");
+        if (name == "manifest.json" && (!api || Offline))
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable));
+        var bytes = !api && name == "code.js" ? "<html>error</html>"u8.ToArray()
+            : File.ReadAllBytes(Path.Combine("plugin-bridge", name));
+        return Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent(bytes) });
+    }
+}
 CS
 dotnet run --project "$work/check.csproj" -- "$work/src" "$work/win"

@@ -10,9 +10,7 @@ class Preview
     [STAThread]
     static void Main()
     {
-        Application.ResourceAssembly = typeof(MainWindow).Assembly;
-        var app = new App();
-        app.InitializeComponent();
+        var app = new Application();
         var window = new MainWindow();
         var root = (FrameworkElement)window.Content;
         var output = Directory.CreateDirectory("windows-preview").FullName;
