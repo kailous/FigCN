@@ -1,3 +1,4 @@
+import { isStatsAdmin } from "../stats-auth.js";
 import { neon } from "@neondatabase/serverless";
 
 const REPO = "kailous/FigCN";
@@ -233,6 +234,15 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method Not Allowed" });
   }
 
+  const auth = req.headers.authorization;
+  const cron = req.method === "GET" && req.query?.cron === "1" &&
+    (process.env.CRON_SECRET ? auth === "Bearer " + process.env.CRON_SECRET :
+      req.headers["user-agent"] === "vercel-cron/1.0");
+  if (!cron && !isStatsAdmin(auth, process.env.ADMIN_TOKEN)) {
+    res.setHeader("WWW-Authenticate", 'Basic realm="FigCN Stats", charset="UTF-8"');
+    return res.status(401).json({ error: "Private" });
+  }
+
   const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   if (!dbUrl) {
     return res.status(503).json({ error: "数据库未配置" });
@@ -303,6 +313,9 @@ export default async function handler(req, res) {
         // Optional release breakdown
       }
     }
+
+    // Even a spoofed scheduler request must never return dashboard data.
+    if (cron) return res.status(liveError ? 503 : 204).end();
 
     const [rows, community, site, rulePulls] = await Promise.all([
       sql`

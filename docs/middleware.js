@@ -1,7 +1,8 @@
+import { isStatsAdmin } from "./stats-auth.js";
 import { next, waitUntil } from "@vercel/functions";
 import { neon } from "@neondatabase/serverless";
 
-export const config = { matcher: "/enhance-rules.json" };
+export const config = { matcher: ["/enhance-rules.json", "/stats.html", "/stats"] };
 
 async function countPull(url) {
   const sql = neon(url);
@@ -27,6 +28,15 @@ async function countPull(url) {
 }
 
 export default function middleware(request) {
+  if (new URL(request.url).pathname !== "/enhance-rules.json") {
+    if (!isStatsAdmin(request.headers.get("authorization"), process.env.ADMIN_TOKEN)) {
+      return new Response("Private", { status: 401, headers: {
+        "WWW-Authenticate": 'Basic realm="FigCN Stats", charset="UTF-8"',
+        "Cache-Control": "private, no-store"
+      } });
+    }
+    return next();
+  }
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   if (url && request.method === "GET" &&
       new URL(request.url).pathname === "/enhance-rules.json" &&
