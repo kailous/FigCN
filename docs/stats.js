@@ -58,10 +58,10 @@
   }
 
   function renderLineOrBarSvg(container, points, opts) {
-    const W = opts.width || 640;
-    const H = opts.height || 245;
+    const W = container.clientWidth || 640;
+    const H = opts.count ? 164 : 245;
     const padL = 44;
-    const padR = 20;
+    const padR = 26;
     const padT = 22;
     const padB = 34;
     const plotW = W - padL - padR;
@@ -81,7 +81,7 @@
       points.length === 1 ? padL + plotW / 2 : padL + (i / (points.length - 1)) * plotW;
     const yOf = (v) => padT + plotH - ((v - minV) / span) * plotH;
 
-    const gridCount = 4;
+    const gridCount = Math.min(4, span);
     let gridSvg = "";
     for (let g = 0; g <= gridCount; g++) {
       const y = padT + (g / gridCount) * plotH;
@@ -90,10 +90,10 @@
       gridSvg += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="11">${val}</text>`;
     }
 
-    const step = Math.max(1, Math.ceil(points.length / 7));
+    const step = Math.max(1, Math.ceil(points.length / Math.max(2, Math.floor(plotW / 56))));
     let xLabelsSvg = "";
     points.forEach((p, i) => {
-      if (i % step === 0 || i === points.length - 1) {
+      if (i === points.length - 1 || (i % step === 0 && i + step <= points.length - 1)) {
         const x = xOf(i);
         const label = p.label.slice(5);
         xLabelsSvg += `<text x="${x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="#94a3b8" font-size="11">${label}</text>`;
@@ -105,13 +105,13 @@
     let bodySvg = "";
 
     if (opts.type === "bar") {
-      const barW = Math.min(36, Math.max(8, (plotW / Math.max(points.length, 1)) * 0.52));
+      const barW = Math.min(36, Math.max(1, (plotW / Math.max(points.length, 1)) * 0.52));
       points.forEach((p, i) => {
         const x = xOf(i) - barW / 2;
         const y = yOf(p.value);
         const bh = Math.max(2, padT + plotH - y);
         bodySvg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="5" fill="${color}" fill-opacity="0.85"><title>${p.label}: ${opts.count ? "" : "+"}${p.value}</title></rect>`;
-        bodySvg += `<text x="${xOf(i).toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="11">${opts.count ? p.value : p.value > 0 ? `+${p.value}` : "0"}</text>`;
+        if (plotW / points.length >= 36) bodySvg += `<text x="${xOf(i).toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="11">${opts.count ? p.value : p.value > 0 ? `+${p.value}` : "0"}</text>`;
       });
     } else {
       const coords = points.map((p, i) => `${xOf(i).toFixed(1)},${yOf(p.value).toFixed(1)}`);
@@ -124,7 +124,7 @@
         const cx = xOf(i).toFixed(1);
         const cy = yOf(p.value).toFixed(1);
         bodySvg += `<circle cx="${cx}" cy="${cy}" r="4" fill="#0b0f19" stroke="${color}" stroke-width="2.2"><title>${p.label}: ${p.value}</title></circle>`;
-        if (points.length <= 14 || i === points.length - 1 || i === 0) {
+        if (plotW / points.length >= 40 || i === points.length - 1 || i === 0) {
           bodySvg += `<text x="${cx}" y="${(yOf(p.value) - 10).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="11">${p.value}</text>`;
         }
       });
@@ -134,10 +134,10 @@
   }
 
   function renderDualSplitChart(container, daily) {
-    const W = 640;
+    const W = container.clientWidth || 640;
     const H = 245;
     const padL = 44;
-    const padR = 20;
+    const padR = 26;
     const padT = 26;
     const padB = 34;
     const plotW = W - padL - padR;
@@ -161,10 +161,10 @@
       gridSvg += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="11">${val}</text>`;
     }
 
-    const step = Math.max(1, Math.ceil(daily.length / 7));
+    const step = Math.max(1, Math.ceil(daily.length / Math.max(2, Math.floor(plotW / 56))));
     let xLabelsSvg = "";
     daily.forEach((d, i) => {
-      if (i % step === 0 || i === daily.length - 1) {
+      if (i === daily.length - 1 || (i % step === 0 && i + step <= daily.length - 1)) {
         xLabelsSvg += `<text x="${xOf(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="#94a3b8" font-size="11">${d.day.slice(5)}</text>`;
       }
     });
@@ -215,14 +215,18 @@
     const summary = document.getElementById("pullSummary");
     const chart = document.getElementById("pullChart");
     if (!rows?.length) {
-      summary.textContent = "";
-      chart.textContent = rows ? "等待首次规则拉取" : "拉取统计暂不可用";
+      chart.replaceChildren();
+      summary.textContent = rows ? "等待首次规则拉取" : "拉取统计暂不可用";
       return;
     }
     const today = rows.at(-1).pulls;
     const yesterday = rows.at(-2)?.pulls;
     summary.textContent = `今日 ${today.toLocaleString()} 次` +
       (yesterday == null ? "" : ` · 昨日 ${yesterday.toLocaleString()} 次`);
+    if (rows.length === 1) {
+      chart.replaceChildren();
+      return;
+    }
     renderLineOrBarSvg(chart, rows.map(r => ({ label: r.day, value: r.pulls })), {
       type: "bar", color: "#34d399", aria: "每日增强规则请求次数", count: true
     });
@@ -449,7 +453,7 @@
 
   async function loadStats(forceRefresh) {
     refreshBtn.disabled = true;
-    refreshBtn.textContent = "⏳ 正在拉取…";
+    refreshBtn.textContent = "刷新中…";
     noticeBar.hidden = true;
 
     try {
@@ -481,7 +485,7 @@
           ? Math.round((latest.macosDownloads / latest.totalDownloads) * 100)
           : 50;
         const winPct = 100 - macPct;
-        kpiSplit.textContent = `macOS ${macPct}% / Win ${winPct}%`;
+        kpiSplit.textContent = `${macPct}% / ${winPct}%`;
         barMac.style.width = `${macPct}%`;
         barWin.style.width = `${winPct}%`;
 
@@ -509,7 +513,7 @@
       noticeBar.hidden = false;
     } finally {
       refreshBtn.disabled = false;
-      refreshBtn.textContent = "🔄 立即刷新快照";
+      refreshBtn.textContent = "刷新快照";
     }
   }
 
@@ -524,5 +528,11 @@
 
   refreshBtn.addEventListener("click", () => loadStats(true));
   exportBtn?.addEventListener("click", exportReport);
+  new ResizeObserver(() => {
+    if (!cachedData) return;
+    renderDownloadChart();
+    renderStarChart();
+    renderRulePulls(cachedData.rulePulls);
+  }).observe(document.querySelector(".stats-shell"));
   loadStats(false);
 })();
