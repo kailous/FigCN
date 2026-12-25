@@ -77,8 +77,11 @@
     const minV = opts.type === "bar" ? 0 : Math.max(0, Math.floor(Math.min(...vals) * 0.92));
     const span = Math.max(1, maxV - minV);
 
-    const xOf = (i) =>
-      points.length === 1 ? padL + plotW / 2 : padL + (i / (points.length - 1)) * plotW;
+    const slotW = plotW / points.length;
+    const xOf = (i) => {
+      if (opts.type === "bar") return padL + (i + 0.5) * slotW;
+      return points.length === 1 ? padL + plotW / 2 : padL + (i / (points.length - 1)) * plotW;
+    };
     const yOf = (v) => padT + plotH - ((v - minV) / span) * plotH;
 
     const gridCount = Math.min(4, span);
@@ -105,13 +108,13 @@
     let bodySvg = "";
 
     if (opts.type === "bar") {
-      const barW = Math.min(36, Math.max(1, (plotW / Math.max(points.length, 1)) * 0.52));
+      const barW = Math.min(36, Math.max(1, slotW * 0.52));
       points.forEach((p, i) => {
         const x = xOf(i) - barW / 2;
         const y = yOf(p.value);
         const bh = Math.max(2, padT + plotH - y);
         bodySvg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="5" fill="${color}" fill-opacity="0.85"><title>${p.label}: ${opts.count ? "" : "+"}${p.value}</title></rect>`;
-        if (plotW / points.length >= 36) bodySvg += `<text x="${xOf(i).toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="11">${opts.count ? p.value : p.value > 0 ? `+${p.value}` : "0"}</text>`;
+        if (slotW >= 36) bodySvg += `<text x="${xOf(i).toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="11">${opts.count ? p.value : p.value > 0 ? `+${p.value}` : "0"}</text>`;
       });
     } else {
       const coords = points.map((p, i) => `${xOf(i).toFixed(1)},${yOf(p.value).toFixed(1)}`);
