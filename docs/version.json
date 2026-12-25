@@ -1,8 +1,8 @@
 {
-  "version": "4.1.2",
+  "version": "4.1.3",
   "download_url": "https://figcn.rainforest.org.cn/",
-  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.1.2",
-  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.2/FigCN-mac-arm64.zip",
-  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.2/FigCN-win-x64.zip",
-  "notes": "修复上下文菜单和固定工具栏中「创建多个组件」点击无效的问题。优化字体收藏星标的对齐和点击区域，统一收藏栏与字体列表的图标。页面加载完成后立即显示插件侧边栏，随后补齐插件图标，减少启动时对编辑器的干扰。增加页面和资源加载失败日志，便于排查打开文件或刷新时的偶发报错。"
+  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.1.3",
+  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.3/FigCN-mac-arm64.zip",
+  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.3/FigCN-win-x64.zip",
+  "notes": "同步 Bridge 插件时校验三个必需文件。macOS 修复同名根证书误判，增加证书异常提示，并支持在设置页直接查看和安装更新。"
 }
