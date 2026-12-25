@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Figma 中文字体显示英文怎么办？中文字体气泡提示与收藏方案 — FigCN</title>
-  <meta name="description" content="在 Figma 字体列表里全是 PingFang SC、Source Han Sans 等英文拼音名字找不到中文字体？FigCN 在官方原版桌面端提供中文字体悬浮中文气泡提示与常用字体收藏功能，免费开源支持 macOS 与 Windows。" />
+  <title>中文字体清单与拖放识别 · FigCN</title>
+  <meta name="description" content="查询 FigCN 字体清单，拖入字体识别中英文家族名，查看待审核和已收录字体。" />
   <meta name="keywords" content="Figma 中文字体显示英文,Figma 中文字体,Figma 字体中文名,Figma 字体收藏,Figma 中文搜插件,FigCN" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
@@ -24,8 +24,8 @@
   <meta property="og:site_name" content="FigCN" />
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/figma-chinese-fonts.html" />
-  <meta property="og:title" content="Figma 中文字体显示英文怎么办？悬浮中文气泡与字体收藏指南" />
-  <meta property="og:description" content="不改官方 Figma 客户端，在 macOS / Windows 桌面端直接获得中文字体悬浮中文名提示、常用字体收藏与中文搜插件体验。" />
+  <meta property="og:title" content="中文字体清单与拖放识别 · FigCN" />
+  <meta property="og:description" content="查询 FigCN 字体清单，拖入字体识别中英文家族名，查看待审核和已收录字体。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
   <link rel="stylesheet" href="./style.css" />
@@ -38,12 +38,12 @@
         "@type": "BreadcrumbList",
         "itemListElement": [
           { "@type": "ListItem", "position": 1, "name": "FigCN 首页", "item": "https://figcn.rainforest.org.cn/" },
-          { "@type": "ListItem", "position": 2, "name": "Figma 中文字体显示与收藏指南", "item": "https://figcn.rainforest.org.cn/figma-chinese-fonts.html" }
+          { "@type": "ListItem", "position": 2, "name": "中文字体清单", "item": "https://figcn.rainforest.org.cn/figma-chinese-fonts.html" }
         ]
       },
       {
         "@type": "Article",
-        "headline": "Figma 中文字体显示英文怎么办？中文字体气泡提示与收藏方案",
+        "headline": "中文字体清单与拖放识别",
         "description": "解释 Figma 字体列表默认显示英文 PostScript 名称的原因，并介绍如何在官方桌面端开启中文字体悬浮气泡、字体收藏与中文搜插件。",
         "url": "https://figcn.rainforest.org.cn/figma-chinese-fonts.html",
         "inLanguage": "zh-CN",
@@ -77,38 +77,7 @@
   }
   </script>
 
-  <style>
-    .guide-wrap { max-width: 820px; margin: 0 auto; padding: 56px 0 96px; }
-    .doc-breadcrumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 16px; }
-    .doc-breadcrumb a { color: var(--muted); text-decoration: none; }
-    .doc-breadcrumb a:hover { color: var(--text); }
-    .guide-hero { padding-bottom: 28px; border-bottom: 1px solid var(--border); margin-bottom: 36px; }
-    .guide-hero h1 { font-size: clamp(26px, 4vw, 38px); line-height: 1.24; letter-spacing: -0.025em; margin-bottom: 14px; }
-    .guide-hero p { color: var(--muted); font-size: 15.5px; line-height: 1.75; }
-    .guide-section { margin-bottom: 40px; }
-    .guide-section h2 { font-size: 22px; margin-bottom: 14px; }
-    .guide-section p, .guide-section li { color: #c7cbd4; font-size: 15px; line-height: 1.8; }
-    .guide-section ul { padding-left: 20px; margin: 10px 0 14px; }
-    .guide-section li { margin-bottom: 8px; }
-    .guide-section strong { color: var(--text); }
-    .guide-section code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,0.07); color: #e5e7eb; }
-    .guide-cta { margin-top: 44px; padding: 26px; border-radius: 18px; border: 1px solid rgba(52,211,153,0.35); background: rgba(52,211,153,0.045); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
-    .guide-cta h3 { margin: 0 0 6px; font-size: 18px; }
-    .guide-cta p { margin: 0; color: var(--muted); font-size: 14px; }
-    .guide-cta-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-    .related-links { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border); font-size: 14px; color: var(--muted); }
-    .related-links a { margin-right: 16px; }
-    #contribute {scroll-margin-top:100px}
-    #contribute button, .font-row input {padding:10px 14px;border-radius:9px;border:1px solid #ffffff30;background:#ffffff0b;color:inherit;font:inherit}
-    #contribute button {cursor:pointer}
-    #contribute button:hover, #contribute #drop.over {background:#798aff25;border-color:#94a3ff}
-    #contribute #drop {width:100%;padding:30px 12px;border:1px dashed #828bc0;margin:16px 0 8px}
-    #drop small {display:block;margin-top:7px;color:#adb4c7}
-    .font-row {display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;overflow-wrap:anywhere}
-    .font-row input {min-width:0;flex:1 1 200px}
-    #contribute .submit {background:#d8ddff;color:#171a30}
-    .font-row output {width:100%;color:#bac4ff}
-  </style>
+  <link rel="stylesheet" href="./font-catalog.css">
 </head>
 <body>
   <header>
@@ -116,7 +85,8 @@
       <a href="./" class="brand"><img src="./icon.svg" alt="FigCN Logo" /><span>FigCN</span></a>
       <nav class="nav-links" aria-label="主导航">
         <a href="./#features">核心特性</a>
-        <a href="./compare.html">方案对比</a>
+        <a href="./figma-chinese-fonts.html" aria-current="page">字体清单</a>
+        <a href="./community.html">社区论坛</a>
         <a href="./help.html">使用帮助</a>
         <a href="./changelog.html">更新日志</a>
         <a href="https://github.com/kailous/FigCN" target="_blank" rel="noopener noreferrer">GitHub</a>
@@ -124,77 +94,41 @@
     </div>
   </header>
 
-  <main class="container">
-    <article class="guide-wrap">
-      <div class="doc-breadcrumb">
-        <a href="./">首页</a><span aria-hidden="true">/</span><span>Figma 中文字体显示与收藏指南</span>
+  <main class="container" id="contribute">
+    <section class="specimen">
+      <div class="intro">
+        <svg viewBox="0 0 320 100" aria-hidden="true">
+          <path d="M0 11H318M0 81H318M12 1V96M112 1V96M212 1V96" stroke="currentColor" opacity=".25"/>
+          <text x="12" y="80" font-family="Songti SC, SimSun, serif" font-size="84">字</text>
+          <text x="108" y="81" font-family="Georgia,serif" font-size="105" font-style="italic">Aa</text>
+          <path d="M238 81Q238 11 306 11M238 81V11H306" fill="none" stroke="#5944cb" stroke-width="2"/>
+          <g fill="white" stroke="#5944cb" stroke-width="2"><rect x="234" y="77" width="8" height="8"/><rect x="302" y="7" width="8" height="8"/><circle cx="238" cy="11" r="4"/></g>
+        </svg>
+        <h1>中文字体清单</h1>
+        <p>在 Figma 里搜不到中文名？提交字体名称，审核通过后，大家都能用中文或拼音找到它。</p>
       </div>
-
-      <div class="guide-hero">
-        <h1>Figma 中文字体显示英文怎么办？官方桌面端中文字体气泡与收藏方案</h1>
-        <p>在 Figma 里选字体时，满屏的 <code>PingFang SC</code>、<code>Source Han Sans CN</code>、<code>Alibaba PuHuiTi</code>、<code>HYQiHei</code> 经常让人眼花缭乱。如果你主力使用官方桌面客户端，不想为了字体列表切回网页版，可以试试 FigCN 的轻量字体增强。</p>
-      </div>
-
-      <section class="guide-section" id="contribute">
-        <h2>把缺少的字体加入中文搜索</h2>
-        <p>在本机识别字体，核对后只提交中英文家族名。审核通过后，FigCN 下次更新清单时就能搜到。</p>
-        <input hidden type="file" id="files" accept=".ttf,.otf,.ttc,.otc" multiple>
-        <button id="drop">拖入字体文件，或点击选择
-          <small>TTF · OTF · TTC · OTC　每个文件最多 64 MB，原文件不会上传</small>
-        </button>
-        <div id="results" aria-live="polite"></div>
-        <div id="review" hidden><h3>待审核字体</h3></div>
-      </section>
-      <script type="module" src="./contribute.js"></script>
-      <section class="guide-section">
-        <h2>常见中文字体在 Figma 里的英文名对照</h2>
-        <div class="compare-table-wrap">
-          <table class="compare-table">
-            <thead>
-              <tr>
-                <th>常见中文名</th>
-                <th>Figma 默认显示的英文名</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr><td><strong>苹方（macOS 默认）</strong></td><td>PingFang SC</td></tr>
-              <tr><td><strong>思源黑体 / 思源宋体</strong></td><td>Source Han Sans CN / Source Han Serif CN</td></tr>
-              <tr><td><strong>阿里巴巴普惠体</strong></td><td>Alibaba PuHuiTi</td></tr>
-              <tr><td><strong>微软雅黑</strong></td><td>Microsoft YaHei</td></tr>
-              <tr><td><strong>鸿蒙黑体 / 小米兰亭</strong></td><td>HarmonyOS Sans SC / MiSans</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="guide-section">
-        <h2>如何用中文或拼音找字体？</h2>
-        <p>不同于只能用于网页端的浏览器插件（如 FigmaEX 等），<strong>FigCN</strong> 运行在本地选择性代理层，直接作用于 <strong>macOS / Windows 官方原版桌面客户端</strong> 与网页版：</p>
-        <ul>
-          <li><strong>悬浮中文气泡提示</strong>：在字体下拉列表中鼠标悬停到英文字体名上，立即弹出对应的中文名称气泡，不破坏原本的字体列表渲染性能。</li>
-          <li><strong>常用字体一键收藏</strong>：把团队规范里最常用的几款中文字体收藏置顶，再也不用每次滚动长列表翻找。</li>
-          <li><strong>中文或拼音搜索</strong>：输入「思源」或 pingfang，按 ↑ ↓ 选择候选字体，回车确认。找不到字体时，先确认它在 Figma 中可用。<a class="inline-link" href="./#shortcuts">试用搜索示例 →</a></li>
-        </ul>
-      </section>
-
-      <div class="guide-cta">
-        <div>
-          <h3>零修改官方客户端，一站开启全中文界面与字体增强</h3>
-          <p>开源免费、解压后 10 MB 以内，适配 macOS 13 及以上（Apple Silicon）或 Windows 10/11 x64（测试版）。</p>
-        </div>
-        <div class="guide-cta-actions">
-          <a class="btn btn-white" href="./">下载最新版 FigCN</a>
-          <a class="btn btn-ghost" href="./help.html">三步上手教程 →</a>
-        </div>
-      </div>
-
-      <div class="related-links">
-        相关指南：
-        <a class="inline-link" href="./figma-slow-fix.html">Figma 国内打开很慢怎么办？</a>
-        <a class="inline-link" href="./figma-version-outdated.html">Figma 汉化版提示「版本太低」怎么办？</a>
-        <a class="inline-link" href="./compare.html">三种 Figma 汉化方案客观对比</a>
-      </div>
-    </article>
+      <input hidden type="file" id="files" accept=".ttf,.otf,.ttc,.otc" multiple>
+      <button id="drop">
+        <svg viewBox="0 0 32 32" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21V4m-7 7 7-7 7 7M4 20v5q0 3 3 3h18q3 0 3-3v-5"/></svg>
+        <strong>拖入字体文件，自动识别</strong>
+        <small>TTF · OTF · TTC · OTC　单个文件 ≤ 64 MB</small>
+        <span>选择字体文件</span>
+        <small>仅在本机识别，提交后公开字体名称</small>
+      </button>
+    </section>
+    <div id="results" aria-live="polite"></div>
+    <div class="tools">
+      <label><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <input type="search" id="search" aria-label="搜索全部字体" placeholder="搜索中文名、英文名或拼音"></label>
+      <button id="refresh">刷新清单</button>
+    </div>
+    <p id="notice" role="status">正在读取字体清单…</p>
+    <section id="pending"><h2>待审核 <span></span></h2><div class="entries"></div></section>
+    <section id="approved"><h2>已收录 <span></span></h2><div class="entries"></div></section>
+    <script type="module" src="./contribute.js?v=2"></script>
+    <details><summary>如何在 Figma 中查找和收藏中文字体？</summary>
+      <p>用 FigCN 启动 Figma，打开字体选择器，输入中文名或拼音，例如「思源」或「pingfang」。悬停查看中文名，点击星标收藏。清单只提供名称对照，使用前请先安装对应字体。</p>
+    </details>
   </main>
 
   <footer class="container">

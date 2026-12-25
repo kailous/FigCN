@@ -17,6 +17,15 @@ export function mergeRules(rows) {
   return rules;
 }
 
+export function publicCatalog(rows) {
+  const pending = rows.filter(row => !row.approved).map(({id,en,zh,py}) => ({id,en,zh,py}));
+  const {fonts} = mergeRules(rows.filter(row => row.approved));
+  const approved = Object.entries(fonts.aliases).map(([en,zh]) => ({
+    en, zh, py: fonts.pinyin[en] || ""
+  }));
+  return {pending, approved};
+}
+
 export default async function handler(req, res) {
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   if (req.method === "GET" && req.query.rules === "1") {
@@ -32,6 +41,15 @@ export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const fail = (code, error) => res.status(code).json({error});
   if (!url) return fail(503, "字体库未配置");
+  if (req.method === "GET" && req.query.catalog === "1") {
+    try {
+      const sql = neon(url);
+      return res.json(publicCatalog(await sql`SELECT id,en,zh,py,approved FROM figcn_fonts ORDER BY id DESC`));
+    } catch (error) {
+      if (error.code === "42P01") return res.json(publicCatalog([]));
+      return fail(503, "清单加载失败，请稍后重试");
+    }
+  }
   if (req.method !== "POST") return fail(405, "仅支持 POST");
   const { action, en, zh, id } = req.body || {};
   if (action !== "submit") {

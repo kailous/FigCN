@@ -1,0 +1,68 @@
+#contribute {scroll-margin-top:82px;padding-block:32px 70px}
+.nav-links [aria-current]{color:white}
+.specimen {display:grid;grid-template-columns:1.15fr 1fr;align-items:center;gap:36px;padding:36px 40px;color:#181635;border-radius:24px;background:linear-gradient(115deg,#dedaff 15%,#c2b9ff 59%,#a8d7ff)}
+.intro svg {width:min(90%,320px);display:block}
+.intro h1 {font-size:clamp(34px,4vw,52px);line-height:1.16;letter-spacing:-.04em;margin:16px 0 12px}
+.intro p {max-width:27em;font-size:15px;line-height:1.8;color:#423d64}
+main button,main input {font:inherit;color:inherit;background:none;border:0}
+main button {cursor:pointer}
+main button:disabled {opacity:.5;cursor:wait}
+#drop {display:flex;flex-direction:column;align-items:center;justify-content:center;padding:26px 8px;background:#ffffff80;border:1.5px dashed #6253a5;border-radius:16px;transition:background .2s}
+#drop>* {pointer-events:none}
+#drop:hover,#drop.over {background:#ffffffe0}
+#drop svg {color:#5944cb}
+#drop strong {font-size:19px;margin:10px 0 3px}
+#drop span {padding:9px 24px;border-radius:10px;background:#251e4c;color:white;margin:18px 0 10px;font-size:14px;font-weight:600}
+#drop small {color:#514c70;font-size:12px}
+.tools,.tools label,.font-row {display:flex;align-items:center;gap:12px}
+.tools {margin-top:30px}
+.tools label,.font-row input,.tools button,td button,.font-row button {padding:10px 15px;border-radius:10px;border:1px solid var(--border-strong);background:var(--surface);font-size:14px}
+.tools label,.font-row input {flex:1;min-width:0}
+.tools label {color:var(--muted)}
+.tools input {min-width:0;flex:1;outline:none;color:white}
+.tools label:focus-within,main button:focus-visible {outline:2px solid #afa4ff}
+.tools button:hover,td button:hover {background:#ffffff15}
+.font-row {margin-top:14px;flex-wrap:wrap}
+.font-row button {background:#ccc4ff;color:#181635}
+.font-row output {font-size:13px;color:#ccc4ff}
+#notice:not(:empty),#results>p {color:#ffc57a;margin-top:14px}
+#pending,#approved {padding:0;margin-top:32px;scroll-margin-top:80px}
+main h2 {display:flex;align-items:center;gap:10px;font-size:21px;margin-bottom:14px}
+main h2:before {content:"";width:9px;height:9px;border-radius:50%;background:#ffbf65}
+#approved h2:before {background:#59d5b0}
+main h2 span {color:#aaaabb;font:14px ui-monospace,monospace}
+.entries {border:1px solid var(--border);border-radius:14px;overflow:hidden;background:#111217}
+.empty {padding:24px;text-align:center;color:var(--muted);font-size:14px}
+.entries table {width:100%;border-collapse:collapse;table-layout:fixed;text-align:left}
+.entries th,.entries td {padding:14px 20px;overflow-wrap:anywhere}
+.entries th {color:#aaaabb;background:#1b1c23;font-size:13px;font-weight:500}
+.entries td {border-top:1px solid var(--border);font-size:15px;color:#cacbd5}
+.entries td:first-child {color:white;font-weight:550}
+.entries td:nth-child(3) {font:13px/1.6 ui-monospace,monospace;color:#b5b3ca}
+.entries tbody tr:hover {background:var(--surface-hover)}
+td button {font-size:13px;padding:5px 10px;margin-right:6px}
+td button:first-child {color:#59d5b0}
+details {margin-top:32px;color:var(--muted)}
+summary {cursor:pointer;color:white}
+details p {margin-top:12px}
+@media(max-width:760px){
+  #contribute {padding:18px 16px 48px}
+  .specimen {grid-template-columns:1fr;padding:22px;gap:19px}
+  .intro svg {width:180px}
+  .intro h1 {margin:10px 0}
+  .intro p {font-size:14px}
+  #drop {padding:17px 4px}
+  #drop svg {width:26px;height:26px}
+  #drop strong {font-size:16px}
+  #drop small {font-size:11px}
+  .tools {gap:8px;margin-top:20px}
+  .tools label,.tools button {padding:10px;gap:6px;font-size:13px}
+  .font-row input {flex-basis:100%}
+  .entries thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .entries table,.entries tbody,.entries td {display:block}
+  .entries tr {display:grid;padding:12px 16px;gap:2px}
+  .entries tr+tr {border-top:1px solid var(--border)}
+  .entries td {border:0;padding:0;font-size:14px;min-width:0}
+  .entries td:first-child {font-size:16px}
+  td button {margin-top:6px}
+}

@@ -3,7 +3,6 @@ import { families } from "./font-reader.js";
 const drop = document.querySelector("#drop");
 const files = document.querySelector("#files");
 const results = document.querySelector("#results");
-const review = document.querySelector("#review");
 
 async function request(body, token) {
   const headers = {"Content-Type":"application/json"};
@@ -45,6 +44,7 @@ function preview(font) {
       const [en,zh] = fields.map(input => input.value.trim());
       status.textContent = (await request({action:"submit",en,zh})).message;
       button.remove();
+      await refresh();
     } catch (error) {
       status.textContent = error.message;
       button.disabled = false;
@@ -78,24 +78,71 @@ drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
 drop.ondragleave = () => drop.classList.remove("over");
 drop.ondrop = e => { e.preventDefault(); drop.ondragleave(); read([...e.dataTransfer.files]); };
 
-async function loadReview() {
-  const token = localStorage.getItem("figcn_admin_token");
-  if (!token) return;
-  review.hidden = false;
-  const rows = await request({action:"list"},token);
-  if (!rows.length) add(review,"p","暂无待审核字体");
-  for (const {id,en,zh,py} of rows) {
-    const row = add(review,"div");
-    row.className = "font-row";
-    add(row,"span",[en,zh,py].join(" · "));
-    for (const action of ["approve","reject"]) {
-      add(row,"button",action==="approve"?"收录":"拒绝").onclick = async () => {
-        try {
-          await request({action,id},token);
-          row.remove();
-        } catch (error) { alert(error.message); }
-      };
+const search = document.querySelector("#search");
+const notice = document.querySelector("#notice");
+const reload = document.querySelector("#refresh");
+let catalog;
+let generation = 0;
+let admin;
+try { admin = localStorage.getItem("figcn_admin_token"); } catch {}
+
+function render() {
+  if (!catalog) return;
+  const normalize = s => s.toLowerCase().replace(/[\s_-]/g,"");
+  const q = normalize(search.value);
+  for (const kind of ["pending","approved"]) {
+    const section = document.getElementById(kind);
+    const target = section.querySelector(".entries");
+    const all = catalog[kind];
+    const rows = all.filter(row => [row.zh,row.en,row.py].some(v => normalize(v).includes(q)));
+    section.querySelector("h2 span").textContent = q ? rows.length+" / "+all.length : all.length;
+    target.replaceChildren();
+    if (!rows.length) {
+      add(target,"p",q ? "没有匹配的字体" : "暂无待审核字体").className = "empty";
+      continue;
+    }
+    const table = add(target,"table");
+    const head = table.createTHead().insertRow();
+    const actions = kind === "pending" && admin;
+    for (const title of ["中文名","英文家族名","拼音 / 简拼",...(actions ? ["审核"] : [])]) add(head,"th",title);
+    const body = table.createTBody();
+    for (const {id,en,zh,py} of rows) {
+      const row = body.insertRow();
+      for (const value of [zh,en,py || "—"]) row.insertCell().textContent = value;
+      if (!actions) continue;
+      const cell = row.insertCell();
+      for (const action of ["approve","reject"]) {
+        const label = action === "approve" ? "收录" : "拒绝";
+        add(cell,"button",label).onclick = async () => {
+          if (!confirm("确认"+label+"「"+zh+" · "+en+"」？")) return;
+          try {
+            await request({action,id},admin);
+            await refresh();
+          } catch (error) { alert(error.message); }
+        };
+      }
     }
   }
 }
-loadReview().catch(error => add(review,"p",error.message));
+
+async function refresh() {
+  const current = ++generation;
+  reload.disabled = true;
+  try {
+    const res = await fetch("/api/fonts?catalog=1",{cache:"no-store"});
+    if (!res.ok) throw Error();
+    const next = await res.json();
+    if (current !== generation) return;
+    catalog = next;
+    notice.textContent = "";
+    render();
+  } catch {
+    if (current === generation) notice.textContent = "清单加载失败，请点击刷新清单重试。";
+  } finally {
+    if (current === generation) reload.disabled = false;
+  }
+}
+search.oninput = render;
+reload.onclick = refresh;
+window.addEventListener("focus",refresh);
+refresh();

@@ -41,3 +41,14 @@ test("rules rewrite, fallback, validation and admin checks", async () => {
   await handler({method:"POST",body:{action:"submit",en:"<bad>",zh:"示例"}},res);
   assert.equal(res.code,400);
 });
+
+test("public lists include every submission but expose no source metadata", async () => {
+  const {publicCatalog} = await import("../docs/api/fonts.js");
+  const rows = Array.from({length:105},(_,id)=>({id,en:"Example"+id,zh:"示例",py:"shili",approved:id===0,source:"private"}));
+  const data = publicCatalog(rows);
+  assert.equal(data.pending.length,104);
+  assert.ok(data.approved.some(font=>font.en==="Example0"));
+  assert.ok(data.approved.some(font=>font.en==="PingFang SC"));
+  assert.ok(!data.approved.some(font=>font.en==="Example1"));
+  assert.ok(!JSON.stringify(data).includes("private"));
+});
