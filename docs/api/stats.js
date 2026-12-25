@@ -17,6 +17,15 @@ const REFERRER_LABELS = {
   bing: "Bing 搜索",
   baidu: "百度搜索",
   wechat: "微信生态",
+  chatgpt: "ChatGPT",
+  deepseek: "DeepSeek",
+  doubao: "豆包",
+  kimi: "Kimi",
+  yuanbao: "腾讯元宝",
+  qwen: "千问",
+  perplexity: "Perplexity",
+  gemini: "Gemini",
+  claude: "Claude",
   other: "其他外链",
 };
 

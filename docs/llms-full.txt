@@ -135,3 +135,12 @@
   A：个人免费开源项目未购买 Apple 商业签名，将 `FigCN.app` 拖入 `/Applications` 后，在终端执行 `xattr -cr /Applications/FigCN.app` 移除隔离属性即可。
 - **Q：会和 Clash / Surge / Shadowrocket 等代理工具冲突吗？**
   A：在 FigCN 中勾选「使用上游代理」并点击「侦测」，即可自动配合现有代理工具运行；若运行期间被其他工具接管系统代理，状态栏会自动提醒并支持一键重新接管。
+
+## FigCN 功能指南
+
+- [Figma 插件不知道英文名，怎么用中文搜？](https://figcn.rainforest.org.cn/figma-chinese-plugin-search.html) 在 FigCN 开启汉化后，打开 Figma 插件搜索，输入「抠图」。FigCN 会匹配英文关键词 remove background，交给 Figma 搜索。
+- [如何把常用 Figma 插件固定在画布旁？](https://figcn.rainforest.org.cn/figma-plugin-sidebar.html) 打开 FigCN 的「常用插件侧边栏」，进入 Figma 文件，在「工具」面板点插件旁的图钉。以后点画布旁的图标就能启动它。
+- [怎么用 FigCN 给 Figma 接入本地 MCP？](https://figcn.rainforest.org.cn/figma-mcp.html) 在 FigCN 启动 MCP 服务，在 Figma 桌面端运行 FigCN Bridge，再把服务地址填进支持本地 MCP 的 AI 客户端。三个环节都连通后，助手才能读取选区。
+- [如何用 DeepSeek Harness 核对 Figma 配色？](https://figcn.rainforest.org.cn/figma-deepseek.html) 使用支持本地 MCP 的 DeepSeek Harness，连接 FigCN 后，可以直接核对选中图层的填充色。这个流程需要能调用工具的客户端，单独打开聊天网页无法完成。
+- [Figma 如何用 AI 批量修改按钮文案？](https://figcn.rainforest.org.cn/figma-ai-edit-text.html) 通过 FigCN Bridge 先读取选中文字层，再按节点 ID 提交新文案。用选区限定范围，可以避免把其他页面同名按钮一起改掉。
+- [FigCN 和 Clash、Surge 怎么一起用？](https://figcn.rainforest.org.cn/figma-upstream-proxy.html) 如果代理工具提供本地代理端口，让 FigCN 接管系统代理，再把工具的本地地址填到 FigCN 的上游代理。这样经过上游的请求先到 FigCN，再由原来的工具转发。

@@ -30,6 +30,15 @@ function classifyReferrer(rawRef) {
   if (!host || host.includes("rainforest.org.cn") || host === "localhost" || host === "127.0.0.1") {
     return "direct";
   }
+  if (host === "chatgpt.com" || host.endsWith(".chatgpt.com") || host === "chat.openai.com" || host.endsWith(".chat.openai.com")) return "chatgpt";
+  if (host === "deepseek.com" || host.endsWith(".deepseek.com")) return "deepseek";
+  if (host === "doubao.com" || host.endsWith(".doubao.com")) return "doubao";
+  if (host === "kimi.com" || host.endsWith(".kimi.com") || host === "kimi.moonshot.cn" || host.endsWith(".kimi.moonshot.cn")) return "kimi";
+  if (host === "yuanbao.tencent.com" || host.endsWith(".yuanbao.tencent.com")) return "yuanbao";
+  if (host === "qianwen.com" || host.endsWith(".qianwen.com") || host === "tongyi.aliyun.com" || host.endsWith(".tongyi.aliyun.com") || host === "qwen.ai" || host.endsWith(".qwen.ai")) return "qwen";
+  if (host === "perplexity.ai" || host.endsWith(".perplexity.ai")) return "perplexity";
+  if (host === "gemini.google.com" || host.endsWith(".gemini.google.com")) return "gemini";
+  if (host === "claude.ai" || host.endsWith(".claude.ai")) return "claude";
   if (host.includes("github.com") || host.includes("github.io")) return "github";
   if (host.includes("sspai.com")) return "sspai";
   if (host.includes("zhihu.com")) return "zhihu";

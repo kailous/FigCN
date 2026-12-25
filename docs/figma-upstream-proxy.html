@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FigCN 和 Clash、Surge 怎么一起用？ | FigCN</title>
+<meta name="description" content="如果代理工具提供本地代理端口，让 FigCN 接管系统代理，再把工具的本地地址填到 FigCN 的上游代理。这样经过上游的请求先到 FigCN，再由原来的工具转发。">
+<link rel="canonical" href="https://figcn.rainforest.org.cn/figma-upstream-proxy.html"><link rel="icon" href="icon.svg">
+<meta property="og:title" content="FigCN 和 Clash、Surge 怎么一起用？"><meta property="og:description" content="如果代理工具提供本地代理端口，让 FigCN 接管系统代理，再把工具的本地地址填到 FigCN 的上游代理。这样经过上游的请求先到 FigCN，再由原来的工具转发。">
+<meta property="og:url" content="https://figcn.rainforest.org.cn/figma-upstream-proxy.html"><meta property="og:image" content="https://figcn.rainforest.org.cn/upstream-route.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"FigCN 和 Clash、Surge 怎么一起用？","description":"如果代理工具提供本地代理端口，让 FigCN 接管系统代理，再把工具的本地地址填到 FigCN 的上游代理。这样经过上游的请求先到 FigCN，再由原来的工具转发。","url":"https://figcn.rainforest.org.cn/figma-upstream-proxy.html","inLanguage":"zh-CN","image":"https://figcn.rainforest.org.cn/upstream-route.png","author":{"@type":"Organization","name":"FigCN","url":"https://figcn.rainforest.org.cn/"}}</script>
+<link rel="stylesheet" href="guides.css"><script defer src="guide-track.js"></script></head>
+<body><nav><a href="./"><img src="icon.svg" width="32" alt="">FigCN</a><a href="guides.html">功能指南</a><a href="community.html">社区</a><a href="./#macDownloadBtn">下载</a></nav>
+<main><h1>FigCN 和 Clash、Surge 怎么一起用？</h1><p class="intro">如果代理工具提供本地代理端口，让 FigCN 接管系统代理，再把工具的本地地址填到 FigCN 的上游代理。这样经过上游的请求先到 FigCN，再由原来的工具转发。</p>
+<figure><img src="upstream-route.png" alt="走上游时，Figma 请求先经过 FigCN，再交给原有代理工具"></figure>
+<h2>按端口配置上游</h2><ol><li>先停止 FigCN 汉化代理。保持原来的工具运行，找到 HTTP 或混合端口，关闭会抢回系统代理的自动接管功能。</li>
+<li>在 FigCN 开启上游代理并侦测。假设工具的 HTTP 端口为 7890，可填 http://127.0.0.1:7890。按实际端口替换，别填 FigCN 自己的端口。</li>
+<li>启动汉化，完全退出 Figma 再打开。若工具提示「本地代理仍在运行」，无需让它再次接管。误点后可回到 FigCN 重新接管。</li></ol>
+<h2>只有 TUN 模式，也需要填端口吗？</h2><p>没有本地代理端口时，先不勾选上游，保持连接并测试汉化。智能加速可能为部分域名选择直连。出现重复弹窗可看<a href="/post/22">社区排查图解</a>。</p>
+
+<div class="row"><small>继续阅读</small><a href="figma-mcp.html">怎么用 FigCN 给 Figma 接入本地 MCP？</a></div>
+<a href="community.html">到社区提问 ↗</a>
+</main><footer><a href="help.html">安装与排错</a><a href="changelog.html">更新记录</a><a href="https://github.com/kailous/FigCN">GitHub ↗</a></footer></body></html>

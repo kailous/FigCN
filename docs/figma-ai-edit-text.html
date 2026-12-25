@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Figma 如何用 AI 批量修改按钮文案？ | FigCN</title>
+<meta name="description" content="通过 FigCN Bridge 先读取选中文字层，再按节点 ID 提交新文案。用选区限定范围，可以避免把其他页面同名按钮一起改掉。">
+<link rel="canonical" href="https://figcn.rainforest.org.cn/figma-ai-edit-text.html"><link rel="icon" href="icon.svg">
+<meta property="og:title" content="Figma 如何用 AI 批量修改按钮文案？"><meta property="og:description" content="通过 FigCN Bridge 先读取选中文字层，再按节点 ID 提交新文案。用选区限定范围，可以避免把其他页面同名按钮一起改掉。">
+<meta property="og:url" content="https://figcn.rainforest.org.cn/figma-ai-edit-text.html"><meta property="og:image" content="https://figcn.rainforest.org.cn/figma-figcn.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Figma 如何用 AI 批量修改按钮文案？","description":"通过 FigCN Bridge 先读取选中文字层，再按节点 ID 提交新文案。用选区限定范围，可以避免把其他页面同名按钮一起改掉。","url":"https://figcn.rainforest.org.cn/figma-ai-edit-text.html","inLanguage":"zh-CN","image":"https://figcn.rainforest.org.cn/figma-figcn.png","author":{"@type":"Organization","name":"FigCN","url":"https://figcn.rainforest.org.cn/"}}</script>
+<link rel="stylesheet" href="guides.css"><script defer src="guide-track.js"></script></head>
+<body><nav><a href="./"><img src="icon.svg" width="32" alt="">FigCN</a><a href="guides.html">功能指南</a><a href="community.html">社区</a><a href="./#macDownloadBtn">下载</a></nav>
+<main><h1>Figma 如何用 AI 批量修改按钮文案？</h1><p class="intro">通过 FigCN Bridge 先读取选中文字层，再按节点 ID 提交新文案。用选区限定范围，可以避免把其他页面同名按钮一起改掉。</p>
+<blockquote>用 figma_get_selection 读取选区。把「确定」拟改为「保存修改」，把「取消」拟改为「放弃修改」。先给对照表，不要写入。选中内容不是两个文字层就停止。</blockquote>
+<h2>三个按钮，只改两个</h2><ol><li>完成 <a href="figma-mcp.html">本地 MCP 连接</a>，复制测试画板。创建「确定」「取消」「确定」三个文字层，第三个放到另一个弹窗中。</li>
+<li>只选前两个文字层，开启只读保护，让助手列出 ID、旧文案和新文案。若返回容器，请重新选择文字层。</li>
+<li>核对两行清单后再关闭只读。让助手复核选区与原文，仅对确认的 ID 调用 figma_batch_set_text。完成后恢复只读，检查第三个按钮和窄屏换行。</li></ol>
+<h2>如何判断改稿成功？</h2><p>前两个按钮应变为「保存修改」「放弃修改」，第三个仍为「确定」。逐个检查字号、截断和组件实例。发现误改请立即撤销并核对清单。</p>
+<aside>只读保护能阻止写入，但外部模型仍可能收到读取的内容。请先用不含客户资料的测试文件。FigCN 不限 MCP 调用次数，外部客户端和模型可能收费。</aside>
+<div class="row"><small>继续阅读</small><a href="figma-mcp.html">怎么用 FigCN 给 Figma 接入本地 MCP？</a></div>
+<a href="community.html">到社区提问 ↗</a>
+</main><footer><a href="help.html">安装与排错</a><a href="changelog.html">更新记录</a><a href="https://github.com/kailous/FigCN">GitHub ↗</a></footer></body></html>

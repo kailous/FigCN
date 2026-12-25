@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>怎么用 FigCN 给 Figma 接入本地 MCP？ | FigCN</title>
+<meta name="description" content="在 FigCN 启动 MCP 服务，在 Figma 桌面端运行 FigCN Bridge，再把服务地址填进支持本地 MCP 的 AI 客户端。三个环节都连通后，助手才能读取选区。">
+<link rel="canonical" href="https://figcn.rainforest.org.cn/figma-mcp.html"><link rel="icon" href="icon.svg">
+<meta property="og:title" content="怎么用 FigCN 给 Figma 接入本地 MCP？"><meta property="og:description" content="在 FigCN 启动 MCP 服务，在 Figma 桌面端运行 FigCN Bridge，再把服务地址填进支持本地 MCP 的 AI 客户端。三个环节都连通后，助手才能读取选区。">
+<meta property="og:url" content="https://figcn.rainforest.org.cn/figma-mcp.html"><meta property="og:image" content="https://figcn.rainforest.org.cn/figma-figcn.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"怎么用 FigCN 给 Figma 接入本地 MCP？","description":"在 FigCN 启动 MCP 服务，在 Figma 桌面端运行 FigCN Bridge，再把服务地址填进支持本地 MCP 的 AI 客户端。三个环节都连通后，助手才能读取选区。","url":"https://figcn.rainforest.org.cn/figma-mcp.html","inLanguage":"zh-CN","image":"https://figcn.rainforest.org.cn/figma-figcn.png","author":{"@type":"Organization","name":"FigCN","url":"https://figcn.rainforest.org.cn/"}}</script>
+<link rel="stylesheet" href="guides.css"><script defer src="guide-track.js"></script></head>
+<body><nav><a href="./"><img src="icon.svg" width="32" alt="">FigCN</a><a href="guides.html">功能指南</a><a href="community.html">社区</a><a href="./#macDownloadBtn">下载</a></nav>
+<main><h1>怎么用 FigCN 给 Figma 接入本地 MCP？</h1><p class="intro">在 FigCN 启动 MCP 服务，在 Figma 桌面端运行 FigCN Bridge，再把服务地址填进支持本地 MCP 的 AI 客户端。三个环节都连通后，助手才能读取选区。</p>
+<aside>默认 Streamable HTTP 地址<code>http://127.0.0.1:18456/mcp</code>仅支持 SSE 时使用<code>http://127.0.0.1:18456/sse</code>修改过端口时以应用显示为准。</aside>
+<h2>从空文件开始验证</h2><ol><li>在 FigCN 开启 MCP，复制 Bridge 的 manifest.json 路径。首次使用时，在 Figma 桌面端的「插件 → 开发」中从清单导入。</li>
+<li>在测试文件中运行 FigCN Bridge，开启只读保护。在客户端新增 Streamable HTTP 服务，使用 FigCN 显示的地址。</li>
+<li>在画布选中一张卡片，让助手调用 figma_get_selection。换选另一个图层，核对返回的节点 ID 是否改变。</li></ol>
+<h2>有工具列表却读不到图层？</h2><p>先检查目标文件里的 Bridge 是否正在运行，然后确认选区。工具列表只说明客户端能找到服务。若连工具都看不到，检查传输协议与端口。</p>
+<aside>只读保护能阻止写入，但外部模型仍可能收到读取的内容。请先用不含客户资料的测试文件。FigCN 不限 MCP 调用次数，外部客户端和模型可能收费。</aside>
+<div class="row"><small>继续阅读</small><a href="figma-deepseek.html">如何用 DeepSeek Harness 核对 Figma 配色？</a></div>
+<a href="community.html">到社区提问 ↗</a>
+</main><footer><a href="help.html">安装与排错</a><a href="changelog.html">更新记录</a><a href="https://github.com/kailous/FigCN">GitHub ↗</a></footer></body></html>

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>如何用 DeepSeek Harness 核对 Figma 配色？ | FigCN</title>
+<meta name="description" content="使用支持本地 MCP 的 DeepSeek Harness，连接 FigCN 后，可以直接核对选中图层的填充色。这个流程需要能调用工具的客户端，单独打开聊天网页无法完成。">
+<link rel="canonical" href="https://figcn.rainforest.org.cn/figma-deepseek.html"><link rel="icon" href="icon.svg">
+<meta property="og:title" content="如何用 DeepSeek Harness 核对 Figma 配色？"><meta property="og:description" content="使用支持本地 MCP 的 DeepSeek Harness，连接 FigCN 后，可以直接核对选中图层的填充色。这个流程需要能调用工具的客户端，单独打开聊天网页无法完成。">
+<meta property="og:url" content="https://figcn.rainforest.org.cn/figma-deepseek.html"><meta property="og:image" content="https://figcn.rainforest.org.cn/figma-figcn.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"如何用 DeepSeek Harness 核对 Figma 配色？","description":"使用支持本地 MCP 的 DeepSeek Harness，连接 FigCN 后，可以直接核对选中图层的填充色。这个流程需要能调用工具的客户端，单独打开聊天网页无法完成。","url":"https://figcn.rainforest.org.cn/figma-deepseek.html","inLanguage":"zh-CN","image":"https://figcn.rainforest.org.cn/figma-figcn.png","author":{"@type":"Organization","name":"FigCN","url":"https://figcn.rainforest.org.cn/"}}</script>
+<link rel="stylesheet" href="guides.css"><script defer src="guide-track.js"></script></head>
+<body><nav><a href="./"><img src="icon.svg" width="32" alt="">FigCN</a><a href="guides.html">功能指南</a><a href="community.html">社区</a><a href="./#macDownloadBtn">下载</a></nav>
+<main><h1>如何用 DeepSeek Harness 核对 Figma 配色？</h1><p class="intro">使用支持本地 MCP 的 DeepSeek Harness，连接 FigCN 后，可以直接核对选中图层的填充色。这个流程需要能调用工具的客户端，单独打开聊天网页无法完成。</p>
+<blockquote>请重新读取 Figma 当前选区。只列选中节点的名称、ID、纯色填充的十六进制值和透明度。没有读到的字段写「未知」，不要修改画布。</blockquote>
+<h2>用两个色块验证读取范围</h2><ol><li>先按 <a href="figma-mcp.html">MCP 接入指南</a> 启动 Bridge。在 DeepSeek Harness 的 MCP 配置中添加 FigCN 显示的本地服务地址。保持只读。</li>
+<li>新建两个纯色矩形，分别设置为 #2563EB 和 #16A34A。只选蓝色矩形，发送下面的指令。</li>
+<li>对照属性面板检查返回的色值。改选绿色矩形后重复提问。若仍返回蓝色，要求重新读取当前选区，并检查打开 Bridge 的文件。</li></ol>
+<h2>为什么实际设计稿里的颜色不一样？</h2><p>先区分图层填充色和屏幕上的合成颜色。透明度、渐变、叠加图层都能改变视觉效果。让助手列出原始填充和透明度，缺失字段留空。</p>
+<aside>只读保护能阻止写入，但外部模型仍可能收到读取的内容。请先用不含客户资料的测试文件。FigCN 不限 MCP 调用次数，外部客户端和模型可能收费。</aside>
+<div class="row"><small>继续阅读</small><a href="figma-ai-edit-text.html">Figma 如何用 AI 批量修改按钮文案？</a></div>
+<a href="community.html">到社区提问 ↗</a>
+</main><footer><a href="help.html">安装与排错</a><a href="changelog.html">更新记录</a><a href="https://github.com/kailous/FigCN">GitHub ↗</a></footer></body></html>
