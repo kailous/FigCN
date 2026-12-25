@@ -110,8 +110,8 @@
         const x = xOf(i) - barW / 2;
         const y = yOf(p.value);
         const bh = Math.max(2, padT + plotH - y);
-        bodySvg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="5" fill="${color}" fill-opacity="0.85"><title>${p.label}: +${p.value}</title></rect>`;
-        bodySvg += `<text x="${xOf(i).toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="11">${p.value > 0 ? `+${p.value}` : "0"}</text>`;
+        bodySvg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="5" fill="${color}" fill-opacity="0.85"><title>${p.label}: ${opts.count ? "" : "+"}${p.value}</title></rect>`;
+        bodySvg += `<text x="${xOf(i).toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="11">${opts.count ? p.value : p.value > 0 ? `+${p.value}` : "0"}</text>`;
       });
     } else {
       const coords = points.map((p, i) => `${xOf(i).toFixed(1)},${yOf(p.value).toFixed(1)}`);
@@ -208,6 +208,23 @@
       color: dlMode === "delta" ? "#34d399" : "#38bdf8",
       gradId: "dlGrad",
       aria: dlMode === "delta" ? "每日新增下载量柱状图" : "累计下载量折线图",
+    });
+  }
+
+  function renderRulePulls(rows) {
+    const summary = document.getElementById("pullSummary");
+    const chart = document.getElementById("pullChart");
+    if (!rows?.length) {
+      summary.textContent = "";
+      chart.textContent = rows ? "等待首次规则拉取" : "拉取统计暂不可用";
+      return;
+    }
+    const today = rows.at(-1).pulls;
+    const yesterday = rows.at(-2)?.pulls;
+    summary.textContent = `今日 ${today.toLocaleString()} 次` +
+      (yesterday == null ? "" : ` · 昨日 ${yesterday.toLocaleString()} 次`);
+    renderLineOrBarSvg(chart, rows.map(r => ({ label: r.day, value: r.pulls })), {
+      type: "bar", color: "#34d399", aria: "每日增强规则请求次数", count: true
     });
   }
 
@@ -484,6 +501,7 @@
 
       renderDownloadChart();
       renderStarChart();
+      renderRulePulls(data.rulePulls);
       renderInsights(data.site, data.community);
       renderTables(cachedDaily, data.releases);
     } catch (err) {

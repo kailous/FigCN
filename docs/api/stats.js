@@ -208,6 +208,23 @@ async function fetchSiteFunnel(sql, today) {
   }
 }
 
+async function fetchRulePulls(sql, today) {
+  try {
+    return await sql`
+      SELECT d::date::text AS day, COALESCE(p.pulls, 0)::int AS pulls
+      FROM generate_series(
+        GREATEST((SELECT min(day) FROM figcn_rule_pulls), ${today}::date - 13),
+        ${today}::date, interval '1 day'
+      ) AS days(d)
+      LEFT JOIN figcn_rule_pulls p ON p.day = d::date
+      WHERE EXISTS (SELECT 1 FROM figcn_rule_pulls)
+      ORDER BY d
+    `;
+  } catch (error) {
+    return error.code === "42P01" ? [] : null;
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");
@@ -287,7 +304,7 @@ export default async function handler(req, res) {
       }
     }
 
-    const [rows, community, site] = await Promise.all([
+    const [rows, community, site, rulePulls] = await Promise.all([
       sql`
         SELECT day::text AS day, total_downloads, macos_downloads, windows_downloads,
                stars, forks, forum_posts, captured_at
@@ -297,6 +314,7 @@ export default async function handler(req, res) {
       `,
       fetchCommunityDetails(sql),
       fetchSiteFunnel(sql, today),
+      fetchRulePulls(sql, today),
     ]);
 
     const daily = rows.map((r, idx) => {
@@ -350,6 +368,7 @@ export default async function handler(req, res) {
       releases,
       community,
       site,
+      rulePulls,
       liveError,
     });
   } catch (err) {

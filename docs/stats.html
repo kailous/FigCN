@@ -443,6 +443,15 @@
       </div>
     </div>
 
+    <section class="panel" style="margin:18px 0" aria-label="增强规则拉取趋势">
+      <div class="panel-head">
+        <h2>增强规则拉取 · 近 14 天</h2>
+        <strong id="pullSummary">加载中…</strong>
+      </div>
+      <div class="chart-box" id="pullChart"></div>
+      <small style="color:var(--muted)">按北京时间统计开启增强功能的 FigCN 核心请求。重复启动会重复计数，持续运行可能没有新请求。仅供观察趋势，不代表活跃人数。</small>
+    </section>
+
     <div class="chart-grid">
       <section class="panel" aria-label="下载量趋势图">
         <div class="panel-head">
@@ -554,6 +563,6 @@
     </span>
   </footer>
 
-  <script src="./stats.js?v=101" defer></script>
+  <script src="./stats.js?v=102" defer></script>
 </body>
 </html>
