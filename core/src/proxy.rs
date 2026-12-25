@@ -978,6 +978,7 @@ mod tests {
         let upstream_mode = Arc::new(UpstreamMode::Direct);
         let tls_connector = build_tls_connector();
         let state = Arc::new(ProxyState {
+            mcp: None,
             ca: Arc::new(CaAuthority::load_or_create(&ca_dir).unwrap()),
             rules: Arc::new(
                 RuleEngine::new(
