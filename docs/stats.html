@@ -433,9 +433,6 @@
       overflow-wrap: anywhere;
     }
     .stats-disclosure h2 { color: #bae6fd; font-size: 16px; margin-bottom: 4px; }
-    .stats-disclosure strong { color: var(--text); }
-    .stats-disclosure summary { cursor: pointer; color: #7dd3fc; width: fit-content; margin-top: 6px; }
-    .stats-disclosure details p { margin-top: 6px; }
     @media (max-width: 760px) {
       .stats-disclosure { padding: 12px 14px; margin-bottom: 10px; }
     }
@@ -474,15 +471,7 @@
 
     <aside class="stats-disclosure" aria-labelledby="disclosure-title">
       <h2 id="disclosure-title">数据来源与隐私说明</h2>
-      <p>本页公开展示 GitHub、FigCN 官网、社区和增强规则请求的汇总数据。<strong>下载量、访问量和规则请求量均按次数统计，不代表独立用户数。</strong></p>
-      <p>FigCN 客户端没有为这份统计添加追踪代码。服务端只统计已有的规则请求，不读取你的 Figma 文件，也不追踪个人操作。</p>
-      <details>
-        <summary>查看统计方式与数据存储说明</summary>
-        <p><strong>GitHub</strong> · 下载量来自 GitHub Releases 发布附件的下载计数，包含重复下载。Star 数来自项目仓库。官网下载按钮的点击量单独统计。</p>
-        <p><strong>官网</strong> · 首页通常在同一标签页会话内只计一次访问。浏览器会将可用的来源网址发送给统计接口，接口按来源域名分类。无法识别来源的访问可能归入直接访问。统计表按天保存各渠道的访问量和各类按钮的点击量，不保存完整来源网址。</p>
-        <p><strong>增强规则</strong> · 服务端根据请求头识别 FigCN 核心服务，按北京时间累计每日请求次数。官网访问与规则请求统计表均不保存 IP 地址或设备标识。</p>
-        <p><strong>社区</strong> · 本页仅展示帖子、回复、评分等汇总数据。为限制刷帖和重复提交，社区会在发帖或回复时保存 IP 地址的哈希值，该值不会在本页公开。</p>
-      </details>
+      <p>数据来自 GitHub、FigCN 官网、社区和增强规则请求。本页仅展示汇总数据，不追踪个人行为，也不读取你的 Figma 文件。</p>
     </aside>
 
     <div class="notice-bar" id="noticeBar" hidden></div>
