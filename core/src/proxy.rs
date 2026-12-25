@@ -525,8 +525,20 @@ async fn handle_figma_https_request(
         state.figma_pool.send_request(req).await
     };
 
+    let kind = if is_upgrade {
+        "WebSocket"
+    } else if path.starts_with("/webpack-artifacts/") {
+        "前端资源"
+    } else if try_inject_html {
+        "页面"
+    } else {
+        "其他请求"
+    };
     match upstream_result {
         Ok(mut resp) => {
+            if resp.status().is_server_error() || (kind == "前端资源" && resp.status().is_client_error()) {
+                eprintln!("[FigCN] 加载异常 {kind} HTTP {}", resp.status().as_u16());
+            }
             if !client_is_h2 && resp.version() == hyper::Version::HTTP_2 {
                 *resp.version_mut() = hyper::Version::HTTP_11;
             }
@@ -536,10 +548,13 @@ async fn handle_figma_https_request(
                 Ok(resp)
             }
         }
-        Err(e) => Ok(text_response(
-            StatusCode::BAD_GATEWAY,
-            &format!("Figma upstream error: {e}"),
-        )),
+        Err(e) => {
+            eprintln!("[FigCN] 加载异常 {kind} 上游连接失败 (502)");
+            Ok(text_response(
+                StatusCode::BAD_GATEWAY,
+                &format!("Figma upstream error: {e}"),
+            ))
+        }
     }
 }
 

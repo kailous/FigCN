@@ -63,23 +63,42 @@
     style.id = 'figcn-enhance-style';
     style.textContent = `
       .figcn-font-star {
-        margin-left: auto;
-        padding: 0 6px 0 4px;
-        font-size: 12px;
-        line-height: 1;
+        display: inline-grid;
+        place-items: center;
+        align-self: center;
+        vertical-align: middle;
+        margin: 0 2px 0 auto;
+        width: 24px;
+        height: 24px;
+        flex: 0 0 24px;
+        border-radius: 5px;
         cursor: pointer;
         opacity: 0;
         user-select: none;
-        flex-shrink: 0;
-        transition: opacity 0.1s;
+        transition: opacity 100ms, background-color 100ms, color 100ms;
       }
-      [data-figcn-decorated="1"]:hover .figcn-font-star {
-        opacity: 0.55;
+      .figcn-font-star svg, .figcn-fav-chip svg {
+        display: block;
+        flex: none;
+        pointer-events: none;
+        fill: none;
       }
-      .figcn-font-star:hover,
-      .figcn-font-star.is-fav {
-        opacity: 1 !important;
-        color: #f5b942;
+      [data-figcn-decorated="1"]:hover .figcn-font-star:not(.is-fav):not(:hover) {
+        opacity: .7;
+      }
+      .figcn-font-star:hover, .figcn-font-star.is-fav, .figcn-fav-chip svg {
+        opacity: 1;
+        color: #ffc557;
+      }
+      .figma-light :is(.figcn-font-star:hover, .figcn-font-star.is-fav, .figcn-fav-chip svg) {
+        color: #ad6800;
+      }
+      .figcn-font-star.is-fav svg, .figcn-fav-chip svg { fill: currentColor; }
+      .figcn-font-star:hover { background: rgba(240, 169, 45, .16); }
+      .figcn-font-star:active { background: rgba(240, 169, 45, .26); }
+      .figcn-fav-chip span {
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       #figcn-font-tooltip {
         position: fixed;
@@ -113,17 +132,17 @@
         gap: 5px;
         width: 100%;
         box-sizing: border-box;
-        padding: 6px 10px;
-        border-bottom: 1px solid rgba(128, 128, 128, 0.22);
-        background: rgba(128, 128, 128, 0.06);
+        padding: 7px 0 0;
         font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
         flex-shrink: 0;
       }
       #figcn-fav-bar .figcn-fav-chip {
         display: inline-flex;
         align-items: center;
-        gap: 3px;
-        padding: 2px 7px;
+        gap: 5px;
+        padding: 0 7px;
+        height: 22px;
+        box-sizing: border-box;
         border-radius: 5px;
         font-size: 11px;
         line-height: 1.4;
@@ -132,7 +151,7 @@
         overflow: hidden;
         text-overflow: ellipsis;
         cursor: pointer;
-        border: 1px solid rgba(128, 128, 128, 0.28);
+        border: 1px solid transparent;
         background: rgba(128, 128, 128, 0.14);
         color: inherit;
         transition: background 0.12s;
@@ -1371,6 +1390,10 @@
       return { parent: popup, afterEl: cur && cur.parentElement === popup ? cur : null };
     }
 
+    function fontStarIcon(size) {
+      return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2.5 15 8.7 22 9.7 17 14.6 18.2 21.5 12 18.2 5.8 21.5 7 14.6 2 9.7 9 8.7Z"/></svg>`;
+    }
+
     function renderFavBar(popup, searchInput) {
       const favs = userState.favorite_fonts || [];
       let bar = document.getElementById('figcn-fav-bar');
@@ -1408,7 +1431,10 @@
         const chip = document.createElement('span');
         chip.className = 'figcn-fav-chip';
         chip.title = fontName;
-        chip.textContent = info ? `★ ${info.zh}` : `★ ${fontName}`;
+        chip.innerHTML = fontStarIcon(11);
+        const label = document.createElement('span');
+        label.textContent = info ? info.zh : fontName;
+        chip.appendChild(label);
         chip.addEventListener('mousedown', (e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -1529,16 +1555,20 @@
         }
 
         const star = document.createElement('span');
-        star.className = 'figcn-font-star' + (isFavorite(rawText) ? ' is-fav' : '');
-        star.textContent = isFavorite(rawText) ? '★' : '☆';
-        star.title = isFavorite(rawText) ? '取消收藏字体' : '收藏常用字体';
+        star.className = 'figcn-font-star';
+        star.innerHTML = fontStarIcon(15);
+        function updateStar() {
+          const favorite = isFavorite(rawText);
+          star.classList.toggle('is-fav', favorite);
+          star.title = favorite ? '取消收藏字体' : '收藏常用字体';
+        }
+        updateStar();
         star.addEventListener('mousedown', (e) => {
           e.preventDefault();
           e.stopPropagation();
+          if (e.button !== 0) return;
           toggleFavorite(rawText);
-          const nowFav = isFavorite(rawText);
-          star.className = 'figcn-font-star' + (nowFav ? ' is-fav' : '');
-          star.textContent = nowFav ? '★' : '☆';
+          updateStar();
           if (searchInput) renderFavBar(popup, searchInput);
         });
         item.appendChild(star);
@@ -1765,69 +1795,95 @@
       const menuLabels = Array.isArray(fa.menuLabels) ? fa.menuLabels : [];
       if (!menuLabels.length) return false;
 
-      const triggerNativeClick = (el) => {
-        const opts = { bubbles: true, cancelable: true, view: window };
+      const names = Array.isArray(fa.names) ? fa.names : [];
+      const available = el => el.offsetWidth > 0 && el.offsetHeight > 0 &&
+        !el.closest('#figcn-ui3-bar, #figcn-ui3-more-menu, [aria-disabled="true"], :disabled') &&
+        getComputedStyle(el).visibility === 'visible';
+
+      function triggerNativeClick(el) {
+        const rect = el.getBoundingClientRect();
+        const opts = {
+          bubbles: true, cancelable: true, view: window, pointerType: 'mouse',
+          isPrimary: true, pointerId: 1, clientX: rect.left + rect.width / 2,
+          clientY: rect.top + rect.height / 2, buttons: 1,
+        };
         el.dispatchEvent(new PointerEvent('pointerdown', opts));
         el.dispatchEvent(new MouseEvent('mousedown', opts));
+        opts.buttons = 0;
         el.dispatchEvent(new PointerEvent('pointerup', opts));
         el.dispatchEvent(new MouseEvent('mouseup', opts));
-        el.click();
-      };
+        el.dispatchEvent(new MouseEvent('click', opts));
+      }
 
-      const clickMatchingMenuItem = () => {
-        const candidates = document.querySelectorAll(
-          "[role='menuitem'], [role='menuitemcheckbox'], [role='option'], [data-testid*='dropdown'] button, [class*='dropdown'] [role='button'], [class*='menu'] button"
-        );
-        for (const el of candidates) {
-          if (el.offsetWidth <= 0 || el.offsetHeight <= 0) continue;
-          const txt = (el.textContent || '').trim();
-          const aria = (el.getAttribute('aria-label') || '').trim();
-          if (menuLabels.some((lbl) => txt === lbl || txt.startsWith(lbl) || aria === lbl)) {
-            triggerNativeClick(el);
+      function clickMatchingMenuItem() {
+        const selectors = [
+          '[role="menuitem"]', '[role="menuitemcheckbox"]', '[role="option"]',
+          '[role="menu"] button', '[data-testid*="dropdown"] button',
+          '[class*="dropdown"] [role="button"]', '[class*="menu"] button',
+          '[class*="menu_item--menuItem"]', '[class*="dropdown--option"]',
+          ...names.flatMap(name => ['data-action', 'data-testid', 'data-action-id']
+            .map(attr => `[${attr}="${CSS.escape(name)}"]`)),
+        ];
+        for (const el of document.querySelectorAll(selectors.join(','))) {
+          const txt = (el.textContent || '').trim().replace(/\s+/g, ' ').toLowerCase();
+          const aria = (el.getAttribute('aria-label') || '').trim().toLowerCase();
+          const byName = [el.dataset.action, el.dataset.testid, el.dataset.actionId]
+            .some(name => names.includes(name));
+          if (!byName && !menuLabels.some(label =>
+            txt.startsWith(label.toLowerCase()) || aria === label.toLowerCase())) continue;
+          if (!available(el)) continue;
+          triggerNativeClick(el);
+          return true;
+        }
+        return false;
+      }
+
+      if (clickMatchingMenuItem()) return true;
+
+      // 组件下拉按钮和选区更多操作可能同时存在。
+      const triggers = [
+        '[data-testid*="component-actions"], [data-testid*="component-dropdown"], [aria-label*="Component actions" i], [aria-label*="组件操作"]',
+        '[data-testid="selection-actions-overflow-menu-button"]',
+        '[aria-label="更多操作"], [aria-label="More actions" i]',
+      ];
+      const tried = new Set();
+      function openNext() {
+        while (triggers.length) {
+          const selector = triggers.shift();
+          if (!triggers.length && tried.size) break;
+          for (const el of document.querySelectorAll(selector)) {
+            const button = el.closest('button, [role="button"]') || el.querySelector('button, [role="button"]') || el;
+            if (tried.has(button) || !available(button) || !isVisibleInInspector(button)) continue;
+            tried.add(button);
+            triggerNativeClick(button);
+            let attempts = 0;
+            function pollMenu() {
+              if (clickMatchingMenuItem()) return;
+              if (++attempts < 14) return setTimeout(pollMenu, 50);
+              if (button.getAttribute('aria-expanded') === 'true') triggerNativeClick(button);
+              openNext();
+            }
+            setTimeout(pollMenu, 40);
             return true;
           }
         }
         return false;
-      };
-
-      // 如果菜单已经打开，直接点对应项
-      if (clickMatchingMenuItem()) return true;
-
-      // 优先找右侧属性栏顶部的「更多操作」按钮（selection-actions-overflow-menu-button）
-      const triggerSelectors = [
-        "[data-testid='selection-actions-overflow-menu-button']",
-        "[data-testid*='component-actions']",
-        "[aria-label='更多操作']",
-        "[aria-label='More actions']",
-        "[aria-label*='Component actions']",
-        "[aria-label*='组件操作']",
-      ];
-      let triggerBtn = null;
-      for (const sel of triggerSelectors) {
-        const nodes = document.querySelectorAll(sel);
-        for (const node of nodes) {
-          if (isVisibleInInspector(node)) {
-            triggerBtn = node;
-            break;
-          }
-        }
-        if (triggerBtn) break;
       }
+      return openNext();
+    }
 
-      if (triggerBtn) {
-        triggerNativeClick(triggerBtn);
-        let attempts = 0;
-        const pollMenu = () => {
-          attempts += 1;
-          if (clickMatchingMenuItem()) return;
-          if (attempts < 6) {
-            setTimeout(pollMenu, 50);
-          }
-        };
-        setTimeout(pollMenu, 40);
-        return true;
+    // 等鼠标释放后再打开原生菜单，避免同一次 mouseup 将其关闭。
+    function bindAction(el, act, handler) {
+      if (act.figmaAction) {
+        el.addEventListener('mousedown', e => {
+          if (e.target.closest('.figcn-pin-btn')) return;
+          e.preventDefault();
+          e.stopPropagation();
+        });
+        el.addEventListener('click', handler);
+      } else {
+        el.addEventListener('mousedown', handler);
       }
-      return false;
     }
 
     function executeAction(act) {
@@ -1988,7 +2044,7 @@
         right.appendChild(pinBtn);
         item.appendChild(right);
 
-        item.addEventListener('mousedown', (e) => {
+        bindAction(item, act, (e) => {
           if (e.target.closest('.figcn-pin-btn')) return;
           e.preventDefault();
           e.stopPropagation();
@@ -2157,7 +2213,7 @@
           const tip = kbd && !baseTitle.includes('(') ? `${baseTitle} (${kbd})` : baseTitle;
           btn.setAttribute('data-tip', tip);
           btn.setAttribute('aria-label', act.label || baseTitle);
-          btn.addEventListener('mousedown', (e) => {
+          bindAction(btn, act, (e) => {
             e.preventDefault();
             closeMoreMenu();
             executeAction(act);
@@ -2380,12 +2436,13 @@
                 const sSrc = String(req.m[sImp[1]] || '');
                 const jImp = sSrc.match(/[a-zA-Z0-9_$]+\((\d+)\)/);
                 if (jImp) {
-                  const jotaiId = jImp[1];
+                  const importsJotai = new RegExp(`[\\w$]+\\(${jImp[1]}\\)`);
                   for (const [mid, mfn] of Object.entries(req.m)) {
                     const ms = String(mfn);
-                    if (ms.length > 6000 || !ms.includes(jotaiId)) continue;
+                    if (ms.length > 6000 || !importsJotai.test(ms)) continue;
                     try {
-                      const mObj = req(mid);
+                      // 若运行时提供缓存，只读取已初始化的模块。
+                      const mObj = req.c ? req.c[mid]?.exports : req(mid);
                       for (const v of Object.values(mObj || {})) {
                         if (v && typeof v === 'object' && typeof v.get === 'function' && typeof v.sub === 'function') {
                           if (!jotaiStores.includes(v)) jotaiStores.push(v);
@@ -2560,23 +2617,15 @@
         }
       } catch {}
 
-      // 3b. 扫描 localAtomMod 与 localMod 的非 Hook 导出
-      try {
-        for (const mod of [internals.localAtomMod, internals.localMod]) {
-          if (!mod || typeof mod !== 'object') continue;
+      // 3b. 只读取对象。零参数导出可能是 Hook 或有副作用的命令。
+      for (const mod of [internals.localAtomMod, internals.localMod]) {
+        if (!mod || typeof mod !== 'object') continue;
+        try {
           for (const exp of Object.values(mod)) {
-            if (!exp) continue;
-            if (typeof exp === 'function' && exp.length === 0) {
-              try {
-                const res = exp();
-                if (res && typeof res === 'object') scanLocalContainer(res, true);
-              } catch {}
-            } else if (typeof exp === 'object') {
-              scanLocalContainer(exp, false);
-            }
+            if (exp && typeof exp === 'object') scanLocalContainer(exp, false);
           }
-        }
-      } catch {}
+        } catch {}
+      }
 
       // 3c. 回退：扫描 Redux state 中两层以内的本地插件集合
       try {
@@ -3270,7 +3319,7 @@
       return `${userState.plugin_sidebar_collapsed ? '1' : '0'}|${pinnedEntries.map((e) => `${e.id}:${e.icon}`).join(',')}`;
     }
 
-    function renderSidebar() {
+    function renderSidebar(snapshot) {
       const existing = document.getElementById('figcn-plugin-bar');
       if (!isEditorPage()) {
         if (existing) existing.remove();
@@ -3303,7 +3352,7 @@
         return;
       }
 
-      const plugins = collectPlugins();
+      const plugins = snapshot ?? collectPlugins();
       const bridgeEntry = plugins.find((p) => isFigcnBridgePlugin(p)) || null;
       const byId = new Map(plugins.map((p) => [p.id, p]));
       const pinnedEntries = getPinnedIds()
@@ -3688,7 +3737,7 @@
         .filter((e) => e && !isFigcnBridgePlugin(e));
       const sig = `${bridgeEntry ? 'B1' : 'B0'}|${computePinnedSignature(pinnedEntries)}`;
       if (sig !== lastRenderedSig) {
-        renderSidebar();
+        renderSidebar(plugins);
       }
     }
 
@@ -3718,19 +3767,16 @@
       }
     }
 
-    let bootAttempts = 0;
-    const bootTimer = setInterval(() => {
-      bootAttempts++;
-      if (isEditorPage() && getFigmaInternals()) {
+    // load 后立即挂载，首帧绘制后再读取插件。未就绪时由下方定时同步补齐。
+    if (isEditorPage()) {
+      renderSidebar([]);
+      requestAnimationFrame(() => setTimeout(() => {
+        if (!isEditorPage() || !getFigmaInternals()) return;
         attachStoreSubscription();
-        renderSidebar();
+        syncSidebarIfHydrated();
         refreshToolsPanelPinButtons();
-        clearInterval(bootTimer);
-      } else if (bootAttempts > 30) {
-        renderSidebar();
-        clearInterval(bootTimer);
-      }
-    }, 500);
+      }, 0));
+    }
 
     let lastPath = location.pathname;
     pollMcpHealth();
@@ -3753,7 +3799,11 @@
     injectBaseStyles();
     if (flags.font_picker) initFontPickerEnhancer();
     if (flags.ui3_toolbar) initUi3Toolbar();
-    if (flags.plugin_sidebar) initPluginSidebar();
+    if (flags.plugin_sidebar) {
+      // 等首屏资源加载完成，避免在编辑器启动期间探测模块。
+      if (document.readyState === 'complete') initPluginSidebar();
+      else window.addEventListener('load', initPluginSidebar, { once: true });
+    }
   }
 
   if (document.readyState === 'loading') {
