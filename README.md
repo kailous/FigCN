@@ -1,89 +1,96 @@
-# FigCN — 开源 Figma 中文汉化与智能加速助手（macOS / Windows）
+# FigCN · Figma 中文界面与 AI 协作助手
 
-**FigCN** 是一款**永久免费开源**的 **Figma 官方桌面客户端中文汉化与智能加速工具**，支持 **macOS 13+** 与 **Windows 10/11**。区别于仅支持网页版的浏览器插件（如 FigmaCN / FigmaEX），FigCN 通过轻量级本地选择性代理（Rust 内核 `figcn-core`）实时替换语言包，**零修改 Figma 官方安装包**，让 100% 官方原版桌面端与网页版随官方版本自动保持最新中文界面，并依托自动化汉化工作流快速同步最新词条。
+FigCN 是一款免费的开源工具，让 Figma 官方桌面端和网页版显示中文。用中文或拼音找字体，把常用插件固定在画布旁，还可以让 AI 助手检查选中图层的配色、修改文案。
 
-> ⭐ 如果 FigCN 帮到了你，欢迎点一下右上角 **Star** 支持开源维护！
+**只想用中文界面？** 安装 FigCN 并开启汉化即可，无需配置 AI 或导入插件。
 
-### 立即免费下载（最新版）
+[官网](https://figcn.rainforest.org.cn/) · [使用帮助](https://figcn.rainforest.org.cn/help.html) · [更新记录](https://figcn.rainforest.org.cn/changelog.html) · [社区与漏译反馈](https://figcn.rainforest.org.cn/community.html) · [GitHub Releases](https://github.com/kailous/FigCN/releases)
 
-| 平台 | 直接下载 | 说明 |
-| :--- | :--- | :--- |
-| **macOS（Apple Silicon / macOS 13+）** | **[直接下载 FigCN-mac-arm64.zip](https://github.com/kailous/FigCN/releases/latest/download/FigCN-mac-arm64.zip)** | 原生 SwiftUI 菜单栏应用，约 4.9 MB，支持客户端自动更新 |
-| **Windows（Windows 10 / 11 测试版）** | **[直接下载 FigCN-win-x64.zip](https://github.com/kailous/FigCN/releases/latest/download/FigCN-win-x64.zip)** | 原生 C# WPF 托盘应用（早期测试版，欢迎在社区或 Issues 反馈） |
+## 下载
 
-> 🌐 [官网主页](https://figcn.rainforest.org.cn/) · 📦 [全部历史版本 (Releases)](https://github.com/kailous/FigCN/releases/latest) · 💬 [社区论坛与漏译反馈](https://figcn.rainforest.org.cn/community.html) · ⚖️ [汉化方案对比](https://figcn.rainforest.org.cn/compare.html) · 📖 [使用帮助与排查](https://figcn.rainforest.org.cn/help.html)
+| 系统 | 最新版 | 运行环境 |
+| --- | --- | --- |
+| macOS | [下载 Apple Silicon 版](https://github.com/kailous/FigCN/releases/latest/download/FigCN-mac-arm64.zip) | macOS 13 及以上，菜单栏应用 |
+| Windows | [下载 x64 测试版](https://github.com/kailous/FigCN/releases/latest/download/FigCN-win-x64.zip) | Windows 10 / 11，需 .NET 8 桌面运行时 |
 
-![FigCN 汉化后的 Figma 官方桌面客户端全中文界面](docs/preview.png)
+Windows 版尚未完成实机测试。请解压整个压缩包，保留主程序旁的 `figcn-core.exe` 和 `plugin-bridge` 文件夹。
 
-## 3 步快速上手（一分钟开启中文界面）
+![开启 FigCN 后的 Figma 中文设计界面](docs/preview.png)
 
-1. **下载安装**：点击上方对应系统链接直接下载安装包（先确保已安装 Figma 官方最新版桌面端）。
-   - *macOS 首次打开若提示「已损坏」或「无法验证开发者」*：因个人免费开源项目未购苹果商业签名，将 `FigCN.app` 拖入「应用程序」后，在终端执行 `xattr -cr /Applications/FigCN.app` 即可正常打开。
-2. **安装证书并启动**：打开 FigCN 点击 **「安装证书」** 完成首次本地信任授权；若同时使用其他代理工具，勾选 **「使用上游代理」** 并点击 **「侦测」**，随后点击启动。
-3. **清理缓存并重启 Figma**：完全退出 Figma（macOS 按 `Cmd + Q`，Windows 从右下角托盘彻底退出），在 FigCN 点击 **「清理 Figma 缓存」**，重新打开 Figma 即可看到完整中文界面。
+## 开启中文界面
 
-## 常见 Figma 汉化方案客观对比
+1. **安装并打开 FigCN。** 在 Mac 上将 `FigCN.app` 拖入「应用程序」。在 Windows 上运行解压后的 `FigCN.exe`。
+2. **安装本地证书。** FigCN 通过本地代理替换 Figma 语言包，不改动官方安装包。确认信任下载来源后，在 FigCN 中点击「安装证书」，按系统提示完成授权。
+3. **启动汉化，重新打开 Figma。** 如果正在使用其他代理工具，先勾选「使用上游代理」并点击「侦测」。启动 FigCN 服务后，完全退出 Figma 再打开。网页版刷新页面即可。
 
-| 维度 | FigCN（本地选择性代理） | 浏览器扩展（如 FigmaEX / FigmaCN） | 第三方重打包桌面客户端 |
-| :--- | :--- | :--- | :--- |
-| **支持端** | 官方桌面客户端 + 网页版 | 仅浏览器网页版 | 仅桌面客户端 |
-| **是否修改官方安装包** | 否（100% 官方原版） | 否（运行在浏览器内） | 是（基于旧版客户端修改打包） |
-| **跟进官方桌面端更新** | 自动同步，支持官方全部性能与功能更新 | 随网页版自动更新 | 无法直接跟进，偶发「版本太低」强制更新提示 |
-| **语言包更新速度** | 自动化汉化工作流，免重装云端热更新 | 随扩展商店更新 | 需等待作者重新打包并手动重装 |
-| **安装包体积** | macOS 约 4.9 MB（原生 SwiftUI）/ Windows 原生 WPF | 浏览器插件 | 完整客户端体积（数百 MB） |
-| **附加功能** | 双向 HTTP/2 极速连接池、免改 hosts 双路智能加速、中文字体气泡与搜索收藏、中文搜插件、上下文菜单、自动更新 | FigmaEX 等提供非常丰富的网页端增强功能 | 以汉化为主 |
-| **适用场景** | 主要使用 **Figma 官方桌面端** 的设计师 | 习惯在 Chrome / Edge **网页端** 使用 Figma | 临时应急使用 |
+**界面仍是英文？** 先保存工作，完全退出 Figma（macOS 按 `⌘ Q`），在 FigCN 点击「清理 Figma 缓存」，再打开 Figma。首次启动受阻、证书信任或代理冲突请查看[安装与排查指南](https://figcn.rainforest.org.cn/help.html)。
 
-## 特性亮点
+## 在画布上试试
 
-- **零修改官方客户端，时刻保持最新**：不篡改客户端文件、不装浏览器插件，Figma 官方每次升级后无需等待汉化补丁或重装软件，网页与客户端同步自动生效。
+| 想做什么 | 怎么用 |
+| --- | --- |
+| 找中文字体 | 在字体选择器输入「思源」或拼音，收藏常用字体。 |
+| 搜索英文插件 | 用中文关键词搜索插件，FigCN 会映射到对应的英文词。 |
+| 固定常用插件 | 点击「工具」面板中插件旁的图钉，或在侧边栏点「＋」。右键图标可排序或移除。 |
+| 减少工具切换 | 开启上下文菜单，选中文字、图形或画框时显示相应工具。可从「更多」固定常用操作。 |
+| 改善加载速度 | 开启智能加速，自动测速选择连接路径。配置上游代理后还可比较直连和代理延迟，无需修改系统 hosts。 |
 
-- **极简原生架构**：彻底移除 Electron 与 `mitmproxy`，macOS 版（SwiftUI + `NSPopover`）打包体积约 **4.9 MB**，Windows 版采用原生 C# WPF + .NET 8 托盘应用。
-- **双向 HTTP/2 多路复用 + WebSocket 透明转发（v3.0.2）**：本地 MITM 与上游 `www.figma.com` 均启用 HTTP/2 长连接复用池，消除逐请求重复 TCP/TLS 握手开销，开启汉化后的启动与画布加载速度与官方原版一致；同时完整支持 Figma 126+ 编辑器实时协作 WebSocket（`101 Switching Protocols`）双向透传。
-- **选择性 TLS 拦截**：`figcn-core` 仅对 `www.figma.com` 解密并替换中文语言包，其余所有 HTTPS 流量直接 TCP 隧道透传，不影响其他网站与系统服务。
-- **Figma 智能加速（双路自动择优）**：通过多源 DoH（含亚太 ECS 探测）发现 Figma 边缘节点并发 TLS/HTTPS 测速，代理层直接连接最优 IP，**无需修改系统 `hosts`**；同时启用上游代理时自动对比「优选直连 vs 上游代理」延迟，按域名自动选更快路径，支持免重启热生效与直连失败自动回退上游代理。
-- **模块化效率增强（规则远程热更新）**：内置 **中文搜插件**（纯代理层改写，零 JS 注入）、**中文字体选择器**（悬浮中文气泡 + 中文/拼音搜索 + 常用字体收藏，网页与桌面端互通）与 **上下文菜单**（按选中图层类型动态切换，支持「更多」菜单自定义固定到主栏），三大功能均支持独立开关；DOM 选择器、字体映射与词典外置于 [docs/enhance-rules.json](docs/enhance-rules.json)，支持云端热更新免发版适配。
-- **内存零拷贝缓存 + 启动预热**：代理启动时后台异步校验并更新 `~/.figcn/cache/zh.json` 并加载至内存，命中时 `<10ms` 零拷贝响应；无缓存且拉取失败时回退 `HTTP 307` 重定向。
-- **客户端自动更新 & 一键复制日志（v3.0.2）**：自动检测新版本并支持一键下载校验、原子替换与自动重启升级；日志面板支持一键复制（自动附带版本号与系统环境），方便排查反馈。
-- **上游代理与防回环保护**：支持 `http://`、`https://`、`socks5://`、`socks4://` 上游代理及常见端口探测，自动过滤自身监听端口并检测外部代理工具抢占。
-- **macOS 首次授权后免密**：内置白名单 `figcn-proxy-helper`，首次启动授权后，后续启停代理与恢复网络均无需再次输入密码。
+## 让 AI 助手连接 Figma（可选）
 
-## 仓库结构
+FigCN Bridge 把当前设计文件连接到本机的 MCP 服务。可以使用支持本地 MCP 的 AI 助手，例如 WorkBuddy、DeepSeek Harness 或 Cursor。
 
-```text
-FigCN/
-├── core/        # 跨平台 Rust 轻量代理内核 (figcn-core)
-├── macos/       # macOS 原生 SwiftUI 菜单栏应用 + ProxyHelper
-├── windows/     # Windows 原生 C# WPF (.NET 8) 托盘应用
-├── icon/        # 应用与菜单栏模板图标
-├── scripts/     # macOS 一键编译打包脚本 (build-macos-app.sh)
-└── docs/        # 使用帮助与排查指南 (HELP.md)
-```
+1. 在 FigCN 中开启 **MCP 服务**，复制 Bridge 插件的 `manifest.json` 路径。
+2. 在 Figma **桌面端**选择「插件 → 开发 → 从清单导入插件」，选择该文件。首次导入后，在要操作的设计文件里运行 **FigCN Bridge**。
+3. 在 AI 助手中添加 MCP 服务，粘贴 FigCN 显示的地址。默认地址是 `http://127.0.0.1:18456/mcp`。仅支持 SSE 的客户端可使用 `http://127.0.0.1:18456/sse`。
+4. 看到「已连接」后，先开启**只读保护**，选中一张卡片，试试下面的提问。
 
-## 构建指南
+> 列出选中卡片里所有文字的字号、字重和颜色，按标题、正文、辅助信息分组。不要修改画布。
 
-### macOS 原生版
+需要改稿时再关闭只读保护。例如，选中一个按钮后，可以要求助手「把按钮文案改成『保存草稿』，保留现有样式」。
 
-前置依赖：Rust（`cargo`）与 Swift 工具链（macOS 13+）。
+**收起与断开**　开启常用插件侧边栏后，点击 Bridge 的 × 会收起面板并保持连接。要断开连接，右键侧边栏图标，选择「停止 FigCN Bridge」。其他插件点 × 仍会正常关闭。
+
+**数据与费用**　只读保护会阻止写入，仍允许读取设计内容。外部助手可能将内容发往云端模型，请在连接前确认文件可与该服务共享。FigCN 不限制 MCP 调用次数，免费额度与费用以所用平台为准。
+
+[查看 AI 连接指南](https://figcn.rainforest.org.cn/help.html#ai) · [查看 Bridge 源码](plugin-bridge/)
+
+## 工作原理
+
+- **本地代理**　Rust 内核 `figcn-core` 处理 Figma 请求，支持 HTTP/2 连接复用和 WebSocket 转发。macOS 使用 SwiftUI 菜单栏，Windows 使用 WPF 托盘应用。
+- **语言包和增强规则**　启动时优先读取本地缓存，再后台检查远程更新。字体映射、插件搜索词典和界面选择器见[增强规则](docs/enhance-rules.json)。
+- **网络设置**　支持 HTTP、HTTPS、SOCKS4 和 SOCKS5 上游代理。卸载前请先停止服务并恢复代理设置。
+
+## 从源码构建
+
+在仓库根目录执行以下命令。桌面应用位于 [macos/](macos/) 和 [windows/](windows/)，共用 [Rust 内核](core/) 与 [Bridge 插件](plugin-bridge/)。
+
+### macOS
+
+安装 Rust、Cargo 和 Swift 工具链后运行：
 
 ```bash
 bash scripts/build-macos-app.sh
 ```
 
-输出产物位于 `dist-swift/FigCN.app`。
+输出位于 `dist-swift/FigCN.app`，构建脚本会一并打包 Bridge。
 
-### Windows 原生版
+### Windows
 
-前置依赖：Rust（`cargo`）与 .NET 8 SDK（Windows 10/11）。
+安装 Rust、Cargo 和 .NET 8 SDK 后，在 PowerShell 中运行：
 
-```bash
-cd core && cargo build --release && cd ..
-dotnet publish windows/FigCN.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o dist-win/FigCN-win-x64
+```powershell
+cargo build --release --manifest-path core/Cargo.toml
+$out = "dist-win/FigCN-win-x64"
+dotnet publish windows/FigCN.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o $out
+Copy-Item core/target/release/figcn-core.exe $out -Force
+Copy-Item plugin-bridge $out -Recurse -Force
 ```
 
-也可以直接在 GitHub 仓库的 **Actions -> Build Windows Beta (Native) -> Run workflow** 云端构建 Windows 测试版产物。
+完整打包步骤见 [GitHub Actions 发布流程](.github/workflows/release.yml)。
 
-更多使用说明与常见问题排查请查看 [使用帮助](docs/HELP.md)。
+## 反馈与贡献
+
+遇到漏译或兼容性问题，欢迎在[社区](https://figcn.rainforest.org.cn/community.html)或 [GitHub Issues](https://github.com/kailous/FigCN/issues) 提交。请附上操作系统、FigCN 版本和复现步骤，截图或日志中请隐去敏感信息。
 
 ## 致谢
 
