@@ -124,7 +124,7 @@ public partial class MainWindow : Window
     private string? _availableUpdateVersion;
     private string _availableUpdateUrl = "https://figcn.rainforest.org.cn/";
     private string? _availablePackageUrl;
-    private string _currentVersion = "4.1.2";
+    private string _currentVersion = "4.1.3";
     private bool _proxyHijacked;
     private bool _hijackMutedForCurrentSession;
     private DateTime? _hijackPendingSince;
@@ -1200,17 +1200,18 @@ public partial class MainWindow : Window
             Path.Combine(AppContext.BaseDirectory, "plugin-bridge"),
             Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "plugin-bridge"))
         };
-        var srcDir = candidates.FirstOrDefault(Directory.Exists);
+        var srcDir = candidates.FirstOrDefault(BridgeFiles.IsReady);
         if (srcDir != null)
         {
-            foreach (var name in new[] { "manifest.json", "code.js", "ui.html", "icon.png", "icon.svg" })
-            {
-                var src = Path.Combine(srcDir, name);
-                if (File.Exists(src))
-                {
-                    File.Copy(src, Path.Combine(fixedDir, name), overwrite: true);
-                }
-            }
+            BridgeFiles.Install(srcDir, fixedDir);
+        }
+        else if (BridgeFiles.IsReady(fixedDir))
+        {
+            AppendLog("[MCP] 内置插件不完整，保留已验证的本地插件。");
+        }
+        else
+        {
+            throw new InvalidDataException("请完整解压 FigCN 安装包并保留 plugin-bridge 文件夹");
         }
         return fixedDir;
     }
@@ -1221,20 +1222,13 @@ public partial class MainWindow : Window
         {
             var dir = EnsureFixedBridgePluginDir();
             var manifest = Path.Combine(dir, "manifest.json");
-            if (File.Exists(manifest))
-            {
-                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{manifest}\"") { UseShellExecute = true });
-                AppendLog($"[MCP] 已同步并定位固定插件路径：{manifest}（导入一次永久生效）");
-            }
-            else
-            {
-                Process.Start(new ProcessStartInfo("explorer.exe", dir) { UseShellExecute = true });
-                AppendLog($"[MCP] 已打开桥接插件目录：{dir}");
-            }
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{manifest}\"") { UseShellExecute = true });
+            AppendLog($"[MCP] 已校验并定位插件：{manifest}");
         }
         catch (Exception ex)
         {
             AppendLog($"[MCP] 打开插件目录失败：{ex.Message}");
+            ShowFeedback(FeedbackTone.Error, "Bridge 插件校验失败，请完整解压安装包并检查目录权限");
         }
     }
 

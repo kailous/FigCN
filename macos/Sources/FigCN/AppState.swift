@@ -8,6 +8,8 @@ final class AppState: ObservableObject {
     @Published var config: AppConfig = AppConfig()
     @Published var logs: [String] = []
     @Published var caInstalled: Bool = CertManager.isCATrusted
+    @Published private(set) var certificateWarning = false
+    private var certificateFailures = CertificateFailureMonitor()
     @Published var proxyHijacked: Bool = false
     @Published var hasLeftoverBackup: Bool = false
     @Published var isDetectingUpstream: Bool = false
@@ -19,6 +21,8 @@ final class AppState: ObservableObject {
     @Published var actionFeedback: ActionFeedback?
     @Published var statusBanner: String?
     @Published var showLogs: Bool = false
+    enum ManualUpdateResult { case current, failed }
+    @Published private(set) var manualUpdateResult: ManualUpdateResult?
     @Published var availableUpdate: UpdateInfo?
     @Published var isCheckingUpdate: Bool = false
     @Published var isInstallingUpdate: Bool = false
@@ -30,7 +34,7 @@ final class AppState: ObservableObject {
     @Published var isUpdatingBridgePlugin: Bool = false
 
     var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.1.2"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.1.3"
     }
 
     private let coreManager = CoreProcessManager()
@@ -137,6 +141,19 @@ final class AppState: ObservableObject {
         return nil
     }
 
+    private func handleCoreLog(_ line: String) {
+        switch certificateFailures.record(line) {
+        case .log: appendLog(line)
+        case .suppress: break
+        case .warn:
+            caInstalled = CertManager.isCATrusted
+            certificateWarning = true
+            appendLog("[证书] 客户端反复拒绝证书，请检查本地根证书并重启 Figma。相同错误每分钟汇总一次。")
+        case .summary(let count):
+            appendLog("[证书] 已合并 \(count) 条重复的证书拒绝错误。")
+        }
+    }
+
     func appendLog(_ line: String) {
         let trimmed = line.trimmingCharacters(in: .newlines)
         guard !trimmed.isEmpty else { return }
@@ -178,7 +195,8 @@ final class AppState: ObservableObject {
     }
 
     func checkForUpdates(manual: Bool = false) {
-        guard !isCheckingUpdate else { return }
+        guard !isCheckingUpdate, !isInstallingUpdate else { return }
+        if manual { manualUpdateResult = nil }
         isCheckingUpdate = true
         let currentVer = appVersion
         if manual {
@@ -188,6 +206,7 @@ final class AppState: ObservableObject {
         Task {
             do {
                 let info = try await UpdateChecker.checkLatest(currentVersion: currentVer)
+                self.manualUpdateResult = nil
                 self.isCheckingUpdate = false
                 if let info {
                     let ignored = UserDefaults.standard.string(forKey: Self.ignoredUpdateVersionKey)
@@ -195,10 +214,7 @@ final class AppState: ObservableObject {
                         self.availableUpdate = info
                     }
                     self.appendLog("[更新] 发现新版本 v\(info.version)（当前 v\(currentVer)）")
-                    if manual {
-                        self.showFeedback(.info, "发现新版本 v\(info.version)，可点击顶部横幅前往下载")
-                    }
-                    if self.lastNotifiedUpdateVersion != info.version && (manual || ignored != info.version) {
+                    if !manual && self.lastNotifiedUpdateVersion != info.version && ignored != info.version {
                         self.lastNotifiedUpdateVersion = info.version
                         ProxyNotificationManager.shared.sendUpdateAvailableNotification(
                             version: info.version,
@@ -209,14 +225,14 @@ final class AppState: ObservableObject {
                     self.availableUpdate = nil
                     if manual {
                         self.appendLog("[更新] 当前已是最新版本（v\(currentVer)）。")
-                        self.showFeedback(.success, "当前已是最新版本 v\(currentVer)")
+                        self.manualUpdateResult = .current
                     }
                 }
             } catch {
                 self.isCheckingUpdate = false
                 if manual {
                     self.appendLog("[更新] 检查更新失败：\(error.localizedDescription)")
-                    self.showFeedback(.error, "检查更新失败，请稍后重试")
+                    self.manualUpdateResult = .failed
                 }
             }
         }
@@ -228,7 +244,7 @@ final class AppState: ObservableObject {
     }
 
     func installAvailableUpdate() {
-        guard !isInstallingUpdate, let update = availableUpdate else { return }
+        guard !isCheckingUpdate, !isInstallingUpdate, let update = availableUpdate else { return }
         guard let pkgURL = update.packageURL else {
             openUpdateDownloadPage()
             return
@@ -563,6 +579,8 @@ final class AppState: ObservableObject {
 
         saveConfig()
         phase = .starting
+        certificateFailures = CertificateFailureMonitor()
+        certificateWarning = false
         appendLog("[启动] 正在启动 figcn-core (\(host):\(port))…")
 
         do {
@@ -579,7 +597,7 @@ final class AppState: ObservableObject {
                 mcpPort: config.mcpPort,
                 onLog: { [weak self] line in
                     Task { @MainActor in
-                        self?.appendLog(line)
+                        self?.handleCoreLog(line)
                     }
                 },
                 onReady: { [weak self] in
@@ -653,6 +671,7 @@ final class AppState: ObservableObject {
     func stopProxy() {
         guard phase == .running || phase == .starting else { return }
         phase = .stopping
+        certificateWarning = false
         appendLog("[停止] 正在停止代理内核…")
         stopMcpHealthPolling()
         coreManager.stop()
@@ -721,15 +740,24 @@ final class AppState: ObservableObject {
             do {
                 let certPath = try CoreProcessManager.runOneShot(["init-ca"])
                 let msg = try CertManager.installCA(certPath: certPath)
+                guard CertManager.isCATrusted else {
+                    throw NSError(domain: "FigCN.Cert", code: 1, userInfo: [
+                        NSLocalizedDescriptionKey: "当前根证书未通过系统验证，请检查钥匙串中的信任设置。"
+                    ])
+                }
                 await MainActor.run {
                     self.isInstallingCA = false
                     self.caInstalled = true
+                    self.certificateWarning = false
+                    self.certificateFailures = CertificateFailureMonitor()
                     self.statusBanner = nil
                     self.appendLog("[证书] \(msg)")
-                    self.showFeedback(.success, "根证书已安装并受系统信任")
+                    self.showFeedback(.success, "根证书已验证，请彻底退出并重新打开 Figma")
                 }
             } catch {
+                let trusted = CertManager.isCATrusted
                 await MainActor.run {
+                    self.caInstalled = trusted
                     self.isInstallingCA = false
                     self.statusBanner = nil
                     self.appendLog("[证书] 安装失败：\(error.localizedDescription)")
@@ -936,21 +964,16 @@ final class AppState: ObservableObject {
     /// 将内置桥接插件同步到固定目录 ~/.figcn/plugin-bridge，避免升级 App 后路径失效
     @discardableResult
     func syncBundledBridgePlugin() -> URL? {
-        let fm = FileManager.default
         let dest = bridgePluginInstallDir
-        try? fm.createDirectory(at: dest, withIntermediateDirectories: true)
-
         if let src = resolveBundledBridgePluginDirectory() {
-            let files = ["manifest.json", "code.js", "ui.html", "icon.png", "icon.svg"]
-            for name in files {
-                let s = src.appendingPathComponent(name)
-                let d = dest.appendingPathComponent(name)
-                guard fm.fileExists(atPath: s.path) else { continue }
-                try? fm.removeItem(at: d)
-                try? fm.copyItem(at: s, to: d)
+            do {
+                try BridgeFiles.install(BridgeFiles.read(src), to: dest)
+                return dest
+            } catch {
+                appendLog("[MCP] 内置插件同步失败：\(error.localizedDescription)")
             }
         }
-        return fm.fileExists(atPath: dest.appendingPathComponent("manifest.json").path) ? dest : nil
+        return BridgeFiles.valid(BridgeFiles.read(dest)) ? dest : nil
     }
 
     /// 直接从 GitHub 仓库拉取最新 FigCN Bridge 插件文件到固定目录 ~/.figcn/plugin-bridge
@@ -960,43 +983,44 @@ final class AppState: ObservableObject {
         let dest = bridgePluginInstallDir
         appendLog("[MCP] 正在从 GitHub 仓库同步最新 FigCN Bridge 插件到 \(dest.path)…")
 
-        Task.detached {
-            let fm = FileManager.default
-            try? fm.createDirectory(at: dest, withIntermediateDirectories: true)
+        Task {
             let base = "https://raw.githubusercontent.com/kailous/FigCN/main/plugin-bridge/"
-            let files = ["manifest.json", "code.js", "ui.html", "icon.png", "icon.svg"]
-            var updated = 0
-
-            for name in files {
+            var files: [String: Data] = [:]
+            for name in BridgeFiles.required + BridgeFiles.icons {
                 guard let url = URL(string: base + name) else { continue }
                 var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
                 req.setValue("FigCN-Updater", forHTTPHeaderField: "User-Agent")
                 do {
                     let (data, resp) = try await URLSession.shared.data(for: req)
                     if let http = resp as? HTTPURLResponse, http.statusCode == 200, !data.isEmpty {
-                        try data.write(to: dest.appendingPathComponent(name), options: .atomic)
-                        updated += 1
+                        files[name] = data
                     }
-                } catch {}
+                } catch {
+                    appendLog("[MCP] 下载 \(name) 失败：\(error.localizedDescription)")
+                }
             }
 
-            let updatedCount = updated
-            await MainActor.run {
-                self.isUpdatingBridgePlugin = false
-                if updatedCount >= 3 {
-                    self.appendLog("[MCP] 已更新 \(updatedCount) 个插件文件到 \(dest.path)")
-                    self.showFeedback(.success, "FigCN Bridge 已同步到最新版（免重新导入）")
+            isUpdatingBridgePlugin = false
+            do {
+                try BridgeFiles.install(files, to: dest)
+                appendLog("[MCP] 已校验并同步 Bridge 到 \(dest.path)")
+                showFeedback(.success, "FigCN Bridge 已同步到最新版（免重新导入）")
+            } catch {
+                appendLog("[MCP] 远端插件同步失败：\(error.localizedDescription)")
+                if BridgeFiles.valid(BridgeFiles.read(dest)) {
+                    showFeedback(.info, "同步失败，已保留现有插件")
+                } else if syncBundledBridgePlugin() != nil {
+                    showFeedback(.info, "同步失败，已恢复内置插件")
                 } else {
-                    _ = self.syncBundledBridgePlugin()
-                    self.appendLog("[MCP] 远端拉取未完成，已同步本地内置版本到 \(dest.path)")
-                    self.showFeedback(.info, "已同步内置插件到 ~/.figcn/plugin-bridge")
+                    showFeedback(.error, "Bridge 文件不完整，请重新安装 FigCN")
                 }
             }
         }
     }
 
     func openBridgePluginFolder() {
-        if let dir = syncBundledBridgePlugin() {
+        let dest = bridgePluginInstallDir
+        if let dir = BridgeFiles.valid(BridgeFiles.read(dest)) ? dest : syncBundledBridgePlugin() {
             let manifest = dir.appendingPathComponent("manifest.json")
             NSWorkspace.shared.activateFileViewerSelecting([manifest])
             showFeedback(.info, "已定位 ~/.figcn/plugin-bridge/manifest.json（导入一次永久生效）")

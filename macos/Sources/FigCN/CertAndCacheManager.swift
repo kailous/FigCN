@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Security
 
 enum CertManager {
     static var defaultCertURL: URL {
@@ -7,26 +8,31 @@ enum CertManager {
             .appendingPathComponent(".figcn/ca/figcn-ca.cer")
     }
 
-    static var certExists: Bool {
-        FileManager.default.fileExists(atPath: defaultCertURL.path)
+    static var isCATrusted: Bool {
+        isTrustedRoot(at: defaultCertURL)
     }
 
-    /// 检查证书是否已在系统或登录钥匙串中被信任
-    static var isCATrusted: Bool {
-        guard certExists else { return false }
-        let adminOut = (try? runOutput("/usr/bin/security", ["dump-trust-settings", "-d"])) ?? ""
-        if adminOut.contains("FigCN Local CA") {
-            return true
-        }
-        let userOut = (try? runOutput("/usr/bin/security", ["dump-trust-settings"])) ?? ""
-        if userOut.contains("FigCN Local CA") {
-            return true
-        }
-        return false
+    // 只接受系统实际信任的当前根证书，不把待检查的证书设为信任锚。
+    static func isTrustedRoot(at url: URL) -> Bool {
+        guard let pem = try? String(contentsOf: url, encoding: .utf8) else { return false }
+        let lines = pem.split(whereSeparator: { $0.isNewline })
+        guard lines.first == "-----BEGIN CERTIFICATE-----",
+              lines.last == "-----END CERTIFICATE-----",
+              let der = Data(base64Encoded: lines.dropFirst().dropLast().joined()),
+              let cert = SecCertificateCreateWithData(nil, der as CFData) else { return false }
+
+        var trust: SecTrust?
+        guard SecTrustCreateWithCertificates(cert, SecPolicyCreateBasicX509(), &trust) == errSecSuccess,
+              let trust,
+              SecTrustSetNetworkFetchAllowed(trust, false) == errSecSuccess,
+              SecTrustEvaluateWithError(trust, nil),
+              let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate],
+              chain.count == 1 else { return false }
+        return (SecCertificateCopyData(chain[0]) as Data) == der
     }
 
     static func installCA(certPath: String) throws -> String {
-        // 优先安装到 System 钥匙串（确保 Electron / Chromium / Figma 桌面端无条件信任）
+        // 优先安装到 System 钥匙串
         let escapedCert = certPath
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
@@ -68,18 +74,6 @@ enum CertManager {
             let err = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? "未知错误"
             throw NSError(domain: "FigCN.Cert", code: Int(proc.terminationStatus), userInfo: [NSLocalizedDescriptionKey: err])
         }
-    }
-
-    private static func runOutput(_ path: String, _ args: [String]) throws -> String {
-        let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: path)
-        proc.arguments = args
-        let outPipe = Pipe()
-        proc.standardOutput = outPipe
-        proc.standardError = Pipe()
-        try proc.run()
-        proc.waitUntilExit()
-        return String(data: outPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
     }
 }
 

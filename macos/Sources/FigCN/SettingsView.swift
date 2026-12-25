@@ -580,6 +580,7 @@ struct SettingsView: View {
                         state.checkForUpdates(manual: true)
                     }
                 }
+                updateDetails
             }
 
             settingsSection(title: "官网与开源社区") {
@@ -595,6 +596,57 @@ struct SettingsView: View {
                     }
                 }
                 .font(.system(size: 12.5, weight: .medium))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var updateDetails: some View {
+        if state.isInstallingUpdate {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(state.updateProgressText ?? "正在更新…").font(.callout)
+            }
+        } else if state.isCheckingUpdate {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("正在检查新版本…").font(.callout)
+            }
+        } else {
+            if state.manualUpdateResult == .failed {
+                Label("检查更新失败，请稍后重试", systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+            }
+            if let update = state.availableUpdate {
+                Divider()
+                HStack(spacing: 10) {
+                    Label("发现新版本 v\(update.version)", systemImage: "arrow.down.circle.fill")
+                        .font(.headline)
+                    Spacer()
+                    if update.packageURL != nil {
+                        Button("手动下载") { state.openUpdateDownloadPage() }
+                            .buttonStyle(.link)
+                    }
+                    PillActionButton(
+                        title: update.packageURL == nil ? "前往下载" : "立即更新",
+                        icon: "arrow.down.circle",
+                        style: .primary,
+                        disabled: false
+                    ) {
+                        state.installAvailableUpdate()
+                    }
+                }
+                if let notes = update.notes {
+                    Text(notes)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else if state.manualUpdateResult == .current {
+                Label("当前已是最新版本", systemImage: "checkmark.circle.fill")
+                    .font(.callout)
+                    .foregroundStyle(.green)
             }
         }
     }

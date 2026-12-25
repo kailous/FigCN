@@ -8,6 +8,21 @@ struct MenuBarView: View {
         VStack(spacing: 12) {
             statusHeroCard
 
+            if state.certificateWarning {
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.shield.fill").foregroundStyle(.orange)
+                    Text("证书被拒绝，请重新安装后重启 Figma")
+                        .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button(state.isInstallingCA ? "安装中…" : "重新安装") { state.installCA() }
+                        .controlSize(.small)
+                        .disabled(state.isInstallingCA)
+                }
+                .padding(10)
+                .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+            }
+
             if let update = state.availableUpdate {
                 updateBanner(update)
             }
@@ -317,7 +332,7 @@ struct MenuBarView: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.mini)
-            .disabled(state.isInstallingUpdate)
+            .disabled(state.isInstallingUpdate || state.isCheckingUpdate)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
