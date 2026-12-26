@@ -1,25 +1,14 @@
 import { neon } from "@neondatabase/serverless";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { readFileSync } from "node:fs";
+import {config as base,dictionaries} from "../lib/dictionaries.js";
 import { pinyin } from "pinyin-pro";
 
-const base = JSON.parse(readFileSync(new URL("../enhance-rules.json", import.meta.url), "utf8"));
-const builtin = new Set(Object.keys(base.fonts.aliases).map(s => s.toLowerCase()));
 const hash = s => createHash("sha256").update(s).digest();
 
-export function mergeRules(rows) {
-  const rules = structuredClone(base);
-  for (const {en, zh, py} of rows) {
-    if (builtin.has(en.toLowerCase())) continue;
-    rules.fonts.aliases[en] = zh;
-    rules.fonts.pinyin[en] = py;
-  }
-  return rules;
-}
-
-export function publicCatalog(rows) {
+export function publicCatalog(rows,rules=base) {
+  const builtin=new Set(Object.keys(rules.fonts.aliases).map(s=>s.toLowerCase()));
   const pending = rows.filter(row => !row.approved && !builtin.has(row.en.toLowerCase())).map(({id,en,zh,py}) => ({id,en,zh,py}));
-  const {fonts} = base;
+  const {fonts} = rules;
   const approved = Object.entries(fonts.aliases).map(([en,zh]) => ({
     en, zh, py: fonts.pinyin[en] || ""
   }));
@@ -27,10 +16,14 @@ export function publicCatalog(rows) {
 }
 
 export default async function handler(req, res) {
+  let rules=base, text;
+  try{({rules,text}=await dictionaries())}catch{console.warn("Using bundled font fallback")}
+  const builtin=new Set(Object.keys(rules.fonts.aliases).map(s=>s.toLowerCase()));
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   if (req.method === "GET" && req.query.rules === "1") {
     res.setHeader("Cache-Control", "public, s-maxage=60");
-    return res.json(base);
+    res.setHeader("Content-Type","application/json; charset=utf-8");
+    return res.end(text || JSON.stringify(base));
   }
   res.setHeader("Cache-Control", "no-store");
   const fail = (code, error) => res.status(code).json({error});
@@ -38,9 +31,9 @@ export default async function handler(req, res) {
   if (req.method === "GET" && req.query.catalog === "1") {
     try {
       const sql = neon(url);
-      return res.json(publicCatalog(await sql`SELECT id,en,zh,py,approved FROM figcn_fonts ORDER BY id DESC`));
+      return res.json(publicCatalog(await sql`SELECT id,en,zh,py,approved FROM figcn_fonts ORDER BY id DESC`,rules));
     } catch (error) {
-      if (error.code === "42P01") return res.json(publicCatalog([]));
+      if (error.code === "42P01") return res.json(publicCatalog([],rules));
       return fail(503, "清单加载失败，请稍后重试");
     }
   }

@@ -1,8 +1,0 @@
-{
-  "schema": 1,
-  "sha256": {
-    "data/plugins.json": "72c67abead2d898c767e1dd85751b5e8c73b22dfb1f770979f9e5c96ea75a149",
-    "data/plugin-history.json": "fa6cf622dabe0270a88385e32cc9a6b3f172f549f48d04c510ec12ac7b017c42",
-    "enhance-rules.json": "fa89975dc7bf050fca82ef05ad6b652a85e4ed17daba1f851095dd54c1411756"
-  }
-}

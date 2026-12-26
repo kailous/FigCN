@@ -5,7 +5,7 @@ import {neon} from '@neondatabase/serverless';
 export default async function publication(req,res){
   res.setHeader('Cache-Control','private, no-store');
   const digest=createHash('sha256').update(String(req.headers['x-queue-key']||'')).digest();
-  if(req.method!=='GET'||!timingSafeEqual(digest,Buffer.from('f693d93ed2a0a8346a182da3e490090ac36d3d46eccd4786c778efbb2d41c651','hex')))
+  if(req.method!=='GET'||!timingSafeEqual(digest,Buffer.from('f8d29273f6168c2071c62b3695b8af67aff868ba7b23ff2b83410885340ead7a','hex')))
     return res.status(403).json({error:'Forbidden'});
   const sql=neon(process.env.DATABASE_URL||process.env.POSTGRES_URL);
   const history=await sql`SELECT id,revision,state,record FROM figcn_plugin_history

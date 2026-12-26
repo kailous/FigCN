@@ -3,6 +3,11 @@
     { "path": "/api/stats?cron=1", "schedule": "55 15 * * *" }
   ],
   "rewrites": [
+    { "source": "/data/plugins.json", "destination": "/api/plugins?asset=plugins" },
+    { "source": "/data/plugin-history.json", "destination": "/api/plugins?asset=history" },
+    { "source": "/data/fonts.json", "destination": "/api/plugins?asset=fonts" },
+    { "source": "/data/manifest.json", "destination": "/api/plugins?asset=manifest" },
+    { "source": "/data/release.json", "destination": "/api/plugins?asset=release" },
     { "source": "/post/:id", "destination": "/api/post?id=:id" },
     { "source": "/img/:id", "destination": "/api/img?id=:id" },
     { "source": "/sitemap.xml", "destination": "/api/sitemap" }

@@ -1,12 +1,15 @@
-# FigCN 词典发布
+# FigCN 词典分发
 
-GitHub main 是正式数据源。为使官网直接部署同一份文件，原 data 下的 JSON 已移入官网目录。
+正式词典由 [语言包仓库](https://github.com/kailous/figma-zh-CN-localized/tree/main/lang) 的 Publish FigCN dictionaries 工作流维护。Watcher 手动或批量审核后请求运行，定时任务也会检查待发布数据。官网数据库只处理申请、修订队列和已验证的缓存。
 
-- [插件词典](../docs/data/plugins.json)
-- [插件发布和撤回历史](../docs/data/plugin-history.json)
-- [增强配置、字体和拼音](../docs/enhance-rules.json)
-- [Figma 主界面语言包](https://github.com/kailous/figma-zh-CN-localized/blob/main/lang/zh.json)
+## 稳定接口
 
-官网数据库负责申请、审核队列和修订编号。Watcher 审核后请求运行 Publish FigCN dictionaries。网页审核和触发失败的任务由每 15 分钟一次的计划任务接手，GitHub 调度可能延迟。工作流使用专用只读密钥读取已审核数据，合并到 main 的词典，校验并提交。Vercel 部署成功后官网才切换。无变更不重复提交，推送冲突时重跑。若部署失败，在 Vercel 重试对应提交。
+- /enhance-rules.json 保留旧版字段。仓库里的 fonts 是内置离线兜底，线上使用 lang/fonts.json。新增字体只在语言包仓库发布。
+- /data/manifest.json 给出三个文件的版本、更新时间和 SHA-256。/data/plugins.json、/data/plugin-history.json、/data/fonts.json 返回经过校验的文件。
+- /api/plugins、/api/plugins?archive=1、/api/fonts?catalog=1 和 /data/release.json 保持兼容。
 
-修改插件通过 Watcher 发布新修订，撤回也会形成新版本。配置直接走 Git 提交。回滚时恢复目标内容并保留历史最高修订编号，防止队列重放。不要把密钥、私人设置、原始提交记录写入仓库。
+## 更换来源
+
+先在新位置发布相同结构的清单与词典，再修改 docs/enhance-rules.json 中 dictionaries.source 和 files。保留官网路径与响应结构。文件格式变化在 docs/lib/dictionaries.js 转换，旧客户端只依赖原接口。调整生产者仓库时同步迁移 GitHub Actions、队列只读凭据和维护端的触发目标。无需让普通用户更换客户端。
+
+官网从 GitHub 读取清单与文件，整批校验后再切换。GitHub 和官网都有缓存，发布可能延迟。源文件异常时使用上次校验通过的版本。首次加载失败且无缓存时字体使用内置保底，插件接口返回 503。回滚时以更高版本发布旧内容。

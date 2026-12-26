@@ -1,6 +1,18 @@
 {
   "schema_version": 1,
   "updated_at": "2026-12-24T15:45",
+  "dictionaries": {
+    "manifest": "/data/manifest.json",
+    "plugins": "/data/plugins.json",
+    "fonts": "/data/fonts.json",
+    "source": "https://raw.githubusercontent.com/kailous/figma-zh-CN-localized/main/lang/",
+    "files": {
+      "manifest": "manifest.json",
+      "plugins": "plugins.json",
+      "history": "plugin-history.json",
+      "fonts": "fonts.json"
+    }
+  },
   "plugin_search": {
     "api_path_patterns": [
       "^/api/search",
