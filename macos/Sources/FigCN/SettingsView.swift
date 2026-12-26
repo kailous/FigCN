@@ -324,7 +324,7 @@ struct SettingsView: View {
             settingsSection(title: "画布与搜索增强模块") {
                 settingToggleRow(
                     title: "中文搜插件",
-                    desc: "纯代理层关键词映射，在 Figma 插件搜索框直接输入中文即可匹配对应英文插件",
+                    desc: "用中文搜索插件，查看已收录插件的中文名和卡片简介。",
                     isOn: $state.config.enhancePluginSearch,
                     disabled: state.phase == .running || state.phase.isBusy
                 ) { state.saveConfig() }

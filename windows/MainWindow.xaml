@@ -295,8 +295,8 @@
                         </StackPanel>
                         <StackPanel Visibility="Collapsed">
                         <Border Style="{StaticResource Card}"><StackPanel>
-                        <CheckBox x:Name="EnhancePluginSearchCheck" Content="中文搜插件" ToolTip="代理层将插件搜索中文关键词自动映射为英文" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
-                        <TextBlock Style="{StaticResource Hint}" Text="将中文搜索词映射为英文，直接在 Figma 中搜索插件。"/>
+                        <CheckBox x:Name="EnhancePluginSearchCheck" Content="中文搜插件" ToolTip="用中文搜索插件，查看已收录插件的中文名和卡片简介。" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
+                        <TextBlock Style="{StaticResource Hint}" Text="用中文搜索插件，查看已收录插件的中文名和卡片简介。"/>
                         </StackPanel></Border>
                         <Border Style="{StaticResource Card}"><StackPanel>
                         <CheckBox x:Name="EnhanceFontPickerCheck" Content="中文字体" ToolTip="字体中文名显示、中文/拼音搜索候选与常用字体收藏" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />

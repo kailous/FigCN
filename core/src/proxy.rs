@@ -498,7 +498,7 @@ async fn handle_figma_https_request(
         println!("[FigCN] 未命中规则的英文资源: https://{TARGET_HOST}{path}");
     }
 
-    // 3. 中文搜插件（纯代理层改写请求，零 JS 注入）
+    // 3. 中文搜插件的请求改写。列表和卡片由下方增强脚本处理。
     if state.enhance.flags().plugin_search {
         if let Some(rewritten) = state.enhance.rewrite_plugin_search_uri(&path).await {
             if let Ok(parsed_uri) = rewritten.parse() {
@@ -571,6 +571,17 @@ async fn handle_enhance_virtual_route(
             .header("Cache-Control", "no-store")
             .body(full_body(state.enhance.enhance_js_bytes()))
             .unwrap(),
+        (&Method::GET, "/__figcn__/plugins.json") if state.enhance.flags().plugin_search => {
+            let known = path.split_once("?v=").map(|(_, v)| v).unwrap_or("");
+            let (version, body) = state.enhance.plugin_payload(known).await;
+            Response::builder()
+                .status(if body.is_some() { StatusCode::OK } else { StatusCode::NO_CONTENT })
+                .header("Content-Type", "application/json; charset=utf-8")
+                .header("Cache-Control", "no-store")
+                .header("X-FigCN-Version", version)
+                .body(full_body(body.unwrap_or_default()))
+                .unwrap()
+        }
         (&Method::GET, "/__figcn__/rules.json") => {
             let payload = state.enhance.rules_payload_json().await;
             Response::builder()

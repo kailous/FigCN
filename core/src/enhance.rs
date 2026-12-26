@@ -1,3 +1,4 @@
+mod catalog;
 use crate::upstream::UpstreamMode;
 use anyhow::{bail, Context, Result};
 use bytes::Bytes;
@@ -37,7 +38,7 @@ impl EnhanceFlags {
     }
 
     pub fn needs_html_injection(&self) -> bool {
-        self.font_picker || self.ui3_toolbar || self.plugin_sidebar
+        self.any_enabled()
     }
 }
 
@@ -70,6 +71,7 @@ pub struct EnhanceEngine {
     upstream: Arc<UpstreamMode>,
     tls_connector: TlsConnector,
     loaded: RwLock<LoadedRules>,
+    catalog: RwLock<catalog::Catalog>,
 }
 
 impl EnhanceEngine {
@@ -89,6 +91,7 @@ impl EnhanceEngine {
 
         Ok(Self {
             flags,
+            catalog: RwLock::new(catalog::Catalog::load(&cache_dir).unwrap_or_default()),
             cache_dir,
             state_path,
             upstream,
@@ -151,6 +154,7 @@ impl EnhanceEngine {
             return None;
         }
 
+        let catalog = self.catalog.read().await;
         let mut changed = false;
         let mut pairs: Vec<(String, String)> = Vec::new();
         for (k, v) in url::form_urlencoded::parse(query.as_bytes()) {
@@ -159,7 +163,7 @@ impl EnhanceEngine {
             if search.query_params.iter().any(|p| p.eq_ignore_ascii_case(&key))
                 && contains_cjk(&val)
             {
-                if let Some(translated) = translate_chinese_query(&val, &search.keywords_sorted) {
+                if let Some(translated) = catalog.search(&val, &search.keywords_sorted) {
                     println!("[FigCN] 中文搜插件改写: \"{val}\" -> \"{translated}\"");
                     pairs.push((key, translated));
                     changed = true;
@@ -205,11 +209,15 @@ impl EnhanceEngine {
                     println!("[FigCN] 增强规则远程更新跳过({e})，继续使用本地/内置规则");
                 }
             }
+            while engine.flags.plugin_search && !engine.cache_dir.join(RULES_LOCAL_OVERRIDE_FILE).exists() {
+                engine.refresh_plugins().await;
+                tokio::time::sleep(std::time::Duration::from_secs(900)).await;
+            }
         });
     }
 
     pub async fn update_remote_rules(&self) -> Result<usize> {
-        let bytes = self.fetch_remote_rules().await?;
+        let bytes = tokio::time::timeout(std::time::Duration::from_secs(15), self.fetch_remote(ENHANCE_RULES_PATH)).await??;
         let text = std::str::from_utf8(&bytes).context("远程增强规则不是合法 UTF-8")?;
         let compiled = Self::compile_rules(text)?;
         let cache_path = self.cache_dir.join(RULES_CACHE_FILE);
@@ -286,9 +294,9 @@ impl EnhanceEngine {
         })
     }
 
-    async fn fetch_remote_rules(&self) -> Result<Bytes> {
+    async fn fetch_remote(&self, endpoint: &str) -> Result<Bytes> {
         let mut host = ENHANCE_RULES_HOST.to_string();
-        let mut path = ENHANCE_RULES_PATH.to_string();
+        let mut path = endpoint.to_string();
 
         for _ in 0..3 {
             let tcp = self.upstream.connect(&host, 443).await?;
@@ -334,7 +342,7 @@ impl EnhanceEngine {
             if !status.is_success() {
                 bail!("https://{host}{path} 返回 {status}");
             }
-            let collected = resp.into_body().collect().await?;
+            let collected = http_body_util::Limited::new(resp.into_body(), 16 * 1024 * 1024).collect().await.map_err(|e|anyhow::anyhow!("{e}"))?;
             return Ok(collected.to_bytes());
         }
 

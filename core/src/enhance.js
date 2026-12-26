@@ -6,7 +6,7 @@
   const CONFIG_URL = '/__figcn__/rules.json';
   const STATE_URL = '/__figcn__/state.json';
 
-  let flags = { font_picker: false, ui3_toolbar: false, plugin_sidebar: false };
+  let flags = { plugin_search: false, font_picker: false, ui3_toolbar: false, plugin_sidebar: false };
   let rules = null;
   let userState = {
     favorite_fonts: [],
@@ -2346,6 +2346,167 @@
   }
 
 
+  // Only the editor's resource rows and cards. Plugin frames and commands stay untouched.
+  let pluginCatalog = new Map();
+  let refreshOpenPicker = null;
+
+  function catalogEntry(plugin) {
+    return plugin.isLocal ? null : pluginCatalog.get(String(plugin.id));
+  }
+
+  function pluginLabel(plugin) {
+    const entry = catalogEntry(plugin);
+    return entry ? entry.zh + ' · ' + plugin.name : plugin.name;
+  }
+
+  function initPluginCatalog() {
+    if (window !== window.top) return;
+    const ignored = 'input,textarea,script,style,iframe,[contenteditable]:not([contenteditable=false]),[role=textbox],#figcn-plugin-bar,#figcn-plugin-picker,#figcn-plugin-submenu,#figcn-plugin-ctx';
+    const byName = new Map(), candidates = new Set(), changes = new Map();
+    const normalize = s => s.trim().replace(/\s+/g, ' ');
+    const inEditor = () => /^\/(design|file|board|slides|proto)\//.test(location.pathname);
+    let version = '', timer, active = false, retry = 2500;
+
+    function original(node) {
+      const patch = changes.get(node);
+      return normalize(patch?.after === node.data ? patch.before : node.data);
+    }
+
+    function collect(root) {
+      function add(node) {
+        if (byName.has(original(node))) candidates.add(node);
+      }
+      if (root.nodeType === Node.TEXT_NODE) return add(root);
+      if (root.nodeType !== Node.ELEMENT_NODE) return;
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n; (n = walker.nextNode());) add(n);
+    }
+
+    function identify(node, matches, next) {
+      const title = original(node);
+      let root = node.parentElement;
+      if (!root || root.closest(ignored + ',a[href*="/@"]')) return;
+      for (let depth = 0; root && root !== document.body && depth < 9; depth++, root = root.parentElement) {
+        if (root.childElementCount > 35 || root.textContent.length > 4500) break;
+        const ids = new Set();
+        for (const el of root.querySelectorAll('img[src],a[href*="/community/plugin/"]')) {
+          try {
+            const url = new URL(el.src || el.href, location.href);
+            if (url.protocol !== 'https:' || !/(^|\.)figma\.com$/.test(url.hostname)) continue;
+            const id = url.pathname.match(/^\/(?:plugins|community\/plugin)\/(\d+)(?:\/|$)/)?.[1];
+            if (id) ids.add(id);
+          } catch {}
+        }
+        if (ids.size > 1) break;
+        const id = ids.values().next().value;
+        const entry = id ? pluginCatalog.get(id) : matches.length === 1 ? matches[0] : null;
+        if (!entry) { if (id) break; continue; }
+        if (normalize(entry.name) !== title) break;
+        const more = root.querySelectorAll('[aria-label^="More actions for "],[aria-label$="的更多操作"]');
+        if (more.length > 1 || root.querySelectorAll('h1,h2,h3,[role=heading]').length > 1) break;
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        const texts = [];
+        for (let n; (n = walker.nextNode());) {
+          if (original(n) && !n.parentElement.closest(ignored)) texts.push(n);
+        }
+        const titles = texts.filter(n => original(n) === title && !n.parentElement.closest('a[href*="/@"]'));
+        const heading = titles.find(n => n.parentElement.closest('h1,h2,h3,[role=heading]'));
+        if ((heading || titles[0]) !== node) break;
+        const others = texts.filter(n => n !== node);
+        const notes = others.filter(n => original(n) === normalize(entry.tagline));
+        const author = others.some(n => {
+          const value = original(n), creator = normalize(entry.creator);
+          return value === creator || value.startsWith(creator + ' ') || value === '由 ' + creator + ' 发布';
+        });
+        const card = notes.length === 1 && (id || author);
+        const action = more[0]?.getAttribute('aria-label');
+        const matchingAction = ['More actions for ' + title, title + ' 的更多操作', title + '的更多操作'].includes(action);
+        const count = others.some(n => /^(?:插件\s*)?\d[\d.,]*[km万]?(?:\s*(?:位用户|users))?$/i.test(original(n)));
+        const icon = [...root.querySelectorAll('img[alt]')].some(img =>
+          [title, title + ' icon', 'Thumbnail for ' + title].includes(img.alt));
+        const row = id ? count || matchingAction : (matchingAction && (icon || count)) || (icon && count);
+        if (card || (row && titles.length === 1)) {
+          next.set(node, entry.zh + ' · ' + entry.name);
+          if (card) next.set(notes[0], entry.shortZh);
+          return;
+        }
+      }
+    }
+
+    function scan() {
+      timer = null;
+      const next = new Map();
+      for (const node of candidates) {
+        const matches = byName.get(original(node));
+        if (!node.isConnected || !matches || !active) candidates.delete(node);
+        else identify(node, matches, next);
+      }
+      for (const [node, patch] of changes) {
+        if (node.data === patch.after && next.get(node) === patch.value) continue;
+        if (node.data === patch.after) node.data = patch.before;
+        changes.delete(node);
+      }
+      for (const [node, value] of next) {
+        if (changes.has(node)) continue;
+        const before = node.data, after = before.replace(before.trim(), () => value);
+        changes.set(node, {before, after, value});
+        node.data = after;
+      }
+    }
+
+    const observer = new MutationObserver(records => {
+      let dirty = false;
+      for (const r of records) {
+        if (r.type === 'characterData' && changes.get(r.target)?.after === r.target.data) continue;
+        dirty = true;
+        if (r.type === 'characterData') collect(r.target);
+        for (const n of r.addedNodes) collect(n);
+      }
+      if (dirty && !timer && (candidates.size || changes.size)) timer = setTimeout(scan, 100);
+    });
+
+    function reset() {
+      observer.disconnect();
+      clearTimeout(timer);
+      candidates.clear();
+      scan();
+      active = inEditor() && byName.size > 0;
+      if (!active) return;
+      collect(document.body);
+      scan();
+      observer.observe(document.body, {subtree:true, childList:true, characterData:true, attributes:true,
+        attributeFilter:['src','href','alt','aria-label','contenteditable']});
+    }
+
+    async function refresh() {
+      try {
+        const res = await fetch('/__figcn__/plugins.json?v=' + version, {cache:'no-store'});
+        if (!res.ok || res.status === 204) return;
+        const file = await res.json();
+        if (file.schema !== 1 || !file.plugins) return;
+        pluginCatalog = new Map(Object.entries(file.plugins));
+        byName.clear();
+        for (const entry of pluginCatalog.values()) {
+          const key = normalize(entry.name);
+          if (!byName.has(key)) byName.set(key, []);
+          byName.get(key).push(entry);
+        }
+        version = res.headers.get('X-FigCN-Version') || '';
+        reset();
+        refreshOpenPicker?.();
+      } catch { /* Keep the last verified entries while the core is offline. */ }
+    }
+    async function poll() {
+      if (!document.hidden && inEditor()) {
+        await refresh();
+        retry = Math.min(60000, retry * 2);
+      }
+      setTimeout(poll, version ? 60000 : retry);
+    }
+    poll();
+    setInterval(() => { if (active !== (inEditor() && byName.size > 0)) reset(); }, 1500);
+  }
+
   // ==================== 3. 常用插件侧边栏（右侧贴边浮窗 + 0ms 秒开 + 工具栏一键固定） ====================
   function initPluginSidebar() {
     const PB_ICONS = {
@@ -3089,7 +3250,7 @@
       submenuEl.innerHTML = '';
       const title = document.createElement('div');
       title.className = 'figcn-pm-title';
-      title.textContent = entry.name;
+      title.textContent = pluginLabel(entry);
       submenuEl.appendChild(title);
 
       for (const cmd of entry.commands) {
@@ -3117,7 +3278,7 @@
       ctxEl.innerHTML = '';
       const title = document.createElement('div');
       title.className = 'figcn-pm-title';
-      title.textContent = entry.name;
+      title.textContent = pluginLabel(entry);
       ctxEl.appendChild(title);
 
       const items = [
@@ -3141,11 +3302,20 @@
       positionLeftOfAnchor(ctxEl, anchor);
     }
 
+    refreshOpenPicker = () => {
+      const list = document.querySelector('#figcn-plugin-picker.is-open .figcn-pp-list');
+      if (list) renderPickerList(list);
+    };
+
     function renderPickerList(listEl) {
       const plugins = collectPlugins();
       const q = pickerSearchQuery.trim().toLowerCase();
       const filtered = q
-        ? plugins.filter((p) => p.name.toLowerCase().includes(q) || (p.tagline || '').toLowerCase().includes(q))
+        ? plugins.filter(p => {
+            const entry = catalogEntry(p);
+            return [p.name, p.tagline, entry?.zh, entry?.shortZh, ...(entry?.keywords || [])]
+              .some(value => value && value.toLowerCase().includes(q));
+          })
         : plugins;
 
       listEl.innerHTML = '';
@@ -3183,12 +3353,12 @@
         meta.className = 'figcn-pp-meta';
         const nameEl = document.createElement('div');
         nameEl.className = 'figcn-pp-name';
-        nameEl.textContent = p.name;
+        nameEl.textContent = pluginLabel(p);
         meta.appendChild(nameEl);
-        if (p.isLocal || p.tagline) {
+        if (p.isLocal || p.tagline || catalogEntry(p)) {
           const tagEl = document.createElement('div');
           tagEl.className = 'figcn-pp-tag';
-          tagEl.textContent = p.isLocal ? '本地开发插件' : p.tagline;
+          tagEl.textContent = p.isLocal ? '本地开发插件' : catalogEntry(p)?.shortZh || p.tagline;
           meta.appendChild(tagEl);
         }
         row.appendChild(meta);
@@ -3492,7 +3662,7 @@
             const sub = entry.commands.length > 1
               ? `点击选择 ${entry.commands.length} 个子命令 · 右键管理`
               : (entry.isLocal ? '本地开发插件 · 右键管理' : '点击秒开 · 右键管理');
-            showTooltip(btn, entry.name, sub);
+            showTooltip(btn, pluginLabel(entry), sub);
           });
           btn.addEventListener('mouseleave', hideTooltip);
           btn.onclick = (e) => {
@@ -3563,7 +3733,7 @@
       const target = (rawName || '').trim().toLowerCase();
       if (!target) return null;
       return (
-        plugins.find((p) => p.name.toLowerCase() === target) ||
+        plugins.find((p) => p.name.toLowerCase() === target || pluginLabel(p).toLowerCase() === target) ||
         plugins.find((p) => target.startsWith(p.name.toLowerCase()) && p.name.length >= 2) ||
         null
       );
@@ -3794,6 +3964,7 @@
   }
 
   function bootstrap() {
+    if (flags.plugin_search) initPluginCatalog();
     if (!flags.font_picker && !flags.ui3_toolbar && !flags.plugin_sidebar) return;
     console.log('[FigCN] 增强模块已激活:', flags);
     injectBaseStyles();

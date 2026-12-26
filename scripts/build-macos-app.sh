@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="FigCN"
-BUILD_DIR="$ROOT_DIR/dist-swift"
+BUILD_DIR="${FIGCN_BUILD_DIR:-$ROOT_DIR/dist-swift}"
 APP_BUNDLE="$BUILD_DIR/$APP_NAME.app"
 
 echo "1. 编译 Rust 极简代理内核 (figcn-core)..."
@@ -61,9 +61,9 @@ cat > "$APP_BUNDLE/Contents/Info.plist" << 'EOF'
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>4.1.3</string>
+  <string>4.1.4</string>
   <key>CFBundleVersion</key>
-  <string>15</string>
+  <string>16</string>
   <key>LSMinimumSystemVersion</key>
   <string>13.0</string>
   <key>LSUIElement</key>

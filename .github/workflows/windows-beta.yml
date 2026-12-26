@@ -34,7 +34,8 @@ jobs:
         shell: bash
         run: |
           cd core
-          cargo build --release
+          cargo test --locked
+          cargo build --release --locked
 
       - name: 发布原生 Windows WPF 测试版
         shell: bash

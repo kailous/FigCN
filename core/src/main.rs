@@ -35,7 +35,7 @@ enum Commands {
         /// 启用 Figma 智能加速（直连优选 IP；若配置了上游代理则对比双路自动择优）
         #[arg(long, default_value_t = false)]
         fast_direct: bool,
-        /// 启用中文搜插件（代理层关键词映射，零 JS 注入）
+        /// 启用中文搜插件（中文名、关键词和卡片简介）
         #[arg(long, default_value_t = false)]
         enhance_plugin_search: bool,
         /// 启用中文字体选择器增强（中文名显示、中文搜索与字体收藏）
@@ -247,6 +247,7 @@ async fn main() -> Result<()> {
                 tls,
             ) {
                 if let Ok(kb) = enh.update_remote_rules().await {
+                    enh.refresh_plugins().await;
                     println!("[FigCN] 已同步远程增强规则配置 ({kb} KB)");
                 }
             }
