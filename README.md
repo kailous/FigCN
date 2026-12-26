@@ -1,6 +1,6 @@
 # FigCN · Figma 中文界面与 AI 协作助手
 
-FigCN 是一款免费的开源工具，让 Figma 官方桌面端和网页版显示中文。用中文或拼音找字体，把常用插件固定在画布旁，还可以让 AI 助手检查选中图层的配色、修改文案。
+FigCN 是一款免费的开源工具，让 Figma 官方桌面端和网页版显示中文。用中文搜插件、看卡片简介，用中文或拼音找字体，把常用插件固定在画布旁，还可以让 AI 助手检查选中图层的配色、修改文案。
 
 **只想用中文界面？** 安装 FigCN 并开启汉化即可，无需配置 AI 或导入插件。
 
@@ -11,7 +11,7 @@ FigCN 是一款免费的开源工具，让 Figma 官方桌面端和网页版显�
 | 系统 | 最新版 | 运行环境 |
 | --- | --- | --- |
 | macOS | [下载 Apple Silicon 版](https://github.com/kailous/FigCN/releases/latest/download/FigCN-mac-arm64.zip) | macOS 13 及以上，菜单栏应用 |
-| Windows | [下载 x64 测试版](https://github.com/kailous/FigCN/releases/latest/download/FigCN-win-x64.zip) | Windows 10 / 11，需 .NET 8 桌面运行时 |
+| Windows | [下载 x64 版](https://github.com/kailous/FigCN/releases/latest/download/FigCN-win-x64.zip) | Windows 10 / 11，需 .NET 8 桌面运行时 |
 
 Windows 版尚未完成实机测试。请解压整个压缩包，保留主程序旁的 `figcn-core.exe` 和 `plugin-bridge` 文件夹。
 
@@ -30,10 +30,16 @@ Windows 版尚未完成实机测试。请解压整个压缩包，保留主程序
 | 想做什么 | 怎么用 |
 | --- | --- |
 | 找中文字体 | 在字体选择器输入「思源」或拼音，收藏常用字体。 |
-| 搜索英文插件 | 用中文关键词搜索插件，FigCN 会映射到对应的英文词。 |
+| 中文搜插件 | 在「工具」中搜「斜切」找 Skew，或搜「抠图」找去背景工具。 |
 | 固定常用插件 | 点击「工具」面板中插件旁的图钉，或在侧边栏点「＋」。右键图标可排序或移除。 |
 | 减少工具切换 | 开启上下文菜单，选中文字、图形或画框时显示相应工具。可从「更多」固定常用操作。 |
 | 改善加载速度 | 开启智能加速，自动测速选择连接路径。配置上游代理后还可比较直连和代理延迟，无需修改系统 hosts。 |
+
+## 中文搜插件与插件共建
+
+从 4.1.4 起，打开「设置 → 效率增强 → 中文搜插件」，在 Figma 的「工具」面板输入中文名或关键词。已收录的插件会同时显示中文名和英文原名，悬停时可查看匹配的中文简介。插件内部界面保持原样。
+
+**找不到常用插件？** 在[插件共建页](https://figcn.rainforest.org.cn/plugins.html)粘贴 Figma Community 插件详情页链接。审核发布后，FigCN 在启动时和运行期间每 15 分钟检查词典更新。下载失败时继续使用上次校验通过的缓存。新增词条无需升级客户端。
 
 ## 让 AI 助手连接 Figma（可选）
 
@@ -57,7 +63,7 @@ FigCN Bridge 把当前设计文件连接到本机的 MCP 服务。可以使用�
 ## 工作原理
 
 - **本地代理**　Rust 内核 `figcn-core` 处理 Figma 请求，支持 HTTP/2 连接复用和 WebSocket 转发。macOS 使用 SwiftUI 菜单栏，Windows 使用 WPF 托盘应用。
-- **语言包和增强规则**　启动时优先读取本地缓存，再后台检查远程更新。字体映射、插件搜索词典和界面选择器见[增强规则](docs/enhance-rules.json)。
+- **语言包和增强规则**　启动时优先读取本地缓存，再后台检查远程更新。[语言包仓库](https://github.com/kailous/figma-zh-CN-localized/tree/main/lang)维护主界面译文、插件词典、字体别名和拼音。[增强规则](docs/enhance-rules.json)配置分发地址、通用搜索关键词和界面选择器。客户端通过官网稳定路径获取插件词典及校验清单。
 - **网络设置**　支持 HTTP、HTTPS、SOCKS4 和 SOCKS5 上游代理。卸载前请先停止服务并恢复代理设置。
 
 ## 从源码构建

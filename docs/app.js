@@ -335,7 +335,7 @@ if (stageFrame) {
 
 updateScrollEffects();
 
-// Windows 测试版下载提示弹窗
+// Windows 版下载提示弹窗
 const winDownloadBtn = document.getElementById("winDownloadBtn");
 const winModal = document.getElementById("winModal");
 const winModalClose = document.getElementById("winModalClose");
@@ -1073,7 +1073,7 @@ if (scenes) {
   });
 
   const fonts = { 思源: ["思源黑体", "思源宋体"], 苹方: ["苹方-简", "苹方-繁"], heiti: ["华文黑体", "黑体-简"] };
-  const keywords = { 抠图: "remove background", 渐变: "gradient", 样机: "mockup" };
+  const keywords = { 斜切: "斜切 · Skew", 图标库: "图标库 · Iconify", 样机: "mockup" };
   scenes.querySelectorAll(".scene-picks button").forEach(button => {
     button.onclick = () => {
       const card = button.closest(".scene-art");

@@ -5,12 +5,12 @@ const site='https://figcn.rainforest.org.cn/'
 const words=JSON.parse(fs.readFileSync('enhance-rules.json')).plugin_search.keywords
 const privacy='只读保护能阻止写入，但外部模型仍可能收到读取的内容。请先用不含客户资料的测试文件。FigCN 不限 MCP 调用次数，外部客户端和模型可能收费。'
 const guides=[
-['chinese-plugin-search','中文搜插件','Figma 插件不知道英文名，怎么用中文搜？','在 FigCN 开启汉化后，打开 Figma 插件搜索，输入「抠图」。FigCN 会匹配英文关键词 remove background，交给 Figma 搜索。','查找商品图工具',[
-'打开设计文件的「工具」面板，切到插件搜索。先输入「抠图」，查看插件说明是否支持去背景。',
-'想把商品图放进手机屏幕？试试「手机样机」。只输入「样机」时范围更广，还可能出现包装等其他类型。',
-'选好后，用一张可公开的图片测试边缘、阴影和透明区域。满意后点插件旁的图钉，固定到画布旁。'],
-'为什么中文搜不到，英文却可以？','中文匹配依赖词库。把长句缩成下表中的短词，或直接搜对应英文。结果由 Figma 提供，第三方插件的费用和图片处理方式各不相同。',
-'<table><caption>当前词库中的检索词</caption>'+['抠图','手机样机','样机','弥散渐变','图标'].map(k=>'<tr><th>'+k+'</th><td lang="en">'+words[k]+'</td></tr>').join('')+'</table>',1],
+['chinese-plugin-search','中文搜插件','Figma 插件不知道英文名，怎么用中文搜？','在 Figma 的「工具」面板输入「斜切」查找 Skew，或输入「抠图」查找去背景工具。已收录的插件会显示中文名和卡片简介。','用中文找插件',[
+'使用 FigCN 4.1.4 或更高版本，在「设置 → 效率增强」确认已开启「中文搜插件」，再启动服务。',
+'打开设计文件，在「工具」面板搜索「斜切」。看到「斜切 · Skew」后，悬停查看中文简介。插件内部界面保持原样。',
+'如果只知道用途，试试下表中的通用关键词。搜索结果由 Figma 提供。'],
+'找不到插件怎么办？','先试试英文原名。若清单中没有这个插件，可提交 Figma Community 详情页链接。审核发布后，FigCN 在启动时和运行期间每 15 分钟检查词典更新。网络异常时继续使用缓存。',
+'<p><a href="plugins.html">查看中文插件清单或提交链接 →</a></p><table><caption>通用关键词与英文搜索词</caption>'+['抠图','手机样机','样机','弥散渐变','图标'].map(k=>'<tr><th>'+k+'</th><td lang="en">'+words[k]+'</td></tr>').join('')+'</table>',1],
 ['plugin-sidebar','常用插件','如何把常用 Figma 插件固定在画布旁？','打开 FigCN 的「常用插件侧边栏」，进入 Figma 文件，在「工具」面板点插件旁的图钉。以后点画布旁的图标就能启动它。','按工作顺序整理插件',[
 '先选三个反复使用的工具。做电商图时，可以依次放去背景、样机和图标插件。',
 '已用过的插件也可以点侧边栏的「＋」查找并固定。遇到多命令插件，点开后再选具体命令。',
@@ -62,7 +62,7 @@ fs.writeFileSync(name,`<!doctype html>
 ${body}
 </main><footer><a href="help.html">安装与排错</a><a href="changelog.html">更新记录</a><a href="https://github.com/kailous/FigCN">GitHub ↗</a></footer></body></html>\n`)
 }
-page('guides.html','FigCN 功能指南','从中文搜插件到让 AI 校对画布，选一个手头的任务开始。',guides.map((g,i)=>`<div class="row"><small>0${i+1}　${g[1]}</small>${link(i)}</div>`).join('\n')+'<h2>更多使用技巧</h2><p><a href="figma-chinese-fonts.html">中文字体与收藏</a>　<a href="figma-slow-fix.html">加载加速</a>　<a href="figma-version-outdated.html">版本提示</a></p>')
+page('guides.html','FigCN 功能指南','从中文搜插件到让 AI 校对画布，选一个手头的任务开始。',guides.map((g,i)=>`<div class="row"><small>0${i+1}　${g[1]}</small>${link(i)}</div>`).join('\n')+'<h2>更多使用技巧</h2><p><a href="plugins.html">插件清单与提交</a>　<a href="figma-chinese-fonts.html">中文字体与收藏</a>　<a href="figma-slow-fix.html">加载加速</a>　<a href="figma-version-outdated.html">版本提示</a></p>')
 guides.forEach(([slug,label,title,desc,task,steps,q,a,demo,next],i)=>page(file(i),title,desc,`${demo}
 <h2>${task}</h2><ol>${steps.map(s=>'<li>'+s+'</li>').join('\n')}</ol>
 <h2>${q}</h2><p>${a}</p>

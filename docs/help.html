@@ -419,7 +419,7 @@
                 </tr>
                 <tr>
                   <td><strong>Windows</strong></td>
-                  <td>Windows 10 / 11 x64 测试版（需安装 .NET 8 Desktop Runtime）</td>
+                  <td>Windows 10 / 11 x64（需安装 .NET 8 Desktop Runtime）</td>
                 </tr>
               </tbody>
             </table>
@@ -450,7 +450,7 @@
 
           <h3>Windows 安装步骤</h3>
           <ol>
-            <li>下载并解压 Windows 测试版压缩包 <code>FigCN-win-x64.zip</code>，运行 <code>FigCN.exe</code>。</li>
+            <li>下载并解压 Windows 版压缩包 <code>FigCN-win-x64.zip</code>，运行 <code>FigCN.exe</code>。</li>
             <li>首次使用点击 <strong>安装证书</strong>，程序会通过系统 <code>X509Store</code> 将 <code>figcn-ca.cer</code> 导入当前用户的「受信任的根证书颁发机构」（通常无需 UAC 提权）。</li>
             <li>如有使用其他代理工具，勾选 <strong>使用上游代理</strong> 并点击 <strong>侦测</strong>，随后点击 <strong>启动汉化代理</strong>。</li>
           </ol>
@@ -487,7 +487,9 @@
           </ul>
           <h3>4.5 中文搜索与上下文菜单</h3>
           <p>在字体选择器里输入「思源」或 pingfang，用方向键选中候选项，回车确认。点星号收藏常用字体。搜索只帮助定位字体，不会安装缺失的字体。</p>
-          <p>在插件搜索框输入「抠图」或「样机」，FigCN 会匹配对应的英文关键词。选中文字时，上下文菜单显示文字操作；多选图层时，可直接对齐。</p>
+          <p>在「设置 → 效率增强」开启「中文搜插件」，在 Figma 的「工具」面板输入「斜切」查找 Skew。已收录的插件会同时显示中文名和英文原名，悬停时可查看中文简介。插件内部界面保持原样。</p>
+          <p>没有找到？到<a class="inline-link" href="./plugins.html">插件共建页</a>提交 Figma Community 插件详情页链接，审核发布后自动同步。FigCN 启动时及运行期间每 15 分钟检查插件词典，下载失败时继续使用缓存。</p>
+          <p>选中文字时，上下文菜单显示文字操作；多选图层时，可直接对齐。</p>
           <h3>4.6 常用插件侧边栏</h3>
           <p>打开 Figma 的「工具」面板，点击插件旁的图钉。也可以点侧边栏的「＋」搜索并固定插件。右键图标可调整顺序或移除。</p>
           <p>如果没有看到侧边栏，请检查 FigCN 的「常用插件侧边栏」开关，再打开设计文件。</p>

@@ -43,7 +43,7 @@
   <meta name="twitter:image" content="https://figcn.rainforest.org.cn/figma-figcn.png" />
 
   <link rel="preconnect" href="https://api.github.com" crossorigin />
-  <link rel="stylesheet" href="./style.css?v=411b" />
+  <link rel="stylesheet" href="./style.css?v=414" />
 
   <!-- Structured Data (JSON-LD) -->
   <script type="application/ld+json">
@@ -76,7 +76,7 @@
         "downloadUrl": "https://github.com/kailous/FigCN/releases/latest",
         "softwareVersion": "4.1.4",
         "applicationCategory": "UtilitiesApplication",
-        "operatingSystem": "macOS 13 及以上（Apple Silicon）或 Windows 10/11 x64（测试版）",
+        "operatingSystem": "macOS 13 及以上（Apple Silicon）或 Windows 10/11 x64",
         "inLanguage": "zh-CN",
         "image": "https://figcn.rainforest.org.cn/favicon-192x192.png",
         "screenshot": "https://figcn.rainforest.org.cn/figma-figcn.png",
@@ -202,7 +202,7 @@
         </p>
         <div class="cta-group">
           <a class="btn btn-white" id="macDownloadBtn" href="https://github.com/kailous/FigCN/releases/download/v4.1.4/FigCN-mac-arm64.zip" download>下载 macOS 版 <span class="btn-ver" data-ver-badge>v4.1.4</span></a>
-          <a class="btn" id="winDownloadBtn" href="https://github.com/kailous/FigCN/releases/download/v4.1.4/FigCN-win-x64.zip" download>下载 Windows 测试版 <span class="btn-ver" data-ver-badge>v4.1.4</span></a>
+          <a class="btn" id="winDownloadBtn" href="https://github.com/kailous/FigCN/releases/download/v4.1.4/FigCN-win-x64.zip" download>下载 Windows 版 <span class="btn-ver" data-ver-badge>v4.1.4</span></a>
           <a class="btn btn-ghost" href="#usage">三步上手 →</a>
         </div>
         <div class="build-status-card" id="buildStatusCard" role="status" aria-live="polite" hidden>
@@ -220,7 +220,7 @@
             <span class="build-fallback" id="buildFallback" hidden></span>
           </div>
         </div>
-        <p class="platform-note">macOS 13+ · Apple Silicon　/　Windows x64 测试版</p>
+        <p class="platform-note">macOS 13+ · Apple Silicon　/　Windows x64</p>
         <div class="hero-metrics">
           <span><strong>零修改</strong> 官方正版客户端</span>
           <span><strong>双路择优</strong> 免改 hosts 智能加速</span>
@@ -295,15 +295,15 @@
         <article class="work-scene">
           <div class="scene-art scene-plugin">
             <div class="scene-window">
-              <div class="scene-query">抠图</div>
-              <div class="plugin-match" aria-live="polite"><span aria-hidden="true"></span><strong>remove background</strong></div>
+              <div class="scene-query">斜切</div>
+              <div class="plugin-match" aria-live="polite"><span aria-hidden="true"></span><strong>斜切 · Skew</strong></div>
             </div>
             <div class="scene-picks" aria-label="插件搜索示例">
-              <button aria-pressed="true">抠图</button><button aria-pressed="false">渐变</button><button aria-pressed="false">样机</button>
+              <button aria-pressed="true">斜切</button><button aria-pressed="false">图标库</button><button aria-pressed="false">样机</button>
             </div>
           </div>
-          <h3>用中文，找英文插件</h3>
-          <p>搜「抠图」就能找去背景的插件。想做渐变或套样机，也直接用中文搜。</p>
+          <h3>搜「斜切」，找到 Skew</h3>
+          <p>输入中文名或关键词，查看已收录插件的英文原名和中文简介。<a class="inline-link" href="./plugins.html">找不到插件？提交链接 →</a></p>
         </article>
       </div>
 
@@ -574,6 +574,10 @@
       </div>
       <div class="faq-clean">
         <details>
+          <summary>插件里的按钮也会变成中文吗？</summary>
+          <p>「中文搜插件」只帮助查找和了解插件。已收录的插件会显示中英文名称和中文卡片简介，插件内部界面由开发者提供。<a class="inline-link" href="./plugins.html">查看已收录插件</a></p>
+        </details>
+        <details>
           <summary>如何把常用插件放在画布旁？</summary>
           <p>打开 Figma 的「工具」面板，点击插件旁的图钉。也可以点侧边栏的「＋」搜索并固定插件。右键图标可调整顺序或移除。</p>
         </details>
@@ -657,10 +661,10 @@
   <div class="modal-backdrop" id="winModal" role="dialog" aria-modal="true" aria-labelledby="winModalTitle" hidden>
     <div class="modal-card">
       <button type="button" class="modal-close" id="winModalClose" aria-label="关闭弹窗">×</button>
-      <div class="modal-badge">Windows 测试版说明</div>
+      <div class="modal-badge">Windows 安装说明</div>
       <h3 id="winModalTitle">Windows 版尚未完成实机测试</h3>
       <p>
-        Windows x64 版需要 .NET 8 Desktop Runtime。目前还在早期测试阶段，暂未在真机上完成全部兼容验证，可能会遇到证书、界面或网络代理方面的异常。
+        Windows x64 版需要 .NET 8 Desktop Runtime。暂未在真机上完成全部兼容验证，可能会遇到证书、界面或网络代理方面的异常。
         如果你在体验中遇到任何问题，欢迎前往社区论坛直接提交反馈（无需登录），非常感谢你的测试与支持！
       </p>
       <div class="modal-actions">
@@ -695,6 +699,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=411b" defer></script>
+  <script src="./app.js?v=414" defer></script>
 </body>
 </html>

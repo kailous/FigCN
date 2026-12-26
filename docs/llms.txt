@@ -3,7 +3,8 @@
 > FigCN 是免费开源的 Figma 中文增强助手，适用于官方桌面客户端和网页版。它通过本地代理提供中文界面和智能加速，无需修改官方安装包。
 
 - 当前版本和下载地址以 [官网版本信息](https://figcn.rainforest.org.cn/version.json) 为准。
-- macOS 13+（Apple Silicon）和 Windows 10/11 x64（测试版，需要 .NET 8 Desktop Runtime）。当前两款应用解压后均在 10 MB 以内。
+- macOS 13+（Apple Silicon）和 Windows 10/11 x64（需要 .NET 8 Desktop Runtime）。当前两款应用解压后均在 10 MB 以内。
+- [中文插件清单与提交](https://figcn.rainforest.org.cn/plugins.html) 在「设置 → 效率增强」开启「中文搜插件」，在 Figma 的「工具」面板输入「斜切」查找 Skew。已收录的插件会同时显示中文名和英文原名，悬停时可查看中文简介。插件内部界面保持原样。
 - [中文搜索与上下文菜单](https://figcn.rainforest.org.cn/#shortcuts)：用中文或拼音找字体，用中文搜插件，按图层类型显示快捷操作。
 - [常用插件侧边栏](https://figcn.rainforest.org.cn/#bridge-demo)：从工具面板固定插件。只有 FigCN Bridge 收起后继续运行，普通插件正常关闭。
 - [AI 协作](https://figcn.rainforest.org.cn/#agents)：支持连接本地 MCP 服务的 Agent。FigCN 不限调用次数，外部工具和模型有各自的额度和费用。
@@ -32,7 +33,7 @@
 
 ## FigCN 功能指南
 
-- [Figma 插件不知道英文名，怎么用中文搜？](https://figcn.rainforest.org.cn/figma-chinese-plugin-search.html) 在 FigCN 开启汉化后，打开 Figma 插件搜索，输入「抠图」。FigCN 会匹配英文关键词 remove background，交给 Figma 搜索。
+- [Figma 插件不知道英文名，怎么用中文搜？](https://figcn.rainforest.org.cn/figma-chinese-plugin-search.html) 在 Figma 的「工具」面板输入「斜切」查找 Skew，或输入「抠图」查找去背景工具。已收录的插件会显示中文名和卡片简介。
 - [如何把常用 Figma 插件固定在画布旁？](https://figcn.rainforest.org.cn/figma-plugin-sidebar.html) 打开 FigCN 的「常用插件侧边栏」，进入 Figma 文件，在「工具」面板点插件旁的图钉。以后点画布旁的图标就能启动它。
 - [怎么用 FigCN 给 Figma 接入本地 MCP？](https://figcn.rainforest.org.cn/figma-mcp.html) 在 FigCN 启动 MCP 服务，在 Figma 桌面端运行 FigCN Bridge，再把服务地址填进支持本地 MCP 的 AI 客户端。三个环节都连通后，助手才能读取选区。
 - [如何用 DeepSeek Harness 核对 Figma 配色？](https://figcn.rainforest.org.cn/figma-deepseek.html) 使用支持本地 MCP 的 DeepSeek Harness，连接 FigCN 后，可以直接核对选中图层的填充色。这个流程需要能调用工具的客户端，单独打开聊天网页无法完成。

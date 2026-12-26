@@ -2311,7 +2311,7 @@ footer a:hover {
 .font-match span.song { font-family:'Songti SC',SimSun,serif }
 .plugin-match strong { font-weight:500 }
 .plugin-match span { width:38px; height:38px; border-radius:9px; background:radial-gradient(circle,#ffc570 37%,transparent 39%),repeating-conic-gradient(#777 0 25%,#444 0 50%) 0 0/14px 14px }
-.plugin-match[data-kind="渐变"] span { background:linear-gradient(135deg,#ffc050,#ff5688,#764dff) }
+.plugin-match[data-kind="图标库"] span { background:linear-gradient(135deg,#ffc050,#ff5688,#764dff) }
 .plugin-match[data-kind="样机"] span { background:linear-gradient(130deg,#5bf1ff,#5464df); border:6px solid #13161b; outline:1px solid #999 }
 @media(max-width:900px) {
   .work-scenes { grid-template-columns:1fr }
