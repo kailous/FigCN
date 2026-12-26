@@ -18,8 +18,8 @@ export function mergeRules(rows) {
 }
 
 export function publicCatalog(rows) {
-  const pending = rows.filter(row => !row.approved).map(({id,en,zh,py}) => ({id,en,zh,py}));
-  const {fonts} = mergeRules(rows.filter(row => row.approved));
+  const pending = rows.filter(row => !row.approved && !builtin.has(row.en.toLowerCase())).map(({id,en,zh,py}) => ({id,en,zh,py}));
+  const {fonts} = base;
   const approved = Object.entries(fonts.aliases).map(([en,zh]) => ({
     en, zh, py: fonts.pinyin[en] || ""
   }));
@@ -29,14 +29,8 @@ export function publicCatalog(rows) {
 export default async function handler(req, res) {
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   if (req.method === "GET" && req.query.rules === "1") {
-    try {
-      const sql = neon(url);
-      const rows = await sql`SELECT en, zh, py FROM figcn_fonts WHERE approved ORDER BY id`;
-      res.setHeader("Cache-Control", "public, s-maxage=60");
-      return res.json(mergeRules(rows));
-    } catch {
-      return res.json(base);
-    }
+    res.setHeader("Cache-Control", "public, s-maxage=60");
+    return res.json(base);
   }
   res.setHeader("Cache-Control", "no-store");
   const fail = (code, error) => res.status(code).json({error});
@@ -87,7 +81,7 @@ export default async function handler(req, res) {
       VALUES (${key},${en},${zh},${py},${source}) ON CONFLICT DO NOTHING RETURNING id`;
     if (rows.length) return res.json({message:"提交成功，等待审核"});
     const [existing] = await sql`SELECT approved FROM figcn_fonts WHERE family=${key}`;
-    return res.json({message:existing?.approved ? "已收录" : "已有提交，等待审核"});
+    return res.json({message:existing?.approved ? "已审核，等待 GitHub 发布" : "已有提交，等待审核"});
   } catch {
     return fail(503, "字体库暂时不可用，请稍后重试");
   }

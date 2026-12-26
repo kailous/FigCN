@@ -12,7 +12,7 @@ export function parseLink(raw) {
   } catch { return null; }
 }
 
-function entry(data) {
+export function entry(data) {
   const text = (v, n, chinese = false) => typeof v === 'string' && v.trim() === v && v.length > 0 &&
     v.length <= n && !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(v) && (!chinese || /\p{Script=Han}/u.test(v));
   const {name, zh, creator, tagline, shortZh, keywords} = data || {};
@@ -22,19 +22,27 @@ function entry(data) {
   return {name, zh, creator, tagline, shortZh, keywords:[...new Set(keywords)]};
 }
 
-export function handlerFor(connect) {
+export function handlerFor(connect,release,archive) {
+  const deployed=new Map(archive.history.map(row=>[row.id,row.revision]));
+  function status(row){
+    if(['published','withdrawn'].includes(row.state) && (deployed.get(row.id)??0)<row.revision)
+      return 'queued';
+    return row.state;
+  }
   return async (req,res) => {
     res.setHeader('Cache-Control','no-store');
     const error = (status,message) => res.status(status).json({error:message});
     if (!['GET','POST'].includes(req.method)) return error(405,'不支持该请求');
     const {action,id,revision,link,record} = req.body || {};
     const read = req.method === 'GET';
+    if(read) return res.json(req.query?.archive==='1'?archive:release);
     if (!read && action !== 'submit') {
       const secret = process.env.ADMIN_TOKEN;
       if (!secret || !timingSafeEqual(digest(secret),digest(String(req.headers['x-admin-token']||''))))
         return error(403,'请先连接管理员账号');
     }
     const pluginID = parseLink(link);
+    if(read) return res.json(req.query?.archive==='1'?archive:release);
     if (!read && action==='submit' && !pluginID) return error(400,'请粘贴 Figma Community 插件链接');
     try {
       const sql = connect();
@@ -42,41 +50,29 @@ export function handlerFor(connect) {
         id text PRIMARY KEY, state text NOT NULL DEFAULT 'pending', record jsonb,
         revision integer NOT NULL DEFAULT 0, source text NOT NULL,
         created timestamptz NOT NULL DEFAULT now(), updated timestamptz NOT NULL DEFAULT now())`;
-      const archive = read && req.query?.archive === '1';
-      if (archive || (!read && action!=='submit' && action!=='list')) {
+      if (action!=='submit' && action!=='list') {
         await sql`CREATE TABLE IF NOT EXISTS figcn_plugin_history (
           id text NOT NULL, revision integer NOT NULL, state text NOT NULL, record jsonb,
           PRIMARY KEY(id,revision))`;
       }
-      if (archive) {
-        const history = await sql`SELECT id,revision,state,record FROM figcn_plugin_history
-          UNION SELECT id,revision,state,record FROM figcn_plugins WHERE state='published'
-          ORDER BY id,revision`;
-        return res.json({schema:1,history});
-      }
-      if (read) {
-        const rows = await sql`SELECT id,revision,record FROM figcn_plugins WHERE state='published' ORDER BY id`;
-        const plugins = Object.fromEntries(rows.map(row=>[row.id,{...row.record,revision:row.revision}]));
-        return res.json({schema:1, version:digest(JSON.stringify(plugins)).toString('hex'), plugins});
-      }
       if (action==='submit') {
         const ip = String(req.headers['x-forwarded-for']||'unknown').split(',')[0].trim();
         const source=digest('figcn-plugins:'+ip).toString('hex');
-        const [known] = await sql`SELECT state FROM figcn_plugins WHERE id=${pluginID}`;
-        if (known) return res.json({id:pluginID,state:known.state,duplicate:true});
+        const [known] = await sql`SELECT id,state,revision FROM figcn_plugins WHERE id=${pluginID}`;
+        if (known) return res.json({id:pluginID,state:status(known),duplicate:true});
         const rows = await sql`INSERT INTO figcn_plugins(id,source)
           SELECT ${pluginID},${source} WHERE (SELECT count(*) FROM figcn_plugins
             WHERE source=${source} AND created > now()-interval '1 hour') < 15
           ON CONFLICT DO NOTHING RETURNING id`;
         if (!rows.length) {
-          const [other] = await sql`SELECT state FROM figcn_plugins WHERE id=${pluginID}`;
-          if (other) return res.json({id:pluginID,state:other.state,duplicate:true});
+          const [other] = await sql`SELECT id,state,revision FROM figcn_plugins WHERE id=${pluginID}`;
+          if (other) return res.json({id:pluginID,state:status(other),duplicate:true});
           return error(429,'本小时提交次数已达上限，请稍后再试');
         }
         return res.json({id:pluginID,state:'pending',duplicate:false});
       }
-      if (action==='list') return res.json(await sql`SELECT id,state,record,revision FROM figcn_plugins
-        ORDER BY (state='pending') DESC, (state='published') DESC, updated DESC`);
+      if (action==='list') return res.json((await sql`SELECT id,state,record,revision FROM figcn_plugins
+        ORDER BY (state='pending') DESC, (state='published') DESC, updated DESC`).map(row=>({...row,state:status(row)})));
       if (!idOK(id) || !Number.isSafeInteger(revision) || revision < 0) return error(400,'编号或版本无效');
       const state = {publish:'published',withdraw:'withdrawn',reject:'rejected',reopen:'pending'}[action];
       if (typeof state!=='string') return error(400,'未知操作');

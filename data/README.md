@@ -1,10 +1,12 @@
-# FigCN 公开数据
+# FigCN 词典发布
 
-- plugins.json 与线上插件词典一致，ID 使用字符串。
-- plugin-history.json 保留启用留档时的已发布版本，以及之后的每次发布、修改和撤回。以 ID 和 revision 定位版本。
-- enhance-rules.json 为 docs/enhance-rules.json 合并已审核字体后的完整配置，包含搜索规则、选择器、样式、字体别名和拼音。
-- Figma 主界面翻译保存在 [语言包仓库](https://github.com/kailous/figma-zh-CN-localized/blob/main/lang/zh.json)。
+GitHub main 是正式数据源。为使官网直接部署同一份文件，原 data 下的 JSON 已移入官网目录。
 
-官网继续使用数据库处理审核并即时提供线上数据。GitHub Actions 每小时第 13、43 分计划同步，也可手动运行 Archive FigCN dictionaries。调度可能延后。仅数据变化时提交。遇到版本不一致、历史缺失或字体消失时停止写入，检查源数据后重跑。恢复时从指定提交取出文件，核对后经审核接口重新发布。直接编辑快照不会改变官网。
+- [插件词典](../docs/data/plugins.json)
+- [插件发布和撤回历史](../docs/data/plugin-history.json)
+- [增强配置、字体和拼音](../docs/enhance-rules.json)
+- [Figma 主界面语言包](https://github.com/kailous/figma-zh-CN-localized/blob/main/lang/zh.json)
 
-请勿提交后台密钥、个人偏好、待审核申请、反馈、访问记录或统计明细。
+官网数据库负责申请、审核队列和修订编号。Watcher 审核后请求运行 Publish FigCN dictionaries。网页审核和触发失败的任务由每 15 分钟一次的计划任务接手，GitHub 调度可能延迟。工作流使用专用只读密钥读取已审核数据，合并到 main 的词典，校验并提交。Vercel 部署成功后官网才切换。无变更不重复提交，推送冲突时重跑。若部署失败，在 Vercel 重试对应提交。
+
+修改插件通过 Watcher 发布新修订，撤回也会形成新版本。配置直接走 Git 提交。回滚时恢复目标内容并保留历史最高修订编号，防止队列重放。不要把密钥、私人设置、原始提交记录写入仓库。

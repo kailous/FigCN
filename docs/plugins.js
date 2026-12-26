@@ -47,7 +47,7 @@ form.addEventListener('submit',async e=>{
       body:JSON.stringify({action:'submit',link:form.elements.link.value.trim()})});
     const data=await r.json();
     result.dataset.state=r.ok?'ok':'error';
-    result.textContent=r.ok?({published:'该插件已收录，可在下方查看。',rejected:'这条申请未通过审核。',withdrawn:'该词条已撤回。'}[data.state]||
+    result.textContent=r.ok?({queued:'已审核，正在等待 GitHub 发布。',published:'该插件已收录，可在下方查看。',rejected:'这条申请未通过审核。',withdrawn:'该词条已撤回。'}[data.state]||
       (data.duplicate?'已有相同申请，正在等待审核。':'提交成功，已加入待审核列表。')):data.error;
     if(r.ok) form.reset();
     if(data.state==='published')load();

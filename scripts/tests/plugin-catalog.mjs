@@ -8,7 +8,8 @@ const sql=async (parts,...args)=>{
   try{return (await db.query(query,args)).rows}
   catch(e){console.error(e.message);throw e}
 };
-const handle=handlerFor(()=>sql);
+const release={plugins:{}}, archive={history:[]};
+const handle=handlerFor(()=>sql,release,archive);
 process.env.ADMIN_TOKEN='local-test-only';
 export async function call(body,admin=false,code=200,query={}){
   const r={statusCode:200,status(n){this.statusCode=n;return this},setHeader(){},json(v){return v}};
@@ -31,11 +32,16 @@ await call(pub,false,403);
 await call({...pub,record:{...record,zh:'English'}},true,400);
 await call(pub,true);
 const first=await call();
-assert.equal(first.plugins[id].zh,'斜切');
+assert.deepEqual(first.plugins,{});
+assert.equal((await call({action:'list'},true))[0].state,'queued');
+assert.deepEqual((await call(null,false,200,{archive:'1'})).history,[]);
+release.plugins[id]={...record,revision:1};
 await call(pub,true,409);
 await call({...pub,record:{...record,zh:'倾斜'},revision:1},true);
-assert.notEqual((await call()).version,first.version);
+assert.equal((await call()).plugins[id].zh,'斜切');
 await call({action:'withdraw',id,revision:2},true);
+assert.equal((await call()).plugins[id].zh,'斜切');
+delete release.plugins[id];
 assert.deepEqual((await call()).plugins,{});
 await call({action:'reopen',id,revision:3},true);
 await call({action:'reject',id,revision:4},true);
@@ -43,7 +49,7 @@ assert.equal((await call({action:'submit',link})).state,'rejected');
 for(let i=0;i<14;i++) await call({action:'submit',link:link+i});
 await call({action:'submit',link:link+'55'},false,429);
 console.log('PASS validation, auth, duplicate, draft isolation, publish, conflict, update, withdrawal, reopen, rejection, rate limit');
-const {history}=await call(null,false,200,{archive:'1'});
+const history=await sql`SELECT * FROM figcn_plugin_history ORDER BY revision`;
 assert.deepEqual(history.map(x=>[x.revision,x.state,x.record?.zh]),[[1,'published','斜切'],[2,'published','倾斜'],[3,'withdrawn',undefined]]);
 assert.equal(history[2].record,null);
 console.log('PASS public history, no rejected or pending data');

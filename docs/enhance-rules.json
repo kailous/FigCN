@@ -9,7 +9,12 @@
       "^/api/community/search",
       "^/api/universal_search"
     ],
-    "query_params": ["query", "q", "search", "keyword"],
+    "query_params": [
+      "query",
+      "q",
+      "search",
+      "keyword"
+    ],
     "keywords": {
       "去背景": "remove background",
       "抠图": "remove background",
@@ -300,7 +305,9 @@
       "HYRunYuan": "汉仪润圆",
       "HYShangWeiShouShuW": "汉仪尚巍手书",
       "ZiHunBianTaoTi": "字魂扁桃体",
-      "ZiHunDaHei": "字魂大黑"
+      "ZiHunDaHei": "字魂大黑",
+      "ZHDWCTT_T": "字魂动物餐厅体",
+      "Fontquan-XinYiJiXiangSong": "字体圈欣意吉祥宋"
     },
     "pinyin": {
       "PingFang SC": "pingfang pf",
@@ -415,7 +422,9 @@
       "HYRunYuan": "hanyirunyuan hyry hanyi hy",
       "HYShangWeiShouShuW": "hanyishangweishoushu hysw hanyi hy",
       "ZiHunBianTaoTi": "zihunbiantaoti zhbt zihun zh",
-      "ZiHunDaHei": "zihundahei zhdh zihun zh"
+      "ZiHunDaHei": "zihundahei zhdh zihun zh",
+      "ZHDWCTT_T": "zihundongwucantingti zhdwctt",
+      "Fontquan-XinYiJiXiangSong": "zitiquanxinyijixiangsong ztqxyjxs"
     }
   },
   "dom_selectors": {
@@ -439,7 +448,12 @@
       ]
     },
     "ui3_toolbar": {
-      "editor_path_prefixes": ["/design/", "/file/", "/board/", "/slides/"],
+      "editor_path_prefixes": [
+        "/design/",
+        "/file/",
+        "/board/",
+        "/slides/"
+      ],
       "selection_indicators": [
         "input[aria-label='X']",
         "input[aria-label='Y']",
@@ -513,7 +527,13 @@
               "group": "layout",
               "label": "自动布局",
               "title": "添加自动布局",
-              "shortcut": { "key": "a", "code": "KeyA", "metaOrCtrl": false, "alt": false, "shift": true }
+              "shortcut": {
+                "key": "a",
+                "code": "KeyA",
+                "metaOrCtrl": false,
+                "alt": false,
+                "shift": true
+              }
             },
             {
               "id": "frame_selection",
@@ -521,7 +541,13 @@
               "group": "layout",
               "label": "创建画板",
               "title": "包裹为画板",
-              "shortcut": { "key": "g", "code": "KeyG", "metaOrCtrl": true, "alt": true, "shift": false }
+              "shortcut": {
+                "key": "g",
+                "code": "KeyG",
+                "metaOrCtrl": true,
+                "alt": true,
+                "shift": false
+              }
             },
             {
               "id": "group_selection",
@@ -529,7 +555,13 @@
               "group": "layout",
               "label": "编组",
               "title": "图层编组",
-              "shortcut": { "key": "g", "code": "KeyG", "metaOrCtrl": true, "alt": false, "shift": false }
+              "shortcut": {
+                "key": "g",
+                "code": "KeyG",
+                "metaOrCtrl": true,
+                "alt": false,
+                "shift": false
+              }
             },
             {
               "id": "create_component",
@@ -537,7 +569,13 @@
               "group": "component",
               "label": "创建组件",
               "title": "创建组件",
-              "shortcut": { "key": "k", "code": "KeyK", "metaOrCtrl": true, "alt": true, "shift": false }
+              "shortcut": {
+                "key": "k",
+                "code": "KeyK",
+                "metaOrCtrl": true,
+                "alt": true,
+                "shift": false
+              }
             },
             {
               "id": "use_mask",
@@ -545,7 +583,15 @@
               "group": "component",
               "label": "用作蒙版",
               "title": "用作蒙版",
-              "shortcut": { "key": "m", "code": "KeyM", "ctrlOnMac": true, "metaOnMac": true, "ctrlOnWin": true, "altOnWin": true, "shift": false }
+              "shortcut": {
+                "key": "m",
+                "code": "KeyM",
+                "ctrlOnMac": true,
+                "metaOnMac": true,
+                "ctrlOnWin": true,
+                "altOnWin": true,
+                "shift": false
+              }
             },
             {
               "id": "flip_horizontal",
@@ -553,7 +599,13 @@
               "group": "shape",
               "label": "水平翻转",
               "title": "水平翻转",
-              "shortcut": { "key": "h", "code": "KeyH", "metaOrCtrl": false, "alt": false, "shift": true }
+              "shortcut": {
+                "key": "h",
+                "code": "KeyH",
+                "metaOrCtrl": false,
+                "alt": false,
+                "shift": true
+              }
             },
             {
               "id": "flatten",
@@ -561,7 +613,13 @@
               "group": "shape",
               "label": "拼合图形",
               "title": "拼合所选图形",
-              "shortcut": { "key": "e", "code": "KeyE", "metaOrCtrl": true, "alt": false, "shift": false }
+              "shortcut": {
+                "key": "e",
+                "code": "KeyE",
+                "metaOrCtrl": true,
+                "alt": false,
+                "shift": false
+              }
             },
             {
               "id": "outline_stroke",
@@ -569,7 +627,13 @@
               "group": "shape",
               "label": "轮廓化描边",
               "title": "轮廓化描边",
-              "shortcut": { "key": "o", "code": "KeyO", "metaOrCtrl": true, "alt": false, "shift": true }
+              "shortcut": {
+                "key": "o",
+                "code": "KeyO",
+                "metaOrCtrl": true,
+                "alt": false,
+                "shift": true
+              }
             }
           ]
         },
@@ -583,7 +647,13 @@
               "group": "style",
               "label": "加粗",
               "title": "加粗文字",
-              "shortcut": { "key": "b", "code": "KeyB", "metaOrCtrl": true, "alt": false, "shift": false }
+              "shortcut": {
+                "key": "b",
+                "code": "KeyB",
+                "metaOrCtrl": true,
+                "alt": false,
+                "shift": false
+              }
             },
             {
               "id": "text_italic",
@@ -591,7 +661,13 @@
               "group": "style",
               "label": "斜体",
               "title": "斜体文字",
-              "shortcut": { "key": "i", "code": "KeyI", "metaOrCtrl": true, "alt": false, "shift": false }
+              "shortcut": {
+                "key": "i",
+                "code": "KeyI",
+                "metaOrCtrl": true,
+                "alt": false,
+                "shift": false
+              }
             },
             {
               "id": "text_underline",
@@ -599,7 +675,13 @@
               "group": "style",
               "label": "下划线",
               "title": "文字下划线",
-              "shortcut": { "key": "u", "code": "KeyU", "metaOrCtrl": true, "alt": false, "shift": false }
+              "shortcut": {
+                "key": "u",
+                "code": "KeyU",
+                "metaOrCtrl": true,
+                "alt": false,
+                "shift": false
+              }
             },
             {
               "id": "text_align_left",
@@ -607,7 +689,13 @@
               "group": "align",
               "label": "左对齐",
               "title": "文本左对齐",
-              "shortcut": { "key": "l", "code": "KeyL", "metaOrCtrl": true, "alt": true, "shift": false }
+              "shortcut": {
+                "key": "l",
+                "code": "KeyL",
+                "metaOrCtrl": true,
+                "alt": true,
+                "shift": false
+              }
             },
             {
               "id": "text_align_center",
@@ -615,7 +703,13 @@
               "group": "align",
               "label": "居中对齐",
               "title": "文本居中对齐",
-              "shortcut": { "key": "t", "code": "KeyT", "metaOrCtrl": true, "alt": true, "shift": false }
+              "shortcut": {
+                "key": "t",
+                "code": "KeyT",
+                "metaOrCtrl": true,
+                "alt": true,
+                "shift": false
+              }
             },
             {
               "id": "text_align_right",
@@ -623,7 +717,13 @@
               "group": "align",
               "label": "右对齐",
               "title": "文本右对齐",
-              "shortcut": { "key": "r", "code": "KeyR", "metaOrCtrl": true, "alt": true, "shift": false }
+              "shortcut": {
+                "key": "r",
+                "code": "KeyR",
+                "metaOrCtrl": true,
+                "alt": true,
+                "shift": false
+              }
             },
             {
               "id": "text_outline",
@@ -631,7 +731,13 @@
               "group": "convert",
               "label": "转为轮廓",
               "title": "将文字转为矢量轮廓",
-              "shortcut": { "key": "o", "code": "KeyO", "metaOrCtrl": true, "alt": false, "shift": true }
+              "shortcut": {
+                "key": "o",
+                "code": "KeyO",
+                "metaOrCtrl": true,
+                "alt": false,
+                "shift": true
+              }
             },
             {
               "id": "auto_layout",
@@ -639,7 +745,13 @@
               "group": "convert",
               "label": "自动布局",
               "title": "添加自动布局",
-              "shortcut": { "key": "a", "code": "KeyA", "metaOrCtrl": false, "alt": false, "shift": true }
+              "shortcut": {
+                "key": "a",
+                "code": "KeyA",
+                "metaOrCtrl": false,
+                "alt": false,
+                "shift": true
+              }
             }
           ]
         },
@@ -653,7 +765,13 @@
               "group": "align",
               "label": "左对齐",
               "title": "向左对齐",
-              "shortcut": { "key": "a", "code": "KeyA", "metaOrCtrl": false, "alt": true, "shift": false }
+              "shortcut": {
+                "key": "a",
+                "code": "KeyA",
+                "metaOrCtrl": false,
+                "alt": true,
+                "shift": false
+              }
             },
             {
               "id": "align_h_center",
@@ -661,7 +779,13 @@
               "group": "align",
               "label": "水平居中",
               "title": "水平居中对齐",
-              "shortcut": { "key": "h", "code": "KeyH", "metaOrCtrl": false, "alt": true, "shift": false }
+              "shortcut": {
+                "key": "h",
+                "code": "KeyH",
+                "metaOrCtrl": false,
+                "alt": true,
+                "shift": false
+              }
             },
             {
               "id": "align_right",
@@ -669,7 +793,13 @@
               "group": "align",
               "label": "右对齐",
               "title": "向右对齐",
-              "shortcut": { "key": "d", "code": "KeyD", "metaOrCtrl": false, "alt": true, "shift": false }
+              "shortcut": {
+                "key": "d",
+                "code": "KeyD",
+                "metaOrCtrl": false,
+                "alt": true,
+                "shift": false
+              }
             },
             {
               "id": "align_top",
@@ -677,7 +807,13 @@
               "group": "align",
               "label": "顶对齐",
               "title": "顶部对齐",
-              "shortcut": { "key": "w", "code": "KeyW", "metaOrCtrl": false, "alt": true, "shift": false }
+              "shortcut": {
+                "key": "w",
+                "code": "KeyW",
+                "metaOrCtrl": false,
+                "alt": true,
+                "shift": false
+              }
             },
             {
               "id": "align_v_center",
@@ -685,7 +821,13 @@
               "group": "align",
               "label": "垂直居中",
               "title": "垂直居中对齐",
-              "shortcut": { "key": "v", "code": "KeyV", "metaOrCtrl": false, "alt": true, "shift": false }
+              "shortcut": {
+                "key": "v",
+                "code": "KeyV",
+                "metaOrCtrl": false,
+                "alt": true,
+                "shift": false
+              }
             },
             {
               "id": "align_bottom",
@@ -693,7 +835,13 @@
               "group": "align",
               "label": "底对齐",
               "title": "底部对齐",
-              "shortcut": { "key": "s", "code": "KeyS", "metaOrCtrl": false, "alt": true, "shift": false }
+              "shortcut": {
+                "key": "s",
+                "code": "KeyS",
+                "metaOrCtrl": false,
+                "alt": true,
+                "shift": false
+              }
             },
             {
               "id": "auto_layout",
@@ -701,7 +849,13 @@
               "group": "combine",
               "label": "自动布局",
               "title": "合并为自动布局",
-              "shortcut": { "key": "a", "code": "KeyA", "metaOrCtrl": false, "alt": false, "shift": true }
+              "shortcut": {
+                "key": "a",
+                "code": "KeyA",
+                "metaOrCtrl": false,
+                "alt": false,
+                "shift": true
+              }
             },
             {
               "id": "group_selection",
@@ -709,7 +863,13 @@
               "group": "combine",
               "label": "编组",
               "title": "编组",
-              "shortcut": { "key": "g", "code": "KeyG", "metaOrCtrl": true, "alt": false, "shift": false }
+              "shortcut": {
+                "key": "g",
+                "code": "KeyG",
+                "metaOrCtrl": true,
+                "alt": false,
+                "shift": false
+              }
             },
             {
               "id": "create_component",
@@ -717,7 +877,13 @@
               "group": "component",
               "label": "创建组件",
               "title": "创建组件",
-              "shortcut": { "key": "k", "code": "KeyK", "metaOrCtrl": true, "alt": true, "shift": false }
+              "shortcut": {
+                "key": "k",
+                "code": "KeyK",
+                "metaOrCtrl": true,
+                "alt": true,
+                "shift": false
+              }
             },
             {
               "id": "create_multiple_components",
@@ -726,8 +892,14 @@
               "label": "创建多个组件",
               "title": "创建多个组件",
               "figmaAction": {
-                "names": ["create-multiple-components", "create-multiple-symbols"],
-                "menuLabels": ["创建多个组件", "Create multiple components"]
+                "names": [
+                  "create-multiple-components",
+                  "create-multiple-symbols"
+                ],
+                "menuLabels": [
+                  "创建多个组件",
+                  "Create multiple components"
+                ]
               }
             },
             {
@@ -736,7 +908,15 @@
               "group": "component",
               "label": "用作蒙版",
               "title": "用作蒙版",
-              "shortcut": { "key": "m", "code": "KeyM", "ctrlOnMac": true, "metaOnMac": true, "ctrlOnWin": true, "altOnWin": true, "shift": false }
+              "shortcut": {
+                "key": "m",
+                "code": "KeyM",
+                "ctrlOnMac": true,
+                "metaOnMac": true,
+                "ctrlOnWin": true,
+                "altOnWin": true,
+                "shift": false
+              }
             }
           ]
         },
@@ -750,7 +930,13 @@
               "group": "component",
               "label": "解除组件",
               "title": "解除组件实例",
-              "shortcut": { "key": "b", "code": "KeyB", "metaOrCtrl": true, "alt": true, "shift": false }
+              "shortcut": {
+                "key": "b",
+                "code": "KeyB",
+                "metaOrCtrl": true,
+                "alt": true,
+                "shift": false
+              }
             },
             {
               "id": "auto_layout",
@@ -758,7 +944,13 @@
               "group": "layout",
               "label": "自动布局",
               "title": "包裹为自动布局",
-              "shortcut": { "key": "a", "code": "KeyA", "metaOrCtrl": false, "alt": false, "shift": true }
+              "shortcut": {
+                "key": "a",
+                "code": "KeyA",
+                "metaOrCtrl": false,
+                "alt": false,
+                "shift": true
+              }
             },
             {
               "id": "frame_selection",
@@ -766,7 +958,13 @@
               "group": "layout",
               "label": "创建画板",
               "title": "包裹为画板",
-              "shortcut": { "key": "g", "code": "KeyG", "metaOrCtrl": true, "alt": true, "shift": false }
+              "shortcut": {
+                "key": "g",
+                "code": "KeyG",
+                "metaOrCtrl": true,
+                "alt": true,
+                "shift": false
+              }
             },
             {
               "id": "use_mask",
@@ -774,7 +972,15 @@
               "group": "layout",
               "label": "用作蒙版",
               "title": "用作蒙版",
-              "shortcut": { "key": "m", "code": "KeyM", "ctrlOnMac": true, "metaOnMac": true, "ctrlOnWin": true, "altOnWin": true, "shift": false }
+              "shortcut": {
+                "key": "m",
+                "code": "KeyM",
+                "ctrlOnMac": true,
+                "metaOnMac": true,
+                "ctrlOnWin": true,
+                "altOnWin": true,
+                "shift": false
+              }
             },
             {
               "id": "flip_horizontal",
@@ -782,7 +988,13 @@
               "group": "style",
               "label": "水平翻转",
               "title": "水平翻转",
-              "shortcut": { "key": "h", "code": "KeyH", "metaOrCtrl": false, "alt": false, "shift": true }
+              "shortcut": {
+                "key": "h",
+                "code": "KeyH",
+                "metaOrCtrl": false,
+                "alt": false,
+                "shift": true
+              }
             },
             {
               "id": "copy_properties",
@@ -790,7 +1002,13 @@
               "group": "style",
               "label": "复制样式",
               "title": "复制样式属性",
-              "shortcut": { "key": "c", "code": "KeyC", "metaOrCtrl": true, "alt": true, "shift": false }
+              "shortcut": {
+                "key": "c",
+                "code": "KeyC",
+                "metaOrCtrl": true,
+                "alt": true,
+                "shift": false
+              }
             },
             {
               "id": "paste_properties",
@@ -798,7 +1016,13 @@
               "group": "style",
               "label": "粘贴样式",
               "title": "粘贴样式属性",
-              "shortcut": { "key": "v", "code": "KeyV", "metaOrCtrl": true, "alt": true, "shift": false }
+              "shortcut": {
+                "key": "v",
+                "code": "KeyV",
+                "metaOrCtrl": true,
+                "alt": true,
+                "shift": false
+              }
             },
             {
               "id": "toggle_visibility",
@@ -806,7 +1030,13 @@
               "group": "style",
               "label": "隐藏/显示",
               "title": "隐藏 / 显示图层",
-              "shortcut": { "key": "h", "code": "KeyH", "metaOrCtrl": true, "alt": false, "shift": true }
+              "shortcut": {
+                "key": "h",
+                "code": "KeyH",
+                "metaOrCtrl": true,
+                "alt": false,
+                "shift": true
+              }
             }
           ]
         },
@@ -820,7 +1050,13 @@
               "group": "layout",
               "label": "移除自动布局",
               "title": "移除自动布局",
-              "shortcut": { "key": "a", "code": "KeyA", "metaOrCtrl": false, "alt": true, "shift": true }
+              "shortcut": {
+                "key": "a",
+                "code": "KeyA",
+                "metaOrCtrl": false,
+                "alt": true,
+                "shift": true
+              }
             },
             {
               "id": "ungroup_selection",
@@ -828,7 +1064,13 @@
               "group": "layout",
               "label": "取消编组",
               "title": "取消编组",
-              "shortcut": { "key": "g", "code": "KeyG", "metaOrCtrl": true, "alt": false, "shift": true }
+              "shortcut": {
+                "key": "g",
+                "code": "KeyG",
+                "metaOrCtrl": true,
+                "alt": false,
+                "shift": true
+              }
             },
             {
               "id": "create_component",
@@ -836,7 +1078,13 @@
               "group": "component",
               "label": "创建组件",
               "title": "创建组件",
-              "shortcut": { "key": "k", "code": "KeyK", "metaOrCtrl": true, "alt": true, "shift": false }
+              "shortcut": {
+                "key": "k",
+                "code": "KeyK",
+                "metaOrCtrl": true,
+                "alt": true,
+                "shift": false
+              }
             },
             {
               "id": "use_mask",
@@ -844,7 +1092,15 @@
               "group": "component",
               "label": "用作蒙版",
               "title": "用作蒙版",
-              "shortcut": { "key": "m", "code": "KeyM", "ctrlOnMac": true, "metaOnMac": true, "ctrlOnWin": true, "altOnWin": true, "shift": false }
+              "shortcut": {
+                "key": "m",
+                "code": "KeyM",
+                "ctrlOnMac": true,
+                "metaOnMac": true,
+                "ctrlOnWin": true,
+                "altOnWin": true,
+                "shift": false
+              }
             },
             {
               "id": "copy_properties",
@@ -852,7 +1108,13 @@
               "group": "style",
               "label": "复制样式",
               "title": "复制样式属性",
-              "shortcut": { "key": "c", "code": "KeyC", "metaOrCtrl": true, "alt": true, "shift": false }
+              "shortcut": {
+                "key": "c",
+                "code": "KeyC",
+                "metaOrCtrl": true,
+                "alt": true,
+                "shift": false
+              }
             },
             {
               "id": "paste_properties",
@@ -860,7 +1122,13 @@
               "group": "style",
               "label": "粘贴样式",
               "title": "粘贴样式属性",
-              "shortcut": { "key": "v", "code": "KeyV", "metaOrCtrl": true, "alt": true, "shift": false }
+              "shortcut": {
+                "key": "v",
+                "code": "KeyV",
+                "metaOrCtrl": true,
+                "alt": true,
+                "shift": false
+              }
             },
             {
               "id": "toggle_visibility",
@@ -868,7 +1136,13 @@
               "group": "style",
               "label": "隐藏/显示",
               "title": "隐藏 / 显示图层",
-              "shortcut": { "key": "h", "code": "KeyH", "metaOrCtrl": true, "alt": false, "shift": true }
+              "shortcut": {
+                "key": "h",
+                "code": "KeyH",
+                "metaOrCtrl": true,
+                "alt": false,
+                "shift": true
+              }
             },
             {
               "id": "toggle_lock",
@@ -876,7 +1150,13 @@
               "group": "style",
               "label": "锁定/解锁",
               "title": "锁定 / 解锁图层",
-              "shortcut": { "key": "l", "code": "KeyL", "metaOrCtrl": true, "alt": false, "shift": true }
+              "shortcut": {
+                "key": "l",
+                "code": "KeyL",
+                "metaOrCtrl": true,
+                "alt": false,
+                "shift": true
+              }
             }
           ]
         }
@@ -888,7 +1168,13 @@
           "group": "layout",
           "label": "自动布局",
           "title": "添加自动布局",
-          "shortcut": { "key": "a", "code": "KeyA", "metaOrCtrl": false, "alt": false, "shift": true }
+          "shortcut": {
+            "key": "a",
+            "code": "KeyA",
+            "metaOrCtrl": false,
+            "alt": false,
+            "shift": true
+          }
         },
         {
           "id": "group_selection",
@@ -896,7 +1182,13 @@
           "group": "layout",
           "label": "编组",
           "title": "图层编组",
-          "shortcut": { "key": "g", "code": "KeyG", "metaOrCtrl": true, "alt": false, "shift": false }
+          "shortcut": {
+            "key": "g",
+            "code": "KeyG",
+            "metaOrCtrl": true,
+            "alt": false,
+            "shift": false
+          }
         },
         {
           "id": "ungroup_selection",
@@ -904,7 +1196,13 @@
           "group": "layout",
           "label": "取消编组",
           "title": "取消编组",
-          "shortcut": { "key": "g", "code": "KeyG", "metaOrCtrl": true, "alt": false, "shift": true }
+          "shortcut": {
+            "key": "g",
+            "code": "KeyG",
+            "metaOrCtrl": true,
+            "alt": false,
+            "shift": true
+          }
         },
         {
           "id": "create_component",
@@ -912,7 +1210,13 @@
           "group": "component",
           "label": "创建组件",
           "title": "创建组件",
-          "shortcut": { "key": "k", "code": "KeyK", "metaOrCtrl": true, "alt": true, "shift": false }
+          "shortcut": {
+            "key": "k",
+            "code": "KeyK",
+            "metaOrCtrl": true,
+            "alt": true,
+            "shift": false
+          }
         },
         {
           "id": "detach_instance",
@@ -920,7 +1224,13 @@
           "group": "component",
           "label": "解除组件",
           "title": "解除组件实例",
-          "shortcut": { "key": "b", "code": "KeyB", "metaOrCtrl": true, "alt": true, "shift": false }
+          "shortcut": {
+            "key": "b",
+            "code": "KeyB",
+            "metaOrCtrl": true,
+            "alt": true,
+            "shift": false
+          }
         },
         {
           "id": "use_mask",
@@ -928,7 +1238,15 @@
           "group": "component",
           "label": "用作蒙版",
           "title": "用作蒙版",
-          "shortcut": { "key": "m", "code": "KeyM", "ctrlOnMac": true, "metaOnMac": true, "ctrlOnWin": true, "altOnWin": true, "shift": false }
+          "shortcut": {
+            "key": "m",
+            "code": "KeyM",
+            "ctrlOnMac": true,
+            "metaOnMac": true,
+            "ctrlOnWin": true,
+            "altOnWin": true,
+            "shift": false
+          }
         },
         {
           "id": "flip_horizontal",
@@ -936,7 +1254,13 @@
           "group": "shape",
           "label": "水平翻转",
           "title": "水平翻转",
-          "shortcut": { "key": "h", "code": "KeyH", "metaOrCtrl": false, "alt": false, "shift": true }
+          "shortcut": {
+            "key": "h",
+            "code": "KeyH",
+            "metaOrCtrl": false,
+            "alt": false,
+            "shift": true
+          }
         },
         {
           "id": "flatten",
@@ -944,7 +1268,13 @@
           "group": "shape",
           "label": "拼合图形",
           "title": "拼合所选图形",
-          "shortcut": { "key": "e", "code": "KeyE", "metaOrCtrl": true, "alt": false, "shift": false }
+          "shortcut": {
+            "key": "e",
+            "code": "KeyE",
+            "metaOrCtrl": true,
+            "alt": false,
+            "shift": false
+          }
         },
         {
           "id": "outline_stroke",
@@ -952,7 +1282,13 @@
           "group": "shape",
           "label": "轮廓化描边",
           "title": "轮廓化描边",
-          "shortcut": { "key": "o", "code": "KeyO", "metaOrCtrl": true, "alt": false, "shift": true }
+          "shortcut": {
+            "key": "o",
+            "code": "KeyO",
+            "metaOrCtrl": true,
+            "alt": false,
+            "shift": true
+          }
         }
       ],
       "more_actions": [
@@ -960,76 +1296,148 @@
           "id": "create_component",
           "icon": "component",
           "label": "创建组件",
-          "shortcut": { "key": "k", "code": "KeyK", "metaOrCtrl": true, "alt": true, "shift": false }
+          "shortcut": {
+            "key": "k",
+            "code": "KeyK",
+            "metaOrCtrl": true,
+            "alt": true,
+            "shift": false
+          }
         },
         {
           "id": "create_multiple_components",
           "icon": "multiComponent",
           "label": "创建多个组件",
           "figmaAction": {
-            "names": ["create-multiple-components", "create-multiple-symbols"],
-            "menuLabels": ["创建多个组件", "Create multiple components"]
+            "names": [
+              "create-multiple-components",
+              "create-multiple-symbols"
+            ],
+            "menuLabels": [
+              "创建多个组件",
+              "Create multiple components"
+            ]
           }
         },
         {
           "id": "ungroup_selection",
           "icon": "ungroup",
           "label": "取消编组",
-          "shortcut": { "key": "g", "code": "KeyG", "metaOrCtrl": true, "alt": false, "shift": true }
+          "shortcut": {
+            "key": "g",
+            "code": "KeyG",
+            "metaOrCtrl": true,
+            "alt": false,
+            "shift": true
+          }
         },
         {
           "id": "detach_instance",
           "icon": "detach",
           "label": "解除组件实例",
-          "shortcut": { "key": "b", "code": "KeyB", "metaOrCtrl": true, "alt": true, "shift": false }
+          "shortcut": {
+            "key": "b",
+            "code": "KeyB",
+            "metaOrCtrl": true,
+            "alt": true,
+            "shift": false
+          }
         },
         {
           "id": "flip_vertical",
           "icon": "flipV",
           "label": "垂直翻转",
-          "shortcut": { "key": "v", "code": "KeyV", "metaOrCtrl": false, "alt": false, "shift": true }
+          "shortcut": {
+            "key": "v",
+            "code": "KeyV",
+            "metaOrCtrl": false,
+            "alt": false,
+            "shift": true
+          }
         },
         {
           "id": "swap_fill_stroke",
           "icon": "swap",
           "label": "交换填充与描边",
-          "shortcut": { "key": "x", "code": "KeyX", "metaOrCtrl": false, "alt": false, "shift": true }
+          "shortcut": {
+            "key": "x",
+            "code": "KeyX",
+            "metaOrCtrl": false,
+            "alt": false,
+            "shift": true
+          }
         },
         {
           "id": "copy_properties",
           "icon": "copyProps",
           "label": "复制样式属性",
-          "shortcut": { "key": "c", "code": "KeyC", "metaOrCtrl": true, "alt": true, "shift": false }
+          "shortcut": {
+            "key": "c",
+            "code": "KeyC",
+            "metaOrCtrl": true,
+            "alt": true,
+            "shift": false
+          }
         },
         {
           "id": "paste_properties",
           "icon": "pasteProps",
           "label": "粘贴样式属性",
-          "shortcut": { "key": "v", "code": "KeyV", "metaOrCtrl": true, "alt": true, "shift": false }
+          "shortcut": {
+            "key": "v",
+            "code": "KeyV",
+            "metaOrCtrl": true,
+            "alt": true,
+            "shift": false
+          }
         },
         {
           "id": "toggle_visibility",
           "icon": "hide",
           "label": "隐藏 / 显示图层",
-          "shortcut": { "key": "h", "code": "KeyH", "metaOrCtrl": true, "alt": false, "shift": true }
+          "shortcut": {
+            "key": "h",
+            "code": "KeyH",
+            "metaOrCtrl": true,
+            "alt": false,
+            "shift": true
+          }
         },
         {
           "id": "toggle_lock",
           "icon": "lock",
           "label": "锁定 / 解锁图层",
-          "shortcut": { "key": "l", "code": "KeyL", "metaOrCtrl": true, "alt": false, "shift": true }
+          "shortcut": {
+            "key": "l",
+            "code": "KeyL",
+            "metaOrCtrl": true,
+            "alt": false,
+            "shift": true
+          }
         },
         {
           "id": "bring_to_front",
           "icon": "bringFront",
           "label": "置于顶层",
-          "shortcut": { "key": "]", "code": "BracketRight", "metaOrCtrl": false, "alt": false, "shift": false }
+          "shortcut": {
+            "key": "]",
+            "code": "BracketRight",
+            "metaOrCtrl": false,
+            "alt": false,
+            "shift": false
+          }
         },
         {
           "id": "send_to_back",
           "icon": "sendBack",
           "label": "置于底层",
-          "shortcut": { "key": "[", "code": "BracketLeft", "metaOrCtrl": false, "alt": false, "shift": false }
+          "shortcut": {
+            "key": "[",
+            "code": "BracketLeft",
+            "metaOrCtrl": false,
+            "alt": false,
+            "shift": false
+          }
         }
       ]
     }

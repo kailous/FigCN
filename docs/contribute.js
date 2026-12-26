@@ -117,6 +117,7 @@ function render() {
           if (!confirm("确认"+label+"「"+zh+" · "+en+"」？")) return;
           try {
             await request({action,id},admin);
+            if(action==="approve") alert("已审核，等待 GitHub 提交后由官网部署。");
             await refresh();
           } catch (error) { alert(error.message); }
         };
