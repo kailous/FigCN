@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>插件共建 · FigCN</title>
+  <meta name="description" content="提交 Figma Community 插件链接，参与中文插件名称、简介和搜索词的共建。">
+  <link rel="icon" href="./icon.svg">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./plugins.css">
+  <script defer src="./plugins.js"></script>
+</head>
+<body>
+<header><div class="container nav">
+  <a href="./" class="brand"><img src="./icon.svg" alt="" width="28" height="28">FigCN</a>
+  <nav><a href="./figma-chinese-fonts.html">字体清单</a><a href="./community.html">社区论坛</a></nav>
+</div></header>
+<main class="container">
+  <section class="intro">
+    <div class="eyebrow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><path d="M14 6.5h7M17.5 3v7"/></svg>插件共建</div>
+    <h1>提交你常用的 Figma 插件</h1>
+    <p>粘贴插件的 Community 链接，申请收录中文名称、简介和搜索词。</p>
+    <form>
+      <input type="url" name="link" aria-label="Figma Community 插件链接" placeholder="https://www.figma.com/community/plugin/…" required maxlength="2048" autocomplete="off">
+      <button type="submit">提交插件 <span aria-hidden="true">↗</span></button>
+    </form>
+    <div id="result" role="status">无需登录，链接中的分享参数会被移除。暂不收录插件内部界面。</div>
+  </section>
+  <section class="catalog">
+    <div class="heading"><h2>已发布词条 <small id="count"></small></h2>
+    <input type="search" id="filter" aria-label="搜索已发布词条" placeholder="搜索插件或关键词"></div>
+    <div id="list" aria-live="polite">正在加载词典…</div>
+  </section>
+</main>
+</body>
+</html>
