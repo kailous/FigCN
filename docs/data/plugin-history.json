@@ -144,6 +144,25 @@
           "矢量图"
         ]
       }
+    },
+    {
+      "id": "809860933081065308",
+      "revision": 2,
+      "state": "published",
+      "record": {
+        "zh": "Lottie 交互动画导出",
+        "name": "LottieFiles - Discover, Create & Export Lottie animations",
+        "creator": "LottieFiles",
+        "shortZh": "将 Figma 原型交互导出为可用于网页、iOS、Android 等平台的 dotLottie 交互动画，无需重新制作或使用新工具。",
+        "tagline": "Your Figma prototype interactions now export as production-ready interactive animations. One dotLottie file that works across web, iOS, Android and more. No rebuilding. No new tool.",
+        "keywords": [
+          "动画",
+          "交互",
+          "原型导出",
+          "Lottie动画",
+          "矢量图"
+        ]
+      }
     }
   ]
 }

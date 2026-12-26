@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "c41fae8a5406b9cd3b1ca69c3d3814396b32e206ea9400e50861266f810fa646",
+  "version": "c9b816546681fa5db11b3f758e9cf5b45b76cca5c5a0aedaed34751378a15c3a",
   "plugins": {
     "1026141971534783843": {
       "zh": "三维波浪",
@@ -112,7 +112,7 @@
         "Lottie动画",
         "矢量图"
       ],
-      "revision": 1
+      "revision": 2
     }
   }
 }
