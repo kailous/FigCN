@@ -1,8 +1,8 @@
 {
-  "version": "4.1.3",
+  "version": "4.1.4",
   "download_url": "https://figcn.rainforest.org.cn/",
-  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.1.3",
-  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.3/FigCN-mac-arm64.zip",
-  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.3/FigCN-win-x64.zip",
-  "notes": "Windows 新增紧凑主面板、五个设置页和 Bridge 在线更新。双端同步时校验必需文件，下载失败时自动改用 GitHub API。支持证书异常提示和设置页内更新。"
+  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.1.4",
+  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.4/FigCN-mac-arm64.zip",
+  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.4/FigCN-win-x64.zip",
+  "notes": "中文搜插件支持按中文名和关键词查找已收录的插件，列表保留英文原名，信息卡显示中文简介。词典自动同步，离线时可使用缓存。插件内部界面保持原样。"
 }

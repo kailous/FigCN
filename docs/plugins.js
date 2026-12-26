@@ -7,19 +7,27 @@ function el(type,text) {
   node.textContent=text;
   return node;
 }
+const refresh=document.querySelector('#refresh'), notice=document.querySelector('#notice');
 function render(){
   const query=filter.value.trim().toLowerCase();
-  list.replaceChildren();
-  for(const [id,p] of Object.entries(catalog)){
-    if (![p.name,p.zh,...p.keywords].join(' ').toLowerCase().includes(query)) continue;
-    const row=el('article',''), title=el('a',p.zh+' · '+p.name+' ↗');
+  const table=el('table',''),head=table.createTHead().insertRow(),body=table.createTBody();
+  for(const title of ['插件名称','中文简介','搜索关键词']) head.append(el('th',title));
+  const entries=Object.entries(catalog);
+  for(const [id,p] of entries){
+    if (![p.name,p.zh,p.creator,p.shortZh,...p.keywords].some(v=>v.toLowerCase().includes(query))) continue;
+    const row=body.insertRow(), title=el('a',p.zh+' ↗');
     title.href='https://www.figma.com/community/plugin/'+id;
     title.target='_blank';
     title.rel='noopener noreferrer';
-    row.append(title,el('p',p.shortZh),...p.keywords.map(k=>el('span',k)));
-    list.append(row);
+    title.append(el('small',p.name+' · '+p.creator));
+    row.insertCell().append(title);
+    row.insertCell().textContent=p.shortZh;
+    const tags=row.insertCell();
+    tags.append(...p.keywords.map(k=>el('span',k)));
   }
-  if(!list.childElementCount) empty(query?'没有匹配的词条':'还没有已发布的词条。审核通过后会在这里显示。');
+  document.querySelector('#count').textContent=query?body.rows.length+' / '+entries.length:entries.length;
+  if(body.rows.length) list.replaceChildren(table);
+  else empty(query?'没有匹配的插件':'还没有已收录的插件');
 }
 function empty(text){
   const p=el('p',text);
@@ -27,14 +35,17 @@ function empty(text){
   list.replaceChildren(p);
 }
 filter.addEventListener('input',render);
+refresh.addEventListener('click',load);
 async function load(){
+  refresh.disabled=true;
+  notice.textContent='';
   try {
     const r=await fetch('/api/plugins',{cache:'no-store'});
     if(!r.ok) throw Error();
     catalog=(await r.json()).plugins;
-    document.querySelector('#count').textContent=Object.keys(catalog).length;
+
     render();
-  }catch{empty('词典暂时无法加载，请刷新重试。')}
+  }catch{notice.textContent='读取失败，请刷新重试。';if(!Object.keys(catalog).length)empty('插件清单暂不可用')}finally{refresh.disabled=false}
 }
 form.addEventListener('submit',async e=>{
   e.preventDefault();
