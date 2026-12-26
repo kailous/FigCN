@@ -10,9 +10,9 @@ const sql=async (parts,...args)=>{
 };
 const handle=handlerFor(()=>sql);
 process.env.ADMIN_TOKEN='local-test-only';
-export async function call(body,admin=false,code=200){
+export async function call(body,admin=false,code=200,query={}){
   const r={statusCode:200,status(n){this.statusCode=n;return this},setHeader(){},json(v){return v}};
-  const data=await handle({body,method:body?'POST':'GET',headers:admin?{'x-admin-token':process.env.ADMIN_TOKEN}:{}},r);
+  const data=await handle({body,query,method:body?'POST':'GET',headers:admin?{'x-admin-token':process.env.ADMIN_TOKEN}:{}},r);
   assert.equal(r.statusCode,code,JSON.stringify(data));
   return data;
 }
@@ -43,4 +43,8 @@ assert.equal((await call({action:'submit',link})).state,'rejected');
 for(let i=0;i<14;i++) await call({action:'submit',link:link+i});
 await call({action:'submit',link:link+'55'},false,429);
 console.log('PASS validation, auth, duplicate, draft isolation, publish, conflict, update, withdrawal, reopen, rejection, rate limit');
+const {history}=await call(null,false,200,{archive:'1'});
+assert.deepEqual(history.map(x=>[x.revision,x.state,x.record?.zh]),[[1,'published','斜切'],[2,'published','倾斜'],[3,'withdrawn',undefined]]);
+assert.equal(history[2].record,null);
+console.log('PASS public history, no rejected or pending data');
 await db.close();

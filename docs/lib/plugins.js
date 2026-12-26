@@ -42,6 +42,18 @@ export function handlerFor(connect) {
         id text PRIMARY KEY, state text NOT NULL DEFAULT 'pending', record jsonb,
         revision integer NOT NULL DEFAULT 0, source text NOT NULL,
         created timestamptz NOT NULL DEFAULT now(), updated timestamptz NOT NULL DEFAULT now())`;
+      const archive = read && req.query?.archive === '1';
+      if (archive || (!read && action!=='submit' && action!=='list')) {
+        await sql`CREATE TABLE IF NOT EXISTS figcn_plugin_history (
+          id text NOT NULL, revision integer NOT NULL, state text NOT NULL, record jsonb,
+          PRIMARY KEY(id,revision))`;
+      }
+      if (archive) {
+        const history = await sql`SELECT id,revision,state,record FROM figcn_plugin_history
+          UNION SELECT id,revision,state,record FROM figcn_plugins WHERE state='published'
+          ORDER BY id,revision`;
+        return res.json({schema:1,history});
+      }
       if (read) {
         const rows = await sql`SELECT id,revision,record FROM figcn_plugins WHERE state='published' ORDER BY id`;
         const plugins = Object.fromEntries(rows.map(row=>[row.id,{...row.record,revision:row.revision}]));
@@ -70,14 +82,21 @@ export function handlerFor(connect) {
       if (typeof state!=='string') return error(400,'未知操作');
       const clean=entry(record);
       if (action==='publish' && !clean) return error(400,'请检查名称、作者、简介和中文关键词');
-      const changed = await sql`UPDATE figcn_plugins SET state=${state},
+      const changed = await sql`WITH previous AS (SELECT id,revision,state,record FROM figcn_plugins WHERE id=${id} AND state='published'),
+        changed AS (UPDATE figcn_plugins SET state=${state},
         record=coalesce(${clean && action==='publish' ? JSON.stringify(clean) : null}::jsonb,record),
         revision=revision+1, updated=now() WHERE id=${id} AND revision=${revision}
         AND ( (${state}='published' AND state IN ('pending','published'))
            OR (${state}='withdrawn' AND state='published')
            OR (${state}='rejected' AND state='pending')
            OR (${state}='pending' AND state IN ('withdrawn','rejected')) )
-        RETURNING revision`;
+        RETURNING id,revision,state,record)
+        , logged AS (INSERT INTO figcn_plugin_history(id,revision,state,record)
+          SELECT * FROM previous WHERE EXISTS (SELECT 1 FROM changed)
+          UNION ALL SELECT id,revision,state,CASE WHEN state='published' THEN record END
+            FROM changed WHERE state IN ('published','withdrawn')
+          ON CONFLICT DO NOTHING)
+        SELECT revision FROM changed`;
       if (!changed.length) return error(409,'词条状态已变化，请刷新后重试');
       return res.json({ok:true,revision:changed[0].revision});
     } catch { return error(503,'插件词典暂时不可用，请稍后重试'); }
