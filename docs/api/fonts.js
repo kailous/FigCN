@@ -1,6 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import { createHash, timingSafeEqual } from "node:crypto";
 import {config as base,dictionaries} from "../lib/dictionaries.js";
+import {publication} from "../lib/font-publication.js";
 import { pinyin } from "pinyin-pro";
 
 const hash = s => createHash("sha256").update(s).digest();
@@ -49,18 +50,28 @@ export default async function handler(req, res) {
     en.trim() !== en || zh.trim() !== zh || Object.hasOwn(Object.prototype, en)) {
     return fail(400, "请检查英文字体家族名和中文名");
   }
+  if (action === "dispatch") return res.json(await publication(true));
   try {
     const sql = neon(url);
     await sql`CREATE TABLE IF NOT EXISTS figcn_fonts (
       id SERIAL PRIMARY KEY, family TEXT UNIQUE NOT NULL, en TEXT NOT NULL, zh TEXT NOT NULL,
       py TEXT NOT NULL, approved BOOLEAN DEFAULT FALSE, source TEXT, created TIMESTAMPTZ DEFAULT NOW())`;
+    if (action === "publication") {
+      const rows = await sql`SELECT en,zh FROM figcn_fonts WHERE approved ORDER BY id DESC`;
+      const waiting = text ? rows.filter(row=>!builtin.has(row.en.toLowerCase())) : null;
+      return res.json({...await publication(),waiting});
+    }
     if (action === "list") return res.json(await sql`SELECT id,en,zh,py FROM figcn_fonts WHERE NOT approved ORDER BY id LIMIT 100`);
     if (action === "approve" || action === "reject") {
       if (!Number.isSafeInteger(id)) return fail(400, "无效编号");
       const rows = action === "approve"
         ? await sql`UPDATE figcn_fonts SET approved=true WHERE id=${id} AND NOT approved RETURNING id`
         : await sql`DELETE FROM figcn_fonts WHERE id=${id} AND NOT approved RETURNING id`;
-      return rows.length ? res.json({ok:true}) : fail(409, "该条目已处理");
+      if (!rows.length) return fail(409, "该条目已处理");
+      // Watcher dispatches through its own GitHub CLI. Only the web UI opts in.
+      if (action === "approve" && req.body.dispatch === true)
+        return res.json({ok:true,...await publication(true)});
+      return res.json({ok:true});
     }
     if (action !== "submit") return fail(400, "无效操作");
     const key = en.toLowerCase();

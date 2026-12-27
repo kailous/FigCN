@@ -28,7 +28,7 @@ test("rules rewrite, fallback, validation and admin checks", async t => {
   assert.equal(middleware(req).headers.get("x-middleware-rewrite"),"https://example.org/api/fonts?rules=1");
   const res = {end(text){return JSON.parse(text)},setHeader(){},status(n){this.code=n;return this},json(data){return data}};
   assert.deepEqual(await handler({method:"GET",query:{rules:"1"}},res),config);
-  for (const action of ["approve","reject","list"]) {
+  for (const action of ["approve","reject","list","publication","dispatch"]) {
     await handler({method:"POST",headers:{},body:{action}},res);
     assert.equal(res.code,403);
   }
@@ -45,4 +45,30 @@ test("public lists exclude unshipped approvals and private metadata", async () =
   assert.ok(data.approved.some(font=>font.en==="PingFang SC"));
   assert.ok(!data.approved.some(font=>font.en==="Example1"));
   assert.ok(!JSON.stringify(data).includes("private"));
+});
+
+test("admin publication progress and optional dispatch", async t => {
+  const {publication,workflow} = await import("../docs/lib/font-publication.js");
+  const saved = process.env.FIGCN_DISPATCH_TOKEN;
+  t.after(()=>{if(saved)process.env.FIGCN_DISPATCH_TOKEN=saved;else delete process.env.FIGCN_DISPATCH_TOKEN});
+  delete process.env.FIGCN_DISPATCH_TOKEN;
+  const calls=[];
+  t.mock.method(globalThis,"fetch",async(url,init)=>{
+    calls.push({url,init});
+    return init.method==="POST" ? new Response(null,{status:204}) :
+      Response.json({workflow_runs:[{id:123,status:"completed",conclusion:"success"}]});
+  });
+  assert.deepEqual(await publication(true),{workflow,canDispatch:false,triggered:false});
+  assert.equal(calls.length,0);
+  const status=await publication();
+  assert.equal(status.latest.state,"success");
+  assert.ok(status.latest.url.endsWith("/actions/runs/123"));
+  assert.ok(!calls[0].init.headers.Authorization);
+  process.env.FIGCN_DISPATCH_TOKEN="mock-test";
+  assert.equal((await publication(true)).triggered,true);
+  assert.equal(calls[1].init.headers.Authorization,"Bearer mock-test");
+  assert.equal(calls[1].url,"https://api.github.com/repos/kailous/figma-zh-CN-localized/actions/workflows/publish-dictionaries.yml/dispatches");
+  assert.deepEqual(JSON.parse(calls[1].init.body),{ref:"main"});
+  globalThis.fetch=async()=>new Response(null,{status:403});
+  assert.equal((await publication(true)).triggered,false);
 });
