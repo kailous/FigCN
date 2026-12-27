@@ -1,7 +1,7 @@
 const form=document.querySelector('form'), button=form.querySelector('button');
 const result=document.querySelector('#result'), list=document.querySelector('#list');
 const filter=document.querySelector('#filter');
-let catalog={};
+let catalog={},revision=0,loaded=false;
 function el(type,text) {
   const node=document.createElement(type);
   node.textContent=text;
@@ -37,14 +37,22 @@ function empty(text){
 filter.addEventListener('input',render);
 refresh.addEventListener('click',load);
 async function load(){
+  if(refresh.disabled)return;
   refresh.disabled=true;
-  notice.textContent='';
   try {
     const r=await fetch('/api/plugins',{cache:'no-store'});
     if(!r.ok) throw Error();
-    catalog=(await r.json()).plugins;
+    const next=Number(r.headers.get('X-FigCN-Revision'));
+    const stale=r.headers.get('X-FigCN-Stale')==='1'||next<revision;
+    if(!loaded||next>revision||(!next&&!revision)){
+      catalog=(await r.json()).plugins;
+      revision=next;
+      loaded=true;
+      render();
+    }
+    notice.textContent=stale?'暂时无法确认最新版本，当前显示上次可用的清单。':
+      revision?'已载入词典第 '+revision+' 版':'';
 
-    render();
   }catch{notice.textContent='读取失败，请刷新重试。';if(!Object.keys(catalog).length)empty('插件清单暂不可用')}finally{refresh.disabled=false}
 }
 form.addEventListener('submit',async e=>{
@@ -67,4 +75,10 @@ form.addEventListener('submit',async e=>{
     result.textContent='未能确认提交结果，请稍后重试。重复提交不会创建新申请。';
   }finally{button.disabled=false}
 });
+function refreshVisible(){
+  if(!document.hidden)load();
+}
+window.addEventListener('focus',refreshVisible);
+document.addEventListener('visibilitychange',refreshVisible);
+setInterval(refreshVisible,30000);
 load();
