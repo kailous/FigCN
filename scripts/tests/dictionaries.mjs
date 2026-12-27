@@ -45,3 +45,20 @@ try{
   await assert.rejects(readDictionary('fonts.json',sha('valid')),/checksum/);
 }finally{globalThis.fetch=original}
 console.log('PASS changed assets only, GitHub fallback and integrity checks');
+
+const {verifyPublication}=await import('../../docs/lib/dictionaries.js');
+const {default:publication}=await import('../../docs/api/publication.js');
+const denied={setHeader(){},status(code){this.code=code;return this},json(){return this.code}};
+assert.equal(await publication({method:'GET',query:{verify:'2'},headers:{}},denied),403);
+try{
+  const requests=[];
+  globalThis.fetch=async url=>{
+    requests.push(url.hostname);
+    return new Response(url.pathname.endsWith('manifest.json')?JSON.stringify(stored.manifest):
+      stored[Object.keys(config.dictionaries.files).find(k=>url.pathname.endsWith('/'+config.dictionaries.files[k]))]);
+  };
+  assert.equal((await verifyPublication(1)).version,1);
+  assert.deepEqual(requests,Array(4).fill('api.github.com'));
+  await assert.rejects(verifyPublication(2),/not exposed/);
+}finally{globalThis.fetch=original}
+console.log('PASS publication authentication, official source and revision floor');

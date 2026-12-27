@@ -36,7 +36,7 @@ export async function loadRelease(previous,read){
 }
 
 // Version each raw request to avoid mixing files from different CDN snapshots.
-export async function readDictionary(name,digest) {
+export async function readDictionary(name,digest,preferApi=false) {
   const raw=new URL(name,source);
   raw.searchParams.set('v',digest || String(Math.floor(Date.now()/15000)));
   const candidates=[raw];
@@ -44,7 +44,7 @@ export async function readDictionary(name,digest) {
   if(raw.origin==='https://raw.githubusercontent.com' && owner && repo && ref && path.length){
     const api=new URL('https://api.github.com/repos/'+owner+'/'+repo+'/contents/'+path.join('/'));
     api.searchParams.set('ref',ref);
-    candidates.push(api);
+    if(preferApi)candidates.unshift(api);else candidates.push(api);
   }
   let failure;
   for(const url of candidates){
@@ -72,10 +72,32 @@ let current,expires=0,inflight,stale=false;
 const url=process.env.DATABASE_URL||process.env.POSTGRES_URL;
 const sql=url?neon(url):null;
 const channel=sha(JSON.stringify(config.dictionaries));
+async function persist(next){
+  if(!sql)return;
+  await sql`INSERT INTO figcn_release_cache(channel,revision,payload)
+    VALUES(${channel},${next.manifest.version},${JSON.stringify(next)})
+    ON CONFLICT(channel) DO UPDATE SET revision=excluded.revision,payload=excluded.payload
+    WHERE figcn_release_cache.revision<excluded.revision`;
+}
+
+// The publisher may request a check, never supply URLs or dictionary contents.
+// Read the configured branch through GitHub's API first to avoid stale raw CDN hits.
+export async function verifyPublication(expected){
+  if(!Number.isSafeInteger(expected) || expected<1)throw Error('Invalid revision');
+  const next=await loadRelease(null,(name,digest)=>readDictionary(name,digest,true));
+  if(next.manifest.version<expected)throw Error('GitHub has not exposed the new revision yet');
+  if(sql)await ensureCache();
+  await persist(next);
+  return next.manifest;
+}
+
+async function ensureCache(){
+  await sql`CREATE TABLE IF NOT EXISTS figcn_release_cache (channel text PRIMARY KEY, revision bigint NOT NULL, payload text NOT NULL)`;
+}
 async function refresh(){
   if(sql){
     try{
-      if(!current)await sql`CREATE TABLE IF NOT EXISTS figcn_release_cache (channel text PRIMARY KEY, revision bigint NOT NULL, payload text NOT NULL)`;
+      if(!current)await ensureCache();
       const [row]=await sql`SELECT payload FROM figcn_release_cache WHERE channel=${channel} AND revision>${current?.manifest.version || 0}`;
       if(row){const value=JSON.parse(row.payload);verify(value);current=value}
     }catch{console.warn('Dictionary cache unavailable')}
@@ -84,12 +106,7 @@ async function refresh(){
     const next=await loadRelease(current,readDictionary);
     if(next!==current){
       current=next;
-      if(sql)try{
-        await sql`INSERT INTO figcn_release_cache(channel,revision,payload)
-          VALUES(${channel},${next.manifest.version},${JSON.stringify(next)})
-          ON CONFLICT(channel) DO UPDATE SET revision=excluded.revision,payload=excluded.payload
-          WHERE figcn_release_cache.revision<excluded.revision`;
-      }catch{console.warn('Dictionary cache write failed')}
+      try{await persist(next)}catch{console.warn('Dictionary cache write failed')}
     }
     stale=false;
     expires=Date.now()+15000;

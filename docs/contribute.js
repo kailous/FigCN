@@ -197,5 +197,21 @@ async function refresh() {
 }
 search.oninput = render;
 reload.onclick = refresh;
+// Check the small public manifest first. Avoid querying the admin API on every tick.
+let checking = false;
+async function checkRelease() {
+  if (document.hidden || checking || reload.disabled) return;
+  checking = true;
+  try {
+    const res = await fetch("/data/manifest.json",{cache:"no-store",signal:AbortSignal.timeout(10000)});
+    if (!res.ok) return;
+    const manifest = await res.json();
+    if (manifest.schema === 1 && manifest.version > displayedRevision && !reload.disabled)
+      await refresh();
+  } catch { /* Leave the current list visible and retry on the next tick. */ }
+  finally { checking = false; }
+}
 window.addEventListener("focus",refresh);
+document.addEventListener("visibilitychange",checkRelease);
+setInterval(checkRelease,30000);
 refresh();
