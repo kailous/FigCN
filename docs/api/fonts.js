@@ -17,12 +17,14 @@ export function publicCatalog(rows,rules=base) {
 }
 
 export default async function handler(req, res) {
-  let rules=base, text;
-  try{({rules,text}=await dictionaries())}catch{console.warn("Using bundled font fallback")}
+  let rules=base, text, manifest, stale=true;
+  try{({rules,text,manifest,stale}=await dictionaries())}catch{console.warn("Using bundled font fallback")}
+  res.setHeader("X-FigCN-Revision",String(manifest?.version || 0));
+  res.setHeader("X-FigCN-Stale",stale?"1":"0");
   const builtin=new Set(Object.keys(rules.fonts.aliases).map(s=>s.toLowerCase()));
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   if (req.method === "GET" && req.query.rules === "1") {
-    res.setHeader("Cache-Control", "public, s-maxage=60");
+    res.setHeader("Cache-Control", stale ? "no-store" : "public, s-maxage=10");
     res.setHeader("Content-Type","application/json; charset=utf-8");
     return res.end(text || JSON.stringify(base));
   }
@@ -58,7 +60,7 @@ export default async function handler(req, res) {
       py TEXT NOT NULL, approved BOOLEAN DEFAULT FALSE, source TEXT, created TIMESTAMPTZ DEFAULT NOW())`;
     if (action === "publication") {
       const rows = await sql`SELECT en,zh FROM figcn_fonts WHERE approved ORDER BY id DESC`;
-      const waiting = text ? rows.filter(row=>!builtin.has(row.en.toLowerCase())) : null;
+      const waiting = text && !stale ? rows.filter(row=>!builtin.has(row.en.toLowerCase())) : null;
       return res.json({...await publication(),waiting});
     }
     if (action === "list") return res.json(await sql`SELECT id,en,zh,py FROM figcn_fonts WHERE NOT approved ORDER BY id LIMIT 100`);

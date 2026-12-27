@@ -25,29 +25,63 @@ export async function loadRelease(previous,read){
   const manifest=JSON.parse(await read(files.manifest));
   if(previous && previous.manifest.version>=manifest.version) return previous;
   const bundle={manifest};
-  await Promise.all(names.map(async key=>{bundle[key]=await read(files[key])}));
+  await Promise.all(names.map(async key=>{
+    const name=files[key];
+    const digest=manifest.dictionaries[name].sha256;
+    if(!/^[a-f0-9]{64}$/.test(digest)) throw Error('Invalid dictionary digest');
+    bundle[key]=previous && sha(previous[key])===digest ? previous[key] : await read(name,digest);
+  }));
   verify(bundle);
   return bundle;
 }
 
-let current,expires=0,inflight;
+// Version each raw request to avoid mixing files from different CDN snapshots.
+export async function readDictionary(name,digest) {
+  const raw=new URL(name,source);
+  raw.searchParams.set('v',digest || String(Math.floor(Date.now()/15000)));
+  const candidates=[raw];
+  const [,owner,repo,ref,...path]=raw.pathname.split('/');
+  if(raw.origin==='https://raw.githubusercontent.com' && owner && repo && ref && path.length){
+    const api=new URL('https://api.github.com/repos/'+owner+'/'+repo+'/contents/'+path.join('/'));
+    api.searchParams.set('ref',ref);
+    candidates.push(api);
+  }
+  let failure;
+  for(const url of candidates){
+    try{
+      const response=await fetch(url,{
+        cache:'no-store',redirect:'error',signal:AbortSignal.timeout(3500),
+        headers:{Accept:'application/vnd.github.raw+json','User-Agent':'FigCN-Dictionaries'}
+      });
+      if(!response.ok)throw Error('HTTP '+response.status);
+      const text=await response.text();
+      if(digest){
+        if(sha(text)!==digest)throw Error('Dictionary checksum mismatch');
+      }else{
+        const manifest=JSON.parse(text);
+        if(manifest.schema!==1 || !Number.isSafeInteger(manifest.version) || !manifest.dictionaries)
+          throw Error('Invalid manifest');
+      }
+      return text;
+    }catch(error){failure=error}
+  }
+  throw Error('Unable to load '+name+': '+failure.message);
+}
+
+let current,expires=0,inflight,stale=false;
 const url=process.env.DATABASE_URL||process.env.POSTGRES_URL;
 const sql=url?neon(url):null;
 const channel=sha(JSON.stringify(config.dictionaries));
 async function refresh(){
-  if(!current && sql){
+  if(sql){
     try{
-      await sql`CREATE TABLE IF NOT EXISTS figcn_release_cache (channel text PRIMARY KEY, revision bigint NOT NULL, payload text NOT NULL)`;
-      const [row]=await sql`SELECT payload FROM figcn_release_cache WHERE channel=${channel}`;
+      if(!current)await sql`CREATE TABLE IF NOT EXISTS figcn_release_cache (channel text PRIMARY KEY, revision bigint NOT NULL, payload text NOT NULL)`;
+      const [row]=await sql`SELECT payload FROM figcn_release_cache WHERE channel=${channel} AND revision>${current?.manifest.version || 0}`;
       if(row){const value=JSON.parse(row.payload);verify(value);current=value}
     }catch{console.warn('Dictionary cache unavailable')}
   }
   try{
-    const next=await loadRelease(current,async name=>{
-      const r=await fetch(new URL(name,source),{signal:AbortSignal.timeout(4000),redirect:'error'});
-      if(!r.ok)throw Error('Dictionary source HTTP '+r.status);
-      return r.text();
-    });
+    const next=await loadRelease(current,readDictionary);
     if(next!==current){
       current=next;
       if(sql)try{
@@ -57,10 +91,13 @@ async function refresh(){
           WHERE figcn_release_cache.revision<excluded.revision`;
       }catch{console.warn('Dictionary cache write failed')}
     }
-    expires=Date.now()+60000;
-  }catch(e){
-    if(!current)throw e;
+    stale=false;
     expires=Date.now()+15000;
+  }catch(e){
+    console.warn('Dictionary refresh failed',e.message);
+    if(!current)throw e;
+    stale=true;
+    expires=Date.now()+5000;
   }
   return current;
 }
@@ -73,5 +110,5 @@ export async function dictionaries(){
     plugins:raw.plugins,history:raw.history,fonts:raw.fonts,manifest:JSON.stringify(raw.manifest,null,2)+'\n',
     release:JSON.stringify({schema:1,sha256:{'data/plugins.json':sha(raw.plugins),'data/plugin-history.json':sha(raw.history),'enhance-rules.json':sha(text)}})
   };
-  return {...data,assets,rules,text};
+  return {...data,assets,rules,text,stale};
 }

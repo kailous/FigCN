@@ -83,6 +83,7 @@ const notice = document.querySelector("#notice");
 const reload = document.querySelector("#refresh");
 let catalog;
 let generation = 0;
+let displayedRevision = 0;
 let admin;
 try { admin = localStorage.getItem("figcn_admin_token"); } catch {}
 
@@ -179,8 +180,14 @@ async function refresh() {
     if (!res.ok) throw Error();
     const next = await res.json();
     if (current !== generation) return;
-    catalog = next;
-    notice.textContent = "";
+    const revision = Number(res.headers.get("X-FigCN-Revision"));
+    const stale = res.headers.get("X-FigCN-Stale")==="1" || revision < displayedRevision;
+    if (revision >= displayedRevision) {
+      displayedRevision = revision;
+      catalog = next;
+    }
+    notice.textContent = stale ? "暂时无法确认最新版本，当前显示上次可用的清单。请稍后刷新。" :
+      revision ? "已载入词典第 "+revision+" 版" : "";
     render();
   } catch {
     if (current === generation) notice.textContent = "清单加载失败，请点击刷新清单重试。";
