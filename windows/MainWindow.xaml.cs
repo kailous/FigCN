@@ -124,7 +124,7 @@ public partial class MainWindow : Window
     private string? _availableUpdateVersion;
     private string _availableUpdateUrl = "https://figcn.rainforest.org.cn/";
     private string? _availablePackageUrl;
-    private string _currentVersion = "4.1.5";
+    private string _currentVersion = "4.1.6";
     private bool _proxyHijacked;
     private bool _hijackMutedForCurrentSession;
     private DateTime? _hijackPendingSince;
@@ -846,7 +846,7 @@ public partial class MainWindow : Window
     {
         UpdateCacheButton.IsEnabled = false;
         UpdateCacheButton.Content = "更新中…";
-        AppendLog("[语言包] 正在拉取最新中文语言包到本地缓存...");
+        AppendLog("[更新] 正在检查语言包、字体词典、插件词典和增强规则…");
         try
         {
             var args = _config.UpstreamEnabled && !string.IsNullOrWhiteSpace(_config.Upstream)
@@ -857,13 +857,13 @@ public partial class MainWindow : Window
             {
                 AppendLog(line.Trim());
             }
-            AppendLog("[语言包] 更新完成。");
-            ShowFeedback(FeedbackTone.Success, "中文语言包已更新至最新缓存");
+            AppendLog("[更新] 更新完成。");
+            ShowFeedback(FeedbackTone.Success, "语言包、字体、插件词典和增强规则已更新");
         }
         catch (Exception ex)
         {
-            AppendLog($"[语言包] 更新失败: {ex.Message}");
-            ShowFeedback(FeedbackTone.Error, $"语言包更新失败：{ex.Message}");
+            AppendLog($"[更新] 更新失败: {ex.Message}");
+            ShowFeedback(FeedbackTone.Error, $"更新未全部完成，请查看日志");
         }
         finally
         {

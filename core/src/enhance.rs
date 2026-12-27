@@ -212,10 +212,14 @@ impl EnhanceEngine {
             let mut tick = 0;
             while (engine.flags.plugin_search || engine.flags.font_picker) && !engine.cache_dir.join(RULES_LOCAL_OVERRIDE_FILE).exists() {
                 if engine.flags.font_picker {
-                    engine.refresh_fonts().await;
+                    if let Err(e) = engine.refresh_fonts().await {
+                        eprintln!("[FigCN] 字体词典保持原版本：{e}");
+                    }
                 }
                 if engine.flags.plugin_search && tick == 0 {
-                    engine.refresh_plugins().await;
+                    if let Err(e) = engine.refresh_plugins().await {
+                        eprintln!("[FigCN] 插件词典保持原版本：{e}");
+                    }
                 }
                 tick = (tick + 1) % 3;
                 tokio::time::sleep(std::time::Duration::from_secs(300)).await;
@@ -223,14 +227,38 @@ impl EnhanceEngine {
         });
     }
 
+    pub async fn reload_cache(&self) {
+        if self.cache_dir.join(RULES_LOCAL_OVERRIDE_FILE).exists() {
+            return;
+        }
+        if let Ok(text) = fs::read_to_string(self.cache_dir.join(RULES_CACHE_FILE)) {
+            if let Ok(next) = Self::compile_rules(&text) {
+                *self.loaded.write().await = next;
+            }
+        }
+        if let Some(next) = catalog::Catalog::load(&self.cache_dir) {
+            *self.catalog.write().await = next;
+        }
+    }
+
     pub async fn update_remote_rules(&self) -> Result<usize> {
         let bytes = tokio::time::timeout(std::time::Duration::from_secs(15), self.fetch_remote(ENHANCE_RULES_PATH)).await??;
         let text = std::str::from_utf8(&bytes).context("远程增强规则不是合法 UTF-8")?;
-        let compiled = Self::compile_rules(text)?;
+        let mut compiled = Self::compile_rules(text)?;
+        // Keep the verified dictionary until its replacement passes manifest validation.
+        let mut guard = self.loaded.write().await;
+        if guard.raw_value["font_digest"].is_string() {
+            for key in ["fonts", "font_digest"] {
+                compiled.raw_value[key] = guard.raw_value[key].clone();
+            }
+        }
+        let bytes = serde_json::to_vec(&compiled.raw_value)?;
         let cache_path = self.cache_dir.join(RULES_CACHE_FILE);
-        fs::write(&cache_path, &bytes)
+        let tmp = self.cache_dir.join(format!("rules-{}.tmp", std::process::id()));
+        fs::write(&tmp, &bytes)?;
+        fs::rename(tmp, &cache_path)
             .with_context(|| format!("写入增强规则缓存失败: {}", cache_path.display()))?;
-        *self.loaded.write().await = compiled;
+        *guard = compiled;
         Ok((bytes.len() / 1024).max(1))
     }
 

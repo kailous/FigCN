@@ -190,20 +190,14 @@ impl EnhanceEngine {
         Ok(())
     }
 
-    pub async fn refresh_fonts(&self) {
-        match tokio::time::timeout(Duration::from_secs(20), self.sync_fonts()).await {
-            Ok(Ok(())) => {}
-            Ok(Err(e)) => eprintln!("[FigCN] 字体词典保持原版本：{e}"),
-            Err(_) => eprintln!("[FigCN] 字体词典更新超时，保留原版本"),
-        }
+    pub async fn refresh_fonts(&self) -> Result<()> {
+        tokio::time::timeout(Duration::from_secs(20), self.sync_fonts())
+            .await.context("字体词典更新超时")?
     }
 
-    pub async fn refresh_plugins(&self) {
-        match tokio::time::timeout(Duration::from_secs(20), self.sync_plugins()).await {
-            Ok(Ok(())) => {}
-            Ok(Err(e)) => eprintln!("[FigCN] 插件词典保持原版本：{e}"),
-            Err(_) => eprintln!("[FigCN] 插件词典更新超时，保留原版本"),
-        }
+    pub async fn refresh_plugins(&self) -> Result<()> {
+        tokio::time::timeout(Duration::from_secs(20), self.sync_plugins())
+            .await.context("插件词典更新超时")?
     }
 }
 

@@ -158,11 +158,17 @@ impl RuleEngine {
         Ok((bytes, "remote"))
     }
 
+    pub async fn invalidate_cache(&self) {
+        self.mem_cache.write().await.clear();
+    }
+
     pub async fn update_all(&self) -> Result<()> {
         for rule in &self.rules {
             let bytes = self.fetch_valid_json(rule.remote_file).await?;
             let local_path = self.cache_dir.join(rule.cache_file);
-            fs::write(&local_path, &bytes)
+            let tmp = local_path.with_extension(format!("{}.tmp", std::process::id()));
+            fs::write(&tmp, &bytes)?;
+            fs::rename(tmp, &local_path)
                 .with_context(|| format!("写入缓存失败: {}", local_path.display()))?;
             println!(
                 "[FigCN] 已更新语言包: {} ({} KB) -> {}",

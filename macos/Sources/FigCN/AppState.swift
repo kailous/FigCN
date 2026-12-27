@@ -34,7 +34,7 @@ final class AppState: ObservableObject {
     @Published var isUpdatingBridgePlugin: Bool = false
 
     var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.1.5"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.1.6"
     }
 
     private let coreManager = CoreProcessManager()
@@ -852,7 +852,7 @@ final class AppState: ObservableObject {
         guard !isUpdatingLanguageCache else { return }
         isUpdatingLanguageCache = true
         let upstream = config.upstreamEnabled ? config.upstream.trimmingCharacters(in: .whitespacesAndNewlines) : ""
-        appendLog("[语言包] 正在拉取最新中文语言包到本地缓存…")
+        appendLog("[更新] 正在检查语言包、字体词典、插件词典和增强规则…")
         Task.detached {
             do {
                 var args = ["update-cache"]
@@ -865,14 +865,14 @@ final class AppState: ObservableObject {
                     for line in out.split(separator: "\n") {
                         self.appendLog(String(line))
                     }
-                    self.appendLog("[语言包] 本地缓存更新完成。")
-                    self.showFeedback(.success, "中文语言包已更新至最新缓存")
+                    self.appendLog("[更新] 本地缓存更新完成。")
+                    self.showFeedback(.success, "语言包、字体、插件词典和增强规则已更新")
                 }
             } catch {
                 await MainActor.run {
                     self.isUpdatingLanguageCache = false
-                    self.appendLog("[语言包] 更新失败：\(error.localizedDescription)")
-                    self.showFeedback(.error, "语言包更新失败：\(error.localizedDescription)")
+                    self.appendLog("[更新] 更新失败：\(error.localizedDescription)")
+                    self.showFeedback(.error, "更新未全部完成，请查看日志")
                 }
             }
         }

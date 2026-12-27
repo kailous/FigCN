@@ -69,7 +69,7 @@ enum Commands {
         #[arg(long, default_value_t = 8080)]
         self_port: u16,
     },
-    /// 更新本地汉化语言包缓存
+    /// 更新语言包、增强规则、字体和插件词典
     UpdateCache {
         #[arg(long)]
         upstream: Option<String>,
@@ -119,6 +119,8 @@ async fn main() -> Result<()> {
             let ca_path = ca_dir.unwrap_or_else(|| base.join("ca"));
             let cache_path = cache_dir.unwrap_or_else(|| base.join("cache"));
 
+            let marker = cache_path.join("manual-update");
+            let mut seen = std::fs::read(&marker).ok();
             let listener = proxy::bind_proxy(&host, port, auto_port, mcp.then_some(mcp_port)).await?;
             let port = listener.local_addr()?.port();
             let upstream_mode = Arc::new(upstream::UpstreamMode::parse(
@@ -202,6 +204,20 @@ async fn main() -> Result<()> {
                     enhance_flags.plugin_sidebar
                 );
             }
+            let running = Arc::clone(&state);
+            tokio::spawn(async move {
+                loop {
+                    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                    if let Ok(next) = std::fs::read(&marker) {
+                        if seen.as_ref() != Some(&next) {
+                            running.rules.invalidate_cache().await;
+                            running.enhance.reload_cache().await;
+                            seen = Some(next);
+                            println!("[FigCN] 已重新加载手动更新的缓存");
+                        }
+                    }
+                }
+            });
             state.rules.spawn_startup_preload();
             state.enhance.spawn_startup_preload();
             state.fast_dns.spawn_background_tasks();
@@ -242,22 +258,48 @@ async fn main() -> Result<()> {
                 Arc::clone(&upstream_mode),
                 tls.clone(),
             )?;
-            engine.update_all().await?;
-
-            // 同步尝试更新远程增强规则（非致命，远程尚未发布时自动保留内置/本地缓存）
-            if let Ok(enh) = enhance::EnhanceEngine::new(
-                enhance::EnhanceFlags::default(),
-                &base,
-                cache_path,
-                upstream_mode,
-                tls,
-            ) {
-                if let Ok(kb) = enh.update_remote_rules().await {
-                    enh.refresh_fonts().await;
-                    enh.refresh_plugins().await;
-                    println!("[FigCN] 已同步远程增强规则配置 ({kb} KB)");
+            let language = async {
+                tokio::time::timeout(std::time::Duration::from_secs(45), engine.update_all())
+                    .await.map_err(|_| anyhow::anyhow!("语言包更新超时"))?
+            };
+            let dictionaries = async {
+                let enh = enhance::EnhanceEngine::new(
+                    enhance::EnhanceFlags::default(), &base, cache_path.clone(), upstream_mode, tls,
+                )?;
+                // If the rules endpoint fails, still try the cached dictionary paths.
+                let rules = enh.update_remote_rules().await.map(|_| ());
+                let (fonts, plugins) = tokio::join!(enh.refresh_fonts(), enh.refresh_plugins());
+                Ok::<_, anyhow::Error>([("增强规则", rules), ("字体词典", fonts), ("插件词典", plugins)])
+            };
+            let (lang, other) = tokio::join!(language, dictionaries);
+            let mut results = vec![("语言包", lang)];
+            match other {
+                Ok(items) => results.extend(items),
+                Err(e) => results.push(("增强规则和词典", Err(e))),
+            }
+            if results.iter().any(|(_, r)| r.is_ok()) {
+                let notify = (|| -> std::io::Result<()> {
+                    let tmp = cache_path.join(format!("manual-{}.tmp", std::process::id()));
+                    std::fs::write(&tmp, format!("{:?}", std::time::SystemTime::now()))?;
+                    std::fs::rename(tmp, cache_path.join("manual-update"))
+                })();
+                results.push(("写入缓存更新标记", notify.map_err(Into::into)));
+            }
+            let mut failed = false;
+            let mut report = Vec::new();
+            for (name, result) in results {
+                match result {
+                    Ok(()) => report.push(format!("[FigCN] {name}：成功")),
+                    Err(e) => {
+                        failed = true;
+                        report.push(format!("[FigCN] {name}失败：{e}"));
+                    }
                 }
             }
+            if failed {
+                anyhow::bail!("{}", report.join("\n"));
+            }
+            println!("{}", report.join("\n"));
         }
         Commands::Speedtest {
             upstream,
