@@ -77,7 +77,7 @@
   }
   </script>
 
-  <link rel="stylesheet" href="./font-catalog.css?v=3">
+  <link rel="stylesheet" href="./font-catalog.css?v=4">
 </head>
 <body>
   <header>
@@ -118,16 +118,6 @@
       </button>
     </section>
     <div id="results" aria-live="polite"></div>
-    <aside id="publication" hidden aria-label="字体发布管理">
-      <strong>字体发布</strong>
-      <p id="queue"></p>
-      <p id="dispatch-message" role="status"></p>
-      <div>
-        <a id="latest-run" target="_blank" rel="noopener noreferrer" hidden></a>
-        <a id="workflow" target="_blank" rel="noopener noreferrer">查看发布进度</a>
-        <button id="dispatch" hidden>重新触发发布</button>
-      </div>
-    </aside>
     <div class="tools">
       <label><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
       <input type="search" id="search" aria-label="搜索全部字体" placeholder="搜索中文名、英文名或拼音"></label>
@@ -136,7 +126,7 @@
     <p id="notice" role="status">正在读取字体清单…</p>
     <section id="pending"><h2>待审核 <span></span></h2><div class="entries"></div></section>
     <section id="approved"><h2>已收录 <span></span></h2><div class="entries"></div></section>
-    <script type="module" src="./contribute.js?v=5"></script>
+    <script type="module" src="./contribute.js?v=6"></script>
     <details><summary>如何在 Figma 中查找和收藏中文字体？</summary>
       <p>用 FigCN 启动 Figma，打开字体选择器，输入中文名或拼音，例如「思源」或「pingfang」。悬停查看中文名，点击星标收藏。清单只提供名称对照，使用前请先安装对应字体。</p>
     </details>

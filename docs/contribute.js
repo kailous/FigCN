@@ -87,50 +87,6 @@ let displayedRevision = 0;
 let admin;
 try { admin = localStorage.getItem("figcn_admin_token"); } catch {}
 
-const panel = document.querySelector("#publication");
-const retry = panel.querySelector("#dispatch");
-const message = panel.querySelector("#dispatch-message");
-function reportDispatch(result) {
-  message.textContent = result.triggered ? "已请求 GitHub 发布，请稍后刷新清单。" :
-    result.canDispatch ? "未能确认发布请求，请检查 GitHub 进度后重试。" :
-    "请前往 GitHub，点击 Run workflow，选择 main 并确认运行。";
-}
-
-async function refreshPublication(current) {
-  try {
-    const data = await request({action:"publication"},admin);
-    if (current !== generation) return;
-    const link = panel.querySelector("#workflow");
-    link.href = data.workflow;
-    link.textContent = data.canDispatch ? "查看发布进度" : "前往 GitHub 手动发布";
-    retry.hidden = !data.canDispatch;
-    const queue = panel.querySelector("#queue");
-    queue.textContent = data.waiting === null ? "暂时无法核对线上清单。" :
-      data.waiting.length ? "已审核，尚未同步至官网（"+data.waiting.length+"） "+data.waiting.map(r=>r.zh).join("、") :
-      "已审核的字体均已同步至官网。";
-    if (!data.canDispatch && data.waiting?.length) reportDispatch(data);
-    if (data.waiting?.length === 0) message.textContent = "";
-    const latest = panel.querySelector("#latest-run");
-    latest.hidden = !data.latest;
-    if (data.latest) {
-      const state = {success:"成功",failure:"失败",cancelled:"已取消",in_progress:"运行中",queued:"排队中",waiting:"等待中"}[data.latest.state] || data.latest.state;
-      latest.href = data.latest.url;
-      latest.textContent = "最近一次运行 · "+state+" · "+new Date(data.latest.started).toLocaleString();
-    }
-    panel.hidden = false;
-  } catch {
-    if (current === generation) panel.hidden = true;
-  }
-}
-retry.onclick = async () => {
-  retry.disabled = true;
-  try {
-    reportDispatch(await request({action:"dispatch"},admin));
-    await refreshPublication(generation);
-  } catch (error) { message.textContent = error.message; }
-  finally { retry.disabled = false; }
-};
-
 function render() {
   if (!catalog) return;
   const normalize = s => s.toLowerCase().replace(/[\s_-]/g,"");
@@ -161,8 +117,7 @@ function render() {
         add(cell,"button",label).onclick = async () => {
           if (!confirm("确认"+label+"「"+zh+" · "+en+"」？")) return;
           try {
-            const result = await request({action,id,dispatch:action==="approve"},admin);
-            if (action==="approve") reportDispatch(result);
+            await request({action,id,dispatch:action==="approve"},admin);
             await refresh();
           } catch (error) { alert(error.message); }
         };
@@ -174,7 +129,6 @@ function render() {
 async function refresh() {
   const current = ++generation;
   reload.disabled = true;
-  if (admin) void refreshPublication(current);
   try {
     const res = await fetch("/api/fonts?catalog=1",{cache:"no-store"});
     if (!res.ok) throw Error();
