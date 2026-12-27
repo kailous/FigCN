@@ -1076,8 +1076,6 @@
 
   // ==================== 1. 中文字体选择器增强（中文名显示 + 中文/拼音搜索候选 + 收藏） ====================
   function initFontPickerEnhancer() {
-    const aliases = (rules && rules.fonts && rules.fonts.aliases) || {};
-    const pinyinMap = (rules && rules.fonts && rules.fonts.pinyin) || {};
     const domCfg = (rules && rules.dom_selectors && rules.dom_selectors.font_picker) || {};
     const dropdownSelectors = domCfg.dropdown_containers || [];
     const optionSelectors = domCfg.option_items || ["[role='option']"];
@@ -1085,13 +1083,26 @@
 
     const lowerAliasMap = new Map();
     const fontSearchIndex = [];
-    for (const [en, zh] of Object.entries(aliases)) {
-      const enLower = en.toLowerCase();
-      const zhLower = zh.toLowerCase();
-      const pyLower = String(pinyinMap[en] || '').toLowerCase();
-      lowerAliasMap.set(enLower, { en, zh });
-      fontSearchIndex.push({ en, zh, enLower, zhLower, pyLower });
+    let signature = '';
+    function replaceFonts(fonts) {
+      if (!fonts?.aliases || !Object.keys(fonts.aliases).length ||
+          Object.values(fonts.aliases).some(v => typeof v !== 'string' || !v.trim())) return false;
+      const next = JSON.stringify(fonts);
+      if (next === signature) return false;
+      signature = next;
+      const pinyinMap = fonts.pinyin || {};
+      lowerAliasMap.clear();
+      fontSearchIndex.length = 0;
+      for (const [en, zh] of Object.entries(fonts.aliases)) {
+        const enLower = en.toLowerCase();
+        const zhLower = zh.toLowerCase();
+        const pyLower = String(pinyinMap[en] || '').toLowerCase();
+        lowerAliasMap.set(enLower, { en, zh });
+        fontSearchIndex.push({ en, zh, enLower, zhLower, pyLower });
+      }
+      return true;
     }
+    replaceFonts(rules?.fonts);
 
     function lookupChineseAlias(rawText) {
       const cleaned = (rawText || '').trim();
@@ -1542,17 +1553,14 @@
         const rawText = (item.getAttribute('data-value') || item.textContent || '').trim();
         if (!rawText || rawText.length > 60) return;
 
-        const info = lookupChineseAlias(rawText);
-        if (info && !rawText.includes(info.zh)) {
-          // 移除原生英文 title 气泡，改用整洁的中文悬浮气泡窗
-          if (item.hasAttribute('title')) {
-            item.removeAttribute('title');
-          }
-          item.addEventListener('mouseenter', () => {
-            showFontTooltip(item, popup, info.zh, rawText);
-          });
-          item.addEventListener('mouseleave', hideFontTooltip);
-        }
+        item.addEventListener('mouseenter', () => {
+          const name = (item.getAttribute('data-value') || item.textContent || '').trim();
+          const info = lookupChineseAlias(name);
+          if (!info || name.includes(info.zh)) return;
+          item.removeAttribute('title');
+          showFontTooltip(item, popup, info.zh, name);
+        });
+        item.addEventListener('mouseleave', hideFontTooltip);
 
         const star = document.createElement('span');
         star.className = 'figcn-font-star';
@@ -1623,6 +1631,25 @@
       }
     }, true);
 
+    let refreshing = false;
+    async function refreshFonts() {
+      if (document.hidden || refreshing) return;
+      refreshing = true;
+      try {
+        const res = await fetch(CONFIG_URL, { cache: 'no-store' });
+        if (!res.ok || !replaceFonts((await res.json()).rules?.fonts)) return;
+        hideFontTooltip();
+        scheduleScan();
+        const popup = findActiveFontPickerPopup();
+        const input = popup && findSearchInput(popup);
+        if (input && input === document.activeElement && input.value) {
+          renderFontSearchResults(popup, input, input.value);
+        }
+      } catch {} finally { refreshing = false; }
+    }
+    setTimeout(refreshFonts, 2500);
+    setInterval(refreshFonts, 30000);
+    document.addEventListener('visibilitychange', refreshFonts);
     scheduleScan();
   }
 

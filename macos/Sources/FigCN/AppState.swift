@@ -34,7 +34,7 @@ final class AppState: ObservableObject {
     @Published var isUpdatingBridgePlugin: Bool = false
 
     var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.1.4"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.1.5"
     }
 
     private let coreManager = CoreProcessManager()
@@ -600,11 +600,16 @@ final class AppState: ObservableObject {
                         self?.handleCoreLog(line)
                     }
                 },
-                onReady: { [weak self] in
+                onReady: { [weak self] actualPort in
                     Task { @MainActor in
-                        guard let self else { return }
+                        guard let self, self.phase == .starting else { return }
+                        if actualPort != port {
+                            self.config.port = actualPort
+                            self.saveConfig()
+                            self.showFeedback(.info, "端口 \(port) 不可用，已切换到 \(actualPort)")
+                        }
                         self.caInstalled = CertManager.isCATrusted
-                        self.applySystemProxyAfterReady(host: host, port: port)
+                        self.applySystemProxyAfterReady(host: host, port: actualPort)
                         self.startMcpHealthPollingIfNeeded()
                     }
                 },

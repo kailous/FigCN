@@ -30,10 +30,13 @@ jobs:
 
       - name: 编译并打包 FigCN.app
         run: |
+          (cd core && cargo test --locked)
           bash scripts/build-macos-app.sh
           cd dist-swift
           lipo FigCN.app/Contents/MacOS/FigCN -verify_arch arm64
           lipo FigCN.app/Contents/MacOS/figcn-core -verify_arch arm64
+          diff -qr ../plugin-bridge FigCN.app/Contents/Resources/plugin-bridge
+          test "$(FigCN.app/Contents/MacOS/figcn-core --version)" = "figcn-core $(plutil -extract CFBundleShortVersionString raw FigCN.app/Contents/Info.plist)"
           ditto -c -k --keepParent FigCN.app FigCN-mac-arm64.zip
 
       - name: 上传 macOS 产物
@@ -56,7 +59,8 @@ jobs:
         shell: bash
         run: |
           cd core
-          cargo build --release
+          cargo test --locked
+          cargo build --release --locked
 
       - name: 安装 .NET 8 SDK
         uses: actions/setup-dotnet@v4
@@ -70,6 +74,9 @@ jobs:
           cp -f core/target/release/figcn-core.exe dist-win/FigCN-win-x64/figcn-core.exe
           cp -R plugin-bridge dist-win/FigCN-win-x64/plugin-bridge
           test -f dist-win/FigCN-win-x64/figcn-core.exe
+          diff -qr plugin-bridge dist-win/FigCN-win-x64/plugin-bridge
+          VERSION=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' windows/FigCN.csproj)
+          test "$(dist-win/FigCN-win-x64/figcn-core.exe --version)" = "figcn-core $VERSION"
           ls -lh dist-win/FigCN-win-x64
           cd dist-win
           powershell -Command "Compress-Archive -Path FigCN-win-x64\* -DestinationPath FigCN-win-x64.zip -Force"

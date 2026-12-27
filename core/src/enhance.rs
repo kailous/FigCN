@@ -209,9 +209,16 @@ impl EnhanceEngine {
                     println!("[FigCN] 增强规则远程更新跳过({e})，继续使用本地/内置规则");
                 }
             }
-            while engine.flags.plugin_search && !engine.cache_dir.join(RULES_LOCAL_OVERRIDE_FILE).exists() {
-                engine.refresh_plugins().await;
-                tokio::time::sleep(std::time::Duration::from_secs(900)).await;
+            let mut tick = 0;
+            while (engine.flags.plugin_search || engine.flags.font_picker) && !engine.cache_dir.join(RULES_LOCAL_OVERRIDE_FILE).exists() {
+                if engine.flags.font_picker {
+                    engine.refresh_fonts().await;
+                }
+                if engine.flags.plugin_search && tick == 0 {
+                    engine.refresh_plugins().await;
+                }
+                tick = (tick + 1) % 3;
+                tokio::time::sleep(std::time::Duration::from_secs(300)).await;
             }
         });
     }

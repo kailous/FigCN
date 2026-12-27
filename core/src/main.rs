@@ -26,6 +26,9 @@ enum Commands {
         host: String,
         #[arg(long, default_value_t = 8080)]
         port: u16,
+        /// 监听端口被占用时允许由系统分配可用端口
+        #[arg(long)]
+        auto_port: bool,
         #[arg(long)]
         upstream: Option<String>,
         #[arg(long)]
@@ -101,6 +104,7 @@ async fn main() -> Result<()> {
         Commands::Serve {
             host,
             port,
+            auto_port,
             upstream,
             ca_dir,
             cache_dir,
@@ -115,6 +119,8 @@ async fn main() -> Result<()> {
             let ca_path = ca_dir.unwrap_or_else(|| base.join("ca"));
             let cache_path = cache_dir.unwrap_or_else(|| base.join("cache"));
 
+            let listener = proxy::bind_proxy(&host, port, auto_port, mcp.then_some(mcp_port)).await?;
+            let port = listener.local_addr()?.port();
             let upstream_mode = Arc::new(upstream::UpstreamMode::parse(
                 upstream.as_deref(),
                 &host,
@@ -206,7 +212,7 @@ async fn main() -> Result<()> {
                     }
                 });
             }
-            proxy::run_server(&host, port, state).await?;
+            proxy::run_server(listener, state).await?;
         }
         Commands::InitCa { ca_dir } => {
             let ca_path = ca_dir.unwrap_or_else(|| base.join("ca"));
@@ -247,6 +253,7 @@ async fn main() -> Result<()> {
                 tls,
             ) {
                 if let Ok(kb) = enh.update_remote_rules().await {
+                    enh.refresh_fonts().await;
                     enh.refresh_plugins().await;
                     println!("[FigCN] 已同步远程增强规则配置 ({kb} KB)");
                 }

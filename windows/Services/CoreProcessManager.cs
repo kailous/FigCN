@@ -48,7 +48,7 @@ public sealed class CoreProcessManager
         bool mcpEnabled,
         int mcpPort,
         Action<string> onLog,
-        Action onReady,
+        Action<int> onReady,
         Action<int> onExit)
     {
         var bin = ResolveCoreBinary() ?? throw new FileNotFoundException(MissingCoreMessage);
@@ -66,6 +66,7 @@ public sealed class CoreProcessManager
             WorkingDirectory = Path.GetDirectoryName(bin) ?? AppContext.BaseDirectory
         };
         psi.ArgumentList.Add("serve");
+        psi.ArgumentList.Add("--auto-port");
         psi.ArgumentList.Add("--host");
         psi.ArgumentList.Add(host);
         psi.ArgumentList.Add("--port");
@@ -105,19 +106,21 @@ public sealed class CoreProcessManager
         var proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
         var readyFired = 0;
 
-        void HandleLine(string? line)
+        void HandleLine(string? line, bool stdout)
         {
             if (string.IsNullOrEmpty(line)) return;
             onLog(line);
-            if (line.Contains("[FigCN] READY", StringComparison.Ordinal) &&
+            if (stdout && line.StartsWith("[FigCN] READY ", StringComparison.Ordinal) &&
+                int.TryParse(line[(line.LastIndexOf(':') + 1)..], out var actualPort) &&
+                actualPort is >= 1 and <= 65535 &&
                 Interlocked.Exchange(ref readyFired, 1) == 0)
             {
-                onReady();
+                onReady(actualPort);
             }
         }
 
-        proc.OutputDataReceived += (_, e) => HandleLine(e.Data);
-        proc.ErrorDataReceived += (_, e) => HandleLine(e.Data);
+        proc.OutputDataReceived += (_, e) => HandleLine(e.Data, true);
+        proc.ErrorDataReceived += (_, e) => HandleLine(e.Data, false);
         proc.Exited += (_, _) =>
         {
             int code = 0;

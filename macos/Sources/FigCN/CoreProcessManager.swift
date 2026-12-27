@@ -42,7 +42,7 @@ final class CoreProcessManager {
         mcpEnabled: Bool,
         mcpPort: Int,
         onLog: @escaping @Sendable (String) -> Void,
-        onReady: @escaping @Sendable () -> Void,
+        onReady: @escaping @Sendable (Int) -> Void,
         onExit: @escaping @Sendable (Int32) -> Void
     ) throws {
         guard let bin = Self.resolveCoreBinary() else {
@@ -57,7 +57,7 @@ final class CoreProcessManager {
 
         let proc = Process()
         proc.executableURL = bin
-        var args = ["serve", "--host", host, "--port", String(port)]
+        var args = ["serve", "--host", host, "--port", String(port), "--auto-port"]
         if let upstream, !upstream.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             args += ["--upstream", upstream.trimmingCharacters(in: .whitespacesAndNewlines)]
         }
@@ -86,37 +86,40 @@ final class CoreProcessManager {
         proc.standardOutput = outPipe
         proc.standardError = errPipe
 
-        final class ReadyGate: @unchecked Sendable {
+        final class OutputLines: @unchecked Sendable {
             private let lock = NSLock()
+            private var pending = Data()
             private var fired = false
-            func markOnce() -> Bool {
+
+            func consume(_ data: Data) {
                 lock.lock()
                 defer { lock.unlock() }
-                if fired { return false }
-                fired = true
-                return true
-            }
-        }
-        let readyGate = ReadyGate()
-
-        let handleChunk: @Sendable (Data) -> Void = { data in
-            guard let text = String(data: data, encoding: .utf8), !text.isEmpty else { return }
-            for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
-                let s = String(line)
-                onLog(s)
-                if s.contains("[FigCN] READY") && readyGate.markOnce() {
-                    onReady()
+                pending.append(data)
+                while let end = pending.firstIndex(of: 10) {
+                    let line = String(decoding: pending[..<end], as: UTF8.self)
+                    pending.removeSubrange(...end)
+                    onLine(line)
+                    if !fired, line.hasPrefix("[FigCN] READY "),
+                       let last = line.split(separator: ":").last,
+                       let port = Int(last), (1...65535).contains(port) {
+                        fired = true
+                        ready(port)
+                    }
                 }
             }
+            let onLine: @Sendable (String) -> Void
+            let ready: @Sendable (Int) -> Void
+            init(log: @escaping @Sendable (String) -> Void, ready: @escaping @Sendable (Int) -> Void) {
+                self.onLine = log
+                self.ready = ready
+            }
         }
-
-        outPipe.fileHandleForReading.readabilityHandler = { fh in
-            let data = fh.availableData
-            if !data.isEmpty { handleChunk(data) }
-        }
+        let output = OutputLines(log: onLog, ready: onReady)
+        outPipe.fileHandleForReading.readabilityHandler = { output.consume($0.availableData) }
         errPipe.fileHandleForReading.readabilityHandler = { fh in
-            let data = fh.availableData
-            if !data.isEmpty { handleChunk(data) }
+            for line in String(decoding: fh.availableData, as: UTF8.self).split(separator: "\n") {
+                onLog(String(line))
+            }
         }
 
         proc.terminationHandler = { [weak self] p in

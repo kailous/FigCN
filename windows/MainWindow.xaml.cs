@@ -124,7 +124,7 @@ public partial class MainWindow : Window
     private string? _availableUpdateVersion;
     private string _availableUpdateUrl = "https://figcn.rainforest.org.cn/";
     private string? _availablePackageUrl;
-    private string _currentVersion = "4.1.4";
+    private string _currentVersion = "4.1.5";
     private bool _proxyHijacked;
     private bool _hijackMutedForCurrentSession;
     private DateTime? _hijackPendingSince;
@@ -726,18 +726,25 @@ public partial class MainWindow : Window
                 _config.McpEnabled,
                 _config.McpPort is >= 1024 and <= 65535 ? _config.McpPort : 18456,
                 onLog: HandleCoreLog,
-                onReady: () => Dispatcher.Invoke(() =>
+                onReady: actualPort => Dispatcher.Invoke(() =>
                 {
+                    if (!_isBusy) return;
                     try
                     {
-                        SystemProxyManager.SetSystemProxy(host, port);
+                        if (actualPort != port)
+                        {
+                            PortInput.Text = actualPort.ToString();
+                            SaveConfig();
+                            ShowFeedback(FeedbackTone.Success, $"端口 {port} 不可用，已切换到 {actualPort}");
+                        }
+                        SystemProxyManager.SetSystemProxy(host, actualPort);
                         _isBusy = false;
                         _isRunning = true;
                         ClearHijackState(logRecovery: false);
                         _proxyWatchTimer.Start();
                         SetStatus("运行中", "#2ECC71");
                         PrimaryButton.Content = "停止汉化服务";
-                        AppendLog($"[系统代理] 已设置为 {host}:{port}。");
+                        AppendLog($"[系统代理] 已设置为 {host}:{actualPort}。");
                         RefreshBanners();
                         UpdateInputEnabledState();
                     }

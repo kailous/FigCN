@@ -155,6 +155,49 @@ impl EnhanceEngine {
         Ok(())
     }
 
+    async fn sync_fonts(&self) -> Result<()> {
+        let config = self.loaded.read().await.raw_value["dictionaries"].clone();
+        let path = |key: &str| {
+            config[key]
+                .as_str()
+                .filter(|s| s.starts_with('/') && !s.starts_with("//"))
+                .context("字体词典路径无效")
+        };
+        let manifest: Value = serde_json::from_slice(&self.fetch_remote(path("manifest")?).await?)?;
+        let file = config["files"]["fonts"].as_str().unwrap_or("fonts.json");
+        let hash = manifest["dictionaries"][file]["sha256"]
+            .as_str()
+            .context("缺少字体校验值")?;
+        if manifest["schema"] != 1 || hash.len() != 64 {
+            bail!("字体清单无效")
+        }
+        if self.loaded.read().await.raw_value["font_digest"] == hash {
+            return Ok(());
+        }
+        let bytes = self.fetch_remote(path("fonts")?).await?;
+        let fonts = parse_fonts(hash, &bytes)?;
+        let mut guard = self.loaded.write().await;
+        let mut next = guard.raw_value.clone();
+        next["fonts"] = fonts;
+        next["font_digest"] = Value::String(hash.into());
+        let tmp = self
+            .cache_dir
+            .join(format!("rules-{}.tmp", std::process::id()));
+        fs::write(&tmp, serde_json::to_vec(&next)?)?;
+        fs::rename(tmp, self.cache_dir.join(RULES_CACHE_FILE))?;
+        guard.raw_value = next;
+        println!("[FigCN] 字体词典已同步");
+        Ok(())
+    }
+
+    pub async fn refresh_fonts(&self) {
+        match tokio::time::timeout(Duration::from_secs(20), self.sync_fonts()).await {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => eprintln!("[FigCN] 字体词典保持原版本：{e}"),
+            Err(_) => eprintln!("[FigCN] 字体词典更新超时，保留原版本"),
+        }
+    }
+
     pub async fn refresh_plugins(&self) {
         match tokio::time::timeout(Duration::from_secs(20), self.sync_plugins()).await {
             Ok(Ok(())) => {}
@@ -164,10 +207,36 @@ impl EnhanceEngine {
     }
 }
 
+fn parse_fonts(hash: &str, bytes: &[u8]) -> Result<Value> {
+    if checksum(bytes) != hash {
+        bail!("字体词典校验失败")
+    }
+    let fonts: Value = serde_json::from_slice(bytes)?;
+    for key in ["aliases", "pinyin"] {
+        let map = fonts[key].as_object().context("字体词典格式无效")?;
+        if map.is_empty()
+            || map
+                .iter()
+                .any(|(k, v)| k.trim().is_empty() || v.as_str().unwrap_or("").trim().is_empty())
+        {
+            bail!("字体词条无效")
+        }
+    }
+    Ok(fonts)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn font_integrity() {
+        let bytes = br#"{"aliases":{"A":"B"},"pinyin":{"A":"b"}}"#;
+        assert!(parse_fonts(&checksum(bytes), bytes).is_ok());
+        assert!(parse_fonts("bad", bytes).is_err());
+        assert!(parse_fonts(&checksum(b"{}"), b"{}").is_err());
+    }
 
     fn sample(entries: Value) -> Catalog {
         let bytes =
@@ -234,6 +303,7 @@ mod tests {
         )
         .unwrap();
         engine.update_remote_rules().await.unwrap();
+        engine.sync_fonts().await.unwrap();
         engine.sync_plugins().await.unwrap();
         let (hash, body) = engine.plugin_payload("").await;
         assert!(body.is_some());

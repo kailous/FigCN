@@ -229,6 +229,9 @@ struct SettingsView: View {
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 82)
                         .disabled(state.phase == .running || state.phase.isBusy)
+                        .onChange(of: state.config.port) { value in
+                            if state.phase.isBusy || state.phase == .running { portText = String(value) }
+                        }
                         .onChange(of: portText) { val in
                             if let p = Int(val.trimmingCharacters(in: .whitespaces)), (1024...65535).contains(p) {
                                 state.config.port = p

@@ -261,13 +261,46 @@ fn prepare_h2_request(req: &mut Request<Incoming>, host: &str) -> Result<()> {
     Ok(())
 }
 
-pub async fn run_server(host: &str, port: u16, state: Arc<ProxyState>) -> Result<()> {
+pub async fn bind_proxy(
+    host: &str,
+    port: u16,
+    auto: bool,
+    reserved: Option<u16>,
+) -> Result<TcpListener> {
     let addr = format!("{host}:{port}");
-    let listener = TcpListener::bind(&addr)
-        .await
-        .with_context(|| format!("监听地址 {addr} 失败"))?;
+    if !auto || reserved != Some(port) {
+        match TcpListener::bind(&addr).await {
+            Ok(listener) => return Ok(listener),
+            Err(e) if auto && e.kind() == std::io::ErrorKind::AddrInUse => {}
+            Err(e) => return Err(e).with_context(|| format!("监听地址 {addr} 失败")),
+        }
+    }
+    // Keep the socket open through startup so another process cannot claim it.
+    let mut listener = TcpListener::bind((host, 0)).await.context("自动分配代理端口失败")?;
+    if Some(listener.local_addr()?.port()) == reserved {
+        listener = TcpListener::bind((host, 0)).await.context("避让 MCP 端口失败")?;
+    }
+    println!("[FigCN] 端口 {port} 已占用或预留，自动切换至 {}", listener.local_addr()?);
+    Ok(listener)
+}
 
-    println!("[FigCN] READY {addr}");
+#[tokio::test]
+async fn proxy_port_selection() {
+    let host = "127.0.0.1";
+    let first = bind_proxy(host, 0, true, None).await.unwrap();
+    let port = first.local_addr().unwrap().port();
+    assert!(bind_proxy(host, port, false, None).await.is_err());
+    let other = bind_proxy(host, port, true, None).await.unwrap();
+    assert_ne!(other.local_addr().unwrap().port(), port);
+    assert!(bind_proxy(host, port, false, None).await.is_err());
+    drop(first);
+    let reserved = bind_proxy(host, port, true, Some(port)).await.unwrap();
+    assert_ne!(reserved.local_addr().unwrap().port(), port);
+    assert_eq!(bind_proxy(host, port, true, None).await.unwrap().local_addr().unwrap().port(), port);
+}
+
+pub async fn run_server(listener: TcpListener, state: Arc<ProxyState>) -> Result<()> {
+    println!("[FigCN] READY {}", listener.local_addr()?);
 
     let shutdown = shutdown_signal();
     tokio::pin!(shutdown);
