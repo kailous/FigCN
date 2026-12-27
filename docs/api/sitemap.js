@@ -5,7 +5,7 @@ const SITE = "https://figcn.rainforest.org.cn";
 const STATIC_URLS = [
   { loc: `${SITE}/plugins.html`, lastmod: "2026-12-26" },
   { loc: `${SITE}/guides.html`, lastmod: "2026-12-26" },
-  { loc: `${SITE}/figma-chinese-plugin-search.html`, lastmod: "2026-12-26" },
+  { loc: `${SITE}/figma-chinese-plugin-search.html`, lastmod: "2026-12-27" },
   { loc: `${SITE}/figma-plugin-sidebar.html`, lastmod: "2026-12-25" },
   { loc: `${SITE}/figma-mcp.html`, lastmod: "2026-12-25" },
   { loc: `${SITE}/figma-deepseek.html`, lastmod: "2026-12-25" },

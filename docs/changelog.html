@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigCN 更新日志 — v4.1.6 一键更新语言包、词典和增强规则</title>
-  <meta name="description" content="启动时遇到代理端口被占用，FigCN 会自动切换到可用端口并记住新端口。启用中文字体增强后，FigCN 在启动时和运行期间约每 5 分钟检查字体清单。已打开的 Figma 页面会自动更新中文名、拼音搜索和悬停提示。" />
+  <title>FigCN 更新日志 — v4.1.7 资源更新通知、词典同步与插件卡片修复</title>
+  <meta name="description" content="资源更新后可收到系统通知。字体和插件词典约每分钟检查一次，编辑页自动刷新。修复部分插件卡片简介漏译，下载失败后会自动重试。升级后请重新加载一次 Figma 页面。" />
   <meta name="keywords" content="FigCN 更新日志,常用插件侧边栏,FigCN MCP,FigCN 下载,Figma 汉化最新版本,Figma 智能加速,Figma 中文搜插件,Figma UI3" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
@@ -24,8 +24,8 @@
   <meta property="og:site_name" content="FigCN" />
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/changelog.html" />
-  <meta property="og:title" content="FigCN 更新日志 — v4.1.6 一键更新语言包、词典和增强规则" />
-  <meta property="og:description" content="启动时遇到代理端口被占用，FigCN 会自动切换到可用端口并记住新端口。启用中文字体增强后，FigCN 在启动时和运行期间约每 5 分钟检查字体清单。已打开的 Figma 页面会自动更新中文名、拼音搜索和悬停提示。" />
+  <meta property="og:title" content="FigCN 更新日志 — v4.1.7 资源更新通知、词典同步与插件卡片修复" />
+  <meta property="og:description" content="资源更新后可收到系统通知。字体和插件词典约每分钟检查一次，编辑页自动刷新。修复部分插件卡片简介漏译，下载失败后会自动重试。升级后请重新加载一次 Figma 页面。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
   <link rel="stylesheet" href="./style.css" />
@@ -224,11 +224,32 @@
       </div>
 
       <div class="release-list">
-        <article class="release-card latest" id="v4.1.6">
+        <article class="release-card latest" id="v4.1.7">
+          <div class="release-head">
+            <div class="release-ver">
+              <h2>v4.1.7</h2>
+              <span class="badge-latest">最新版</span>
+            </div>
+            <time class="release-date" datetime="2026-12-27">2026-12-27</time>
+          </div>
+          <ul>
+            <li>语言包、字体词典、插件词典或增强规则内容有变化时，FigCN 会发送系统通知。短时间内的多项更新会合并提醒。</li>
+            <li>启用中文字体或中文搜插件后，FigCN 约每分钟检查一次对应词典。已打开的编辑页会自动读取更新。</li>
+            <li>改进插件卡片匹配，减少标题截短、简介分段或多位作者导致的漏译。</li>
+            <li>下载失败时保留已有词典，最快 10 秒后重试。</li>
+            <li>升级后请重新加载一次 Figma 页面。如需接收提醒，请在系统设置中允许 FigCN 发送通知。</li>
+          </ul>
+          <div class="release-links">
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.1.7/FigCN-mac-arm64.zip" download>下载 macOS 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.1.7/FigCN-win-x64.zip" download>下载 Windows 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/tag/v4.1.7" target="_blank" rel="noopener noreferrer">查看 Release 说明 →</a>
+          </div>
+        </article>
+
+        <article class="release-card" id="v4.1.6">
           <div class="release-head">
             <div class="release-ver">
               <h2>v4.1.6</h2>
-              <span class="badge-latest">最新版</span>
             </div>
             <time class="release-date" datetime="2026-12-27">2026-12-27</time>
           </div>

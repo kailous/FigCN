@@ -1,8 +1,8 @@
 {
-  "version": "4.1.6",
+  "version": "4.1.7",
   "download_url": "https://figcn.rainforest.org.cn/",
-  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.1.6",
-  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.6/FigCN-mac-arm64.zip",
-  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.6/FigCN-win-x64.zip",
-  "notes": "点击「更新语言包」，即可一起检查中文语言包、字体词典、插件词典和增强规则。各项结果单独记录在日志中。某一项更新失败时，其他项仍会继续更新。运行中的 FigCN 会自动重新读取缓存。已打开的 Figma 页面会定期刷新词典，重新加载页面即可应用新的界面译文。"
+  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.1.7",
+  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.7/FigCN-mac-arm64.zip",
+  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.7/FigCN-win-x64.zip",
+  "notes": "资源更新后可收到系统通知。字体和插件词典约每分钟检查一次，编辑页自动刷新。修复部分插件卡片简介漏译，下载失败后会自动重试。升级后请重新加载一次 Figma 页面。"
 }
