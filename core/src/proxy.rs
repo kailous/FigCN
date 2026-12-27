@@ -615,6 +615,16 @@ async fn handle_enhance_virtual_route(
                 .body(full_body(body.unwrap_or_default()))
                 .unwrap()
         }
+        (&Method::GET, "/__figcn__/updates") => {
+            let known = path.split_once("?v=").map(|(_, v)| v).unwrap_or("");
+            let revision = state.enhance.wait_for_update(known).await;
+            Response::builder()
+                .status(StatusCode::OK)
+                .header("Content-Type", "text/plain")
+                .header("Cache-Control", "no-store")
+                .body(full_body(Bytes::from(revision)))
+                .unwrap()
+        }
         (&Method::GET, "/__figcn__/rules.json") => {
             let payload = state.enhance.rules_payload_json().await;
             Response::builder()

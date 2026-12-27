@@ -128,53 +128,28 @@ impl EnhanceEngine {
         )
     }
 
-    async fn sync_plugins(&self) -> Result<()> {
-        let config = self.loaded.read().await.raw_value["dictionaries"].clone();
-        let path = |key: &str| {
-            config[key]
-                .as_str()
-                .filter(|s| s.starts_with('/') && !s.starts_with("//"))
-                .context("词典路径无效")
-        };
-        let manifest: Value = serde_json::from_slice(&self.fetch_remote(path("manifest")?).await?)?;
-        let file = config["files"]["plugins"]
-            .as_str()
-            .unwrap_or("plugins.json");
-        let hash = manifest["dictionaries"][file]["sha256"]
-            .as_str()
-            .context("缺少插件校验值")?;
-        if manifest["schema"] != 1 || hash.len() != 64 {
-            bail!("词典清单无效")
-        }
+    async fn sync_plugins(&self, config: &Value, manifest: &Value) -> Result<()> {
+        let (hash, path) = asset(config, manifest, "plugins", "plugins.json")?;
         if self.catalog.read().await.hash == hash {
             return Ok(());
         }
-        let next = Catalog::parse(hash, self.fetch_remote(path("plugins")?).await?)?;
+        let next = Catalog::parse(hash, self.fetch_remote(&path).await?)?;
+        let previous = self.catalog.read().await.bytes.clone();
         next.save(&self.cache_dir)?;
+        if !previous.is_empty() && plugin_entries_changed(&previous, &next.bytes) {
+            println!("[FigCN] UPDATED 插件词典");
+        }
         *self.catalog.write().await = next;
+        self.signal_update();
         Ok(())
     }
 
-    async fn sync_fonts(&self) -> Result<()> {
-        let config = self.loaded.read().await.raw_value["dictionaries"].clone();
-        let path = |key: &str| {
-            config[key]
-                .as_str()
-                .filter(|s| s.starts_with('/') && !s.starts_with("//"))
-                .context("字体词典路径无效")
-        };
-        let manifest: Value = serde_json::from_slice(&self.fetch_remote(path("manifest")?).await?)?;
-        let file = config["files"]["fonts"].as_str().unwrap_or("fonts.json");
-        let hash = manifest["dictionaries"][file]["sha256"]
-            .as_str()
-            .context("缺少字体校验值")?;
-        if manifest["schema"] != 1 || hash.len() != 64 {
-            bail!("字体清单无效")
-        }
+    async fn sync_fonts(&self, config: &Value, manifest: &Value) -> Result<()> {
+        let (hash, path) = asset(config, manifest, "fonts", "fonts.json")?;
         if self.loaded.read().await.raw_value["font_digest"] == hash {
             return Ok(());
         }
-        let bytes = self.fetch_remote(path("fonts")?).await?;
+        let bytes = self.fetch_remote(&path).await?;
         let fonts = parse_fonts(hash, &bytes)?;
         let mut guard = self.loaded.write().await;
         let mut next = guard.raw_value.clone();
@@ -185,20 +160,111 @@ impl EnhanceEngine {
             .join(format!("rules-{}.tmp", std::process::id()));
         fs::write(&tmp, serde_json::to_vec(&next)?)?;
         fs::rename(tmp, self.cache_dir.join(RULES_CACHE_FILE))?;
+        if guard.raw_value["font_digest"].is_string() && guard.raw_value["fonts"] != next["fonts"] {
+            println!("[FigCN] UPDATED 字体词典");
+        }
         guard.raw_value = next;
+        self.signal_update();
         println!("[FigCN] 字体词典已同步");
         Ok(())
     }
 
-    pub async fn refresh_fonts(&self) -> Result<()> {
-        tokio::time::timeout(Duration::from_secs(20), self.sync_fonts())
-            .await.context("字体词典更新超时")?
+    // Both assets must use the same manifest, but a bad asset must not block its sibling.
+    pub async fn refresh_dictionaries(
+        &self,
+        fonts: bool,
+        plugins: bool,
+    ) -> (Result<()>, Result<()>) {
+        let config = self.loaded.read().await.raw_value["dictionaries"].clone();
+        let fetch = async {
+            let path = dictionary_path(&config, "manifest")?;
+            let manifest: Value = serde_json::from_slice(&self.fetch_remote(path).await?)?;
+            if manifest["schema"] != 1 || !manifest["dictionaries"].is_object() {
+                bail!("词典清单无效")
+            }
+            Ok(manifest)
+        };
+        let manifest = match tokio::time::timeout(Duration::from_secs(10), fetch)
+            .await
+            .context("词典清单请求超时")
+            .and_then(|r| r)
+        {
+            Ok(value) => value,
+            Err(error) => {
+                let result = |enabled| {
+                    if enabled {
+                        Err(anyhow::anyhow!("词典清单：{error}"))
+                    } else {
+                        Ok(())
+                    }
+                };
+                return (result(fonts), result(plugins));
+            }
+        };
+        tokio::join!(
+            async {
+                if !fonts {
+                    return Ok(());
+                }
+                tokio::time::timeout(Duration::from_secs(15), self.sync_fonts(&config, &manifest))
+                    .await
+                    .context("字体词典更新超时")?
+            },
+            async {
+                if !plugins {
+                    return Ok(());
+                }
+                tokio::time::timeout(
+                    Duration::from_secs(15),
+                    self.sync_plugins(&config, &manifest),
+                )
+                .await
+                .context("插件词典更新超时")?
+            }
+        )
     }
+}
 
-    pub async fn refresh_plugins(&self) -> Result<()> {
-        tokio::time::timeout(Duration::from_secs(20), self.sync_plugins())
-            .await.context("插件词典更新超时")?
-    }
+fn dictionary_path<'a>(config: &'a Value, key: &str) -> Result<&'a str> {
+    config[key]
+        .as_str()
+        .filter(|s| s.starts_with('/') && !s.starts_with("//"))
+        .context("词典路径无效")
+}
+
+fn asset<'a>(
+    config: &Value,
+    manifest: &'a Value,
+    key: &str,
+    default: &str,
+) -> Result<(&'a str, String)> {
+    let file = config["files"][key].as_str().unwrap_or(default);
+    let hash = manifest["dictionaries"][file]["sha256"]
+        .as_str()
+        .filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+        .context("词典校验值无效")?;
+    let path = dictionary_path(config, key)?;
+    let sep = if path.contains('?') { '&' } else { '?' };
+    Ok((hash, format!("{path}{sep}v={hash}")))
+}
+
+fn plugin_entries_changed(previous: &[u8], next: &[u8]) -> bool {
+    let entries = |data: &[u8]| {
+        serde_json::from_slice::<Value>(data)
+            .ok()
+            .and_then(|mut file| file.get_mut("plugins").map(Value::take))
+    };
+    matches!((entries(previous), entries(next)), (Some(a), Some(b)) if a != b)
+}
+
+#[test]
+fn plugin_notifications_compare_entries() {
+    let old = br#"{"plugins":{},"version":1}"#;
+    assert!(!plugin_entries_changed(
+        old,
+        br#"{"plugins":{},"version":2}"#
+    ));
+    assert!(plugin_entries_changed(old, br#"{"plugins":{"1":{}}}"#));
 }
 
 fn parse_fonts(hash: &str, bytes: &[u8]) -> Result<Value> {
@@ -230,6 +296,47 @@ mod tests {
         assert!(parse_fonts(&checksum(bytes), bytes).is_ok());
         assert!(parse_fonts("bad", bytes).is_err());
         assert!(parse_fonts(&checksum(b"{}"), b"{}").is_err());
+    }
+
+    #[test]
+    fn each_asset_uses_its_manifest_hash() {
+        let config = json!({"fonts":"/fonts?channel=a","plugins":"/plugins"});
+        let digest = "a".repeat(64);
+        let manifest = json!({"dictionaries":{"fonts.json":{"sha256":digest},"plugins.json":{"sha256":"bad"}}});
+        let (_, path) = asset(&config, &manifest, "fonts", "fonts.json").unwrap();
+        assert_eq!(path, format!("/fonts?channel=a&v={digest}"));
+        assert!(asset(&config, &manifest, "plugins", "plugins.json").is_err());
+    }
+
+    #[tokio::test]
+    async fn local_update_reaches_all_waiters_and_late_subscribers() {
+        let tmp = std::env::temp_dir().join(format!("figcn-watch-{}", std::process::id()));
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let engine = EnhanceEngine::new(
+            EnhanceFlags::default(),
+            &tmp,
+            tmp.clone(),
+            Arc::new(UpstreamMode::Direct),
+            crate::proxy::build_tls_connector(),
+        )
+        .unwrap();
+        let old = engine.wait_for_update("").await;
+        let (a, b, ()) = tokio::time::timeout(Duration::from_secs(2), async {
+            tokio::join!(
+                engine.wait_for_update(&old),
+                engine.wait_for_update(&old),
+                async {
+                    tokio::task::yield_now().await;
+                    engine.signal_update();
+                }
+            )
+        })
+        .await
+        .unwrap();
+        assert_eq!(a, b);
+        assert_ne!(a, old);
+        assert_eq!(engine.wait_for_update(&old).await, a);
+        fs::remove_dir(tmp).unwrap();
     }
 
     fn sample(entries: Value) -> Catalog {
@@ -297,8 +404,9 @@ mod tests {
         )
         .unwrap();
         engine.update_remote_rules().await.unwrap();
-        engine.sync_fonts().await.unwrap();
-        engine.sync_plugins().await.unwrap();
+        let (fonts, plugins) = engine.refresh_dictionaries(true, true).await;
+        fonts.unwrap();
+        plugins.unwrap();
         let (hash, body) = engine.plugin_payload("").await;
         assert!(body.is_some());
         assert!(engine.plugin_payload(&hash).await.1.is_none());

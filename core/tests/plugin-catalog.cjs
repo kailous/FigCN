@@ -24,7 +24,7 @@ test('editor plugin search and information cards', async t => {
     await page.addInitScript(platform=>{
       Object.defineProperty(navigator,'platform',{value:platform});
       const timeout=window.setTimeout;
-      window.setTimeout=(cb,ms,...rest)=>timeout(cb,ms===60000?200:ms,...rest);
+      window.setTimeout=(cb,ms,...rest)=>timeout(cb,[5000,10000,20000,30000].includes(ms)?200:ms,...rest);
     },platform);
     await page.route('**/*',route=>{
       const url=new URL(route.request().url());
@@ -45,7 +45,7 @@ test('editor plugin search and information cards', async t => {
     });
     await page.goto('https://www.figma.com/design/test');
     await page.addScriptTag({path:join(__dirname,'../src/enhance.js')});
-    const waitText=(selector,text)=>page.waitForFunction(([s,v])=>document.querySelector(s).textContent===v,[selector,text]).catch(async e=>{console.log(calls,errors,await page.locator('body').innerText());throw e});
+    const waitText=(selector,text)=>page.waitForFunction(([s,v])=>document.querySelector(s).textContent.trim()===v,[selector,text]).catch(async e=>{console.log(calls,errors,await page.locator('body').innerText());throw e});
     await waitText('main span','图标库 · Iconify');
     for(const item of Object.values(entries)){
       await page.evaluate(item=>{
@@ -72,6 +72,46 @@ test('editor plugin search and information cards', async t => {
     await waitText('main span','Iconify');
     await waitText('aside h2',entries[assistant].name);
     await waitText('aside p',entries[assistant].tagline);
+    const shadow={name:'Shadow Factory - Beautiful Smooth Stacked Shadows for Real Depth',
+      zh:'阴影工厂',creator:'bravesoft株式会社',tagline:'**Beautiful Smooth Stacked Shadows for Real Depth**',
+      shortZh:'创建平滑叠加的精美阴影，呈现真实深度。'};
+    await page.evaluate(item=>{
+      document.querySelector('aside h2').textContent=item.name;
+      document.querySelector('aside p').textContent=item.tagline.slice(2,-2);
+      document.querySelector('aside span').textContent=item.creator;
+    },shadow);
+    plugins={'1572154114070473035':shadow}; revision='4';
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await waitText('aside h2',shadow.zh+' · '+shadow.name);
+    await waitText('aside p',shadow.shortZh);
+    for (const markup of [
+      '<h2>'+shadow.name+'</h2><p>'+shadow.tagline+'</p><span>由 '+shadow.creator+' 和其他 1 人发布</span>',
+      '<div role="tooltip"><h2>'+shadow.name+'</h2><p>'+shadow.tagline+'</p></div>',
+      '<div><img src="https://figma.com/plugins/1572154114070473035/icon"><h2>'+shadow.name+'</h2><small>8k</small></div><p>'+shadow.tagline+'</p>'
+    ]) {
+      await page.locator('aside').first().evaluate((el,html)=>{el.innerHTML=html},markup);
+      await waitText('aside p',shadow.shortZh);
+    }
+    const lottie={
+      name:'LottieFiles - Discover, Create & Export Lottie animations',creator:'LottieFiles',
+      zh:'Lottie 动画发现、创建与导出',tagline:'Animate Your Designs with Lottie Animations',
+      shortZh:'使用 Lottie 动画为您的设计增添动态效果'
+    };
+    const card=page.locator('aside').first();
+    const markup='<h2>LottieFiles - Discover, Create &amp; ...</h2><span>LottieFiles</span>'+
+      '<p>Animate Your Designs with <strong>Lottie</strong> Animations</p>';
+    await card.evaluate((el,html)=>{el.innerHTML=html},markup);
+    plugins={'809860933081065308':{...lottie,tagline:'Your Figma prototype interactions now export as production-ready interactive animations.'}};
+    revision='5';
+    await page.waitForTimeout(400);
+    assert.equal(await page.textContent('aside p'),lottie.tagline);
+    plugins={'809860933081065308':lottie};revision='6';
+    await waitText('aside p',lottie.shortZh);
+    await waitText('aside h2',lottie.zh+' · '+lottie.name);
+    assert.equal(await page.textContent('aside span'),lottie.creator);
+    plugins={};revision='7';
+    await waitText('aside p',lottie.tagline);
+    assert.equal(await page.textContent('aside strong'),'Lottie');
     assert.deepEqual(errors,[]);
     await page.close();
   }

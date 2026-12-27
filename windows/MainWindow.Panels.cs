@@ -138,6 +138,8 @@ public partial class MainWindow
 
     private void HandleCoreLog(string line)
     {
+        if (line.StartsWith("[FigCN] UPDATED ", StringComparison.Ordinal))
+            Dispatcher.InvokeAsync(() => RecordUpdates(line));
         if (!line.StartsWith("[FigCN] MITM 处理失败 (www.figma.com):", StringComparison.Ordinal) ||
             !(line.Contains("CertificateUnknown") || line.Contains("UnknownCA")))
         {

@@ -77,6 +77,12 @@ public partial class App : System.Windows.Application
         };
     }
 
+    public void ShowResourceUpdate(string names)
+    {
+        _trayIcon?.ShowBalloonTip(6000, "FigCN 资源已更新",
+            names + "已更新。重新加载 Figma 页面即可查看最新内容。", Forms.ToolTipIcon.Info);
+    }
+
     public void UpdateTrayHijackedState(bool hijacked)
     {
         if (_trayIcon == null) return;

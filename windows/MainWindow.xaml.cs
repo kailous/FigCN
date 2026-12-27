@@ -124,7 +124,7 @@ public partial class MainWindow : Window
     private string? _availableUpdateVersion;
     private string _availableUpdateUrl = "https://figcn.rainforest.org.cn/";
     private string? _availablePackageUrl;
-    private string _currentVersion = "4.1.6";
+    private string _currentVersion = "4.1.7";
     private bool _proxyHijacked;
     private bool _hijackMutedForCurrentSession;
     private DateTime? _hijackPendingSince;
@@ -842,6 +842,33 @@ public partial class MainWindow : Window
         }
     }
 
+    private readonly HashSet<string> _pendingResources = new();
+    private readonly DispatcherTimer _resourceTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private static readonly string[] ResourceNames = { "语言包", "字体词典", "插件词典", "增强规则" };
+
+    private void RecordUpdates(string output)
+    {
+        const string prefix = "[FigCN] UPDATED ";
+        foreach (var line in output.Split('\n', StringSplitOptions.TrimEntries))
+        {
+            if (!line.StartsWith(prefix, StringComparison.Ordinal)) continue;
+            var name = line[prefix.Length..];
+            if (!ResourceNames.Contains(name) || !_pendingResources.Add(name)) continue;
+            _resourceTimer.Stop();
+            _resourceTimer.Tick -= ShowResourceUpdate;
+            _resourceTimer.Tick += ShowResourceUpdate;
+            _resourceTimer.Start();
+        }
+    }
+
+    private void ShowResourceUpdate(object? sender, EventArgs e)
+    {
+        _resourceTimer.Stop();
+        var list = string.Join("、", ResourceNames.Where(_pendingResources.Contains));
+        _pendingResources.Clear();
+        ((App)System.Windows.Application.Current).ShowResourceUpdate(list);
+    }
+
     private async void OnUpdateCacheClick(object sender, RoutedEventArgs e)
     {
         UpdateCacheButton.IsEnabled = false;
@@ -853,15 +880,17 @@ public partial class MainWindow : Window
                 ? new[] { "update-cache", "--upstream", _config.Upstream }
                 : new[] { "update-cache" };
             var output = await CoreProcessManager.RunOneShotAsync(args);
+            RecordUpdates(output);
             foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
             {
                 AppendLog(line.Trim());
             }
             AppendLog("[更新] 更新完成。");
-            ShowFeedback(FeedbackTone.Success, "语言包、字体、插件词典和增强规则已更新");
+            ShowFeedback(FeedbackTone.Success, "语言包、字体、插件词典和增强规则检查完成");
         }
         catch (Exception ex)
         {
+            RecordUpdates(ex.Message);
             AppendLog($"[更新] 更新失败: {ex.Message}");
             ShowFeedback(FeedbackTone.Error, $"更新未全部完成，请查看日志");
         }

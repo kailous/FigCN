@@ -186,7 +186,8 @@ public sealed class CoreProcessManager
         var stderr = (await stderrTask).Trim();
         if (proc.ExitCode != 0)
         {
-            throw new InvalidOperationException(string.IsNullOrEmpty(stderr) ? stdout : stderr);
+            throw new InvalidOperationException(args.Length > 0 && args[0] == "update-cache"
+                ? stdout + "\n" + stderr : (string.IsNullOrEmpty(stderr) ? stdout : stderr));
         }
         return stdout;
     }

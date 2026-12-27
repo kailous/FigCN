@@ -94,7 +94,7 @@ impl RuleEngine {
                             .write()
                             .await
                             .insert(rule.cache_file.to_string(), bytes.clone());
-                        if fs::write(&local_path, &bytes).is_ok() {
+                        if Self::store_language(&local_path, &bytes).is_ok() {
                             if has_valid_cache {
                                 println!(
                                     "[FigCN] 后台已更新语言包: {} ({} KB)",
@@ -154,7 +154,7 @@ impl RuleEngine {
             .write()
             .await
             .insert(rule.cache_file.to_string(), bytes.clone());
-        let _ = fs::write(&local_path, &bytes);
+        let _ = Self::store_language(&local_path, &bytes);
         Ok((bytes, "remote"))
     }
 
@@ -162,13 +162,32 @@ impl RuleEngine {
         self.mem_cache.write().await.clear();
     }
 
+    fn store_language(path: &Path, bytes: &[u8]) -> Result<()> {
+        static WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _guard = WRITE.lock().unwrap_or_else(|e| e.into_inner());
+        let old = fs::read(path).ok();
+        if old.as_deref() == Some(bytes) {
+            return Ok(());
+        }
+        let changed = old.as_deref().is_some_and(|data| {
+            serde_json::from_slice::<serde_json::Value>(data).is_ok_and(|previous| {
+                serde_json::from_slice::<serde_json::Value>(bytes).is_ok_and(|next| previous != next)
+            })
+        });
+        let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+        fs::write(&tmp, bytes)?;
+        fs::rename(tmp, path)?;
+        if changed {
+            println!("[FigCN] UPDATED 语言包");
+        }
+        Ok(())
+    }
+
     pub async fn update_all(&self) -> Result<()> {
         for rule in &self.rules {
             let bytes = self.fetch_valid_json(rule.remote_file).await?;
             let local_path = self.cache_dir.join(rule.cache_file);
-            let tmp = local_path.with_extension(format!("{}.tmp", std::process::id()));
-            fs::write(&tmp, &bytes)?;
-            fs::rename(tmp, &local_path)
+            Self::store_language(&local_path, &bytes)
                 .with_context(|| format!("写入缓存失败: {}", local_path.display()))?;
             println!(
                 "[FigCN] 已更新语言包: {} ({} KB) -> {}",
@@ -201,7 +220,7 @@ impl RuleEngine {
                 .await
                 .insert(rule.cache_file.to_string(), bytes.clone());
             let local_path = self.cache_dir.join(rule.cache_file);
-            let _ = fs::write(local_path, &bytes);
+            let _ = Self::store_language(&local_path, &bytes);
         }
 
         let mut guard = self.refreshing.write().await;

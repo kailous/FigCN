@@ -179,7 +179,7 @@ final class CoreProcessManager {
             throw NSError(
                 domain: "FigCN.Core",
                 code: Int(proc.terminationStatus),
-                userInfo: [NSLocalizedDescriptionKey: err.isEmpty ? out : err]
+                userInfo: [NSLocalizedDescriptionKey: args.first == "update-cache" ? out + "\n" + err : (err.isEmpty ? out : err)]
             )
         }
         return out.trimmingCharacters(in: .whitespacesAndNewlines)

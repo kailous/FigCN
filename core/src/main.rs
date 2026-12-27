@@ -268,7 +268,7 @@ async fn main() -> Result<()> {
                 )?;
                 // If the rules endpoint fails, still try the cached dictionary paths.
                 let rules = enh.update_remote_rules().await.map(|_| ());
-                let (fonts, plugins) = tokio::join!(enh.refresh_fonts(), enh.refresh_plugins());
+                let (fonts, plugins) = enh.refresh_dictionaries(true, true).await;
                 Ok::<_, anyhow::Error>([("增强规则", rules), ("字体词典", fonts), ("插件词典", plugins)])
             };
             let (lang, other) = tokio::join!(language, dictionaries);

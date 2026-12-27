@@ -85,6 +85,31 @@ final class ProxyNotificationManager: NSObject, UNUserNotificationCenterDelegate
         UNUserNotificationCenter.current().add(request) { _ in }
     }
 
+    private var pendingResources = Set<String>()
+    private var resourceTask: Task<Void, Never>?
+
+    func recordUpdates(_ output: String) {
+        let prefix = "[FigCN] UPDATED "
+        let names = ["语言包", "字体词典", "插件词典", "增强规则"]
+        for line in output.split(separator: "\n") where line.hasPrefix(prefix) {
+            let name = String(line.dropFirst(prefix.count))
+            guard names.contains(name), pendingResources.insert(name).inserted else { continue }
+            resourceTask?.cancel()
+            resourceTask = Task { @MainActor in
+                do { try await Task.sleep(nanoseconds: 3_000_000_000) } catch { return }
+                let list = names.filter(self.pendingResources.contains).joined(separator: "、")
+                self.pendingResources.removeAll()
+                guard self.isBundledApp else { return }
+                self.configure()
+                let content = UNMutableNotificationContent()
+                content.title = "FigCN 资源已更新"
+                content.body = list + "已更新。重新加载 Figma 页面即可查看最新内容。"
+                let request = UNNotificationRequest(identifier: "figcn.resources.updated", content: content, trigger: nil)
+                try? await UNUserNotificationCenter.current().add(request)
+            }
+        }
+    }
+
     func sendUpdateAvailableNotification(version: String, notes: String?) {
         guard isBundledApp else { return }
         if !isConfigured {

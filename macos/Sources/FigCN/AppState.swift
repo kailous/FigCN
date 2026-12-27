@@ -34,7 +34,7 @@ final class AppState: ObservableObject {
     @Published var isUpdatingBridgePlugin: Bool = false
 
     var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.1.6"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.1.7"
     }
 
     private let coreManager = CoreProcessManager()
@@ -142,6 +142,7 @@ final class AppState: ObservableObject {
     }
 
     private func handleCoreLog(_ line: String) {
+        ProxyNotificationManager.shared.recordUpdates(line)
         switch certificateFailures.record(line) {
         case .log: appendLog(line)
         case .suppress: break
@@ -862,15 +863,17 @@ final class AppState: ObservableObject {
                 let out = try CoreProcessManager.runOneShot(args)
                 await MainActor.run {
                     self.isUpdatingLanguageCache = false
+                    ProxyNotificationManager.shared.recordUpdates(out)
                     for line in out.split(separator: "\n") {
                         self.appendLog(String(line))
                     }
                     self.appendLog("[更新] 本地缓存更新完成。")
-                    self.showFeedback(.success, "语言包、字体、插件词典和增强规则已更新")
+                    self.showFeedback(.success, "语言包、字体、插件词典和增强规则检查完成")
                 }
             } catch {
                 await MainActor.run {
                     self.isUpdatingLanguageCache = false
+                    ProxyNotificationManager.shared.recordUpdates(error.localizedDescription)
                     self.appendLog("[更新] 更新失败：\(error.localizedDescription)")
                     self.showFeedback(.error, "更新未全部完成，请查看日志")
                 }

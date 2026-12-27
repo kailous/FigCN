@@ -39,7 +39,7 @@
           }
         }
       }
-      bootstrap();
+      bootstrap(cfg.revision);
     } catch (e) {
       // 静默失败，绝不影响 Figma 原生运行
     }
@@ -1631,26 +1631,19 @@
       }
     }, true);
 
-    let refreshing = false;
-    async function refreshFonts() {
-      if (document.hidden || refreshing) return;
-      refreshing = true;
-      try {
-        const res = await fetch(CONFIG_URL, { cache: 'no-store' });
-        if (!res.ok || !replaceFonts((await res.json()).rules?.fonts)) return;
-        hideFontTooltip();
-        scheduleScan();
-        const popup = findActiveFontPickerPopup();
-        const input = popup && findSearchInput(popup);
-        if (input && input === document.activeElement && input.value) {
-          renderFontSearchResults(popup, input, input.value);
-        }
-      } catch {} finally { refreshing = false; }
-    }
-    setTimeout(refreshFonts, 2500);
-    setInterval(refreshFonts, 30000);
-    document.addEventListener('visibilitychange', refreshFonts);
     scheduleScan();
+    return async function refreshFonts() {
+      const res = await fetch(CONFIG_URL, { cache: 'no-store' });
+      if (!res.ok) throw Error('Font rules unavailable');
+      if (!replaceFonts((await res.json()).rules?.fonts)) return;
+      hideFontTooltip();
+      scheduleScan();
+      const popup = findActiveFontPickerPopup();
+      const input = popup && findSearchInput(popup);
+      if (input && input === document.activeElement && input.value) {
+        renderFontSearchResults(popup, input, input.value);
+      }
+    };
   }
 
   // ==================== 2. UI3 选中图层上下文快捷面板（智能浮现 + 官方快捷键派发） ====================
@@ -2392,16 +2385,48 @@
     const byName = new Map(), candidates = new Set(), changes = new Map();
     const normalize = s => s.trim().replace(/\s+/g, ' ');
     const inEditor = () => /^\/(design|file|board|slides|proto)\//.test(location.pathname);
-    let version = '', timer, active = false, retry = 2500;
+    let version = '', timer, active = false;
 
     function original(node) {
       const patch = changes.get(node);
       return normalize(patch?.after === node.data ? patch.before : node.data);
     }
 
+    function titleMatches(title) {
+      const exact = byName.get(title);
+      if (exact) return exact;
+      if (!/(?:…|\.\.\.)$/.test(title)) return;
+      const prefix = title.replace(/(?:…|\.\.\.)$/, '').trim();
+      if (prefix.length < 8) return;
+      const matches = [];
+      for (const [name, entries] of byName) {
+        if (name.startsWith(prefix)) matches.push(...entries);
+      }
+      return matches.length ? matches : undefined;
+    }
+
+    // Only join consecutive pieces of the approved text, never arbitrary card content.
+    function matchDescription(nodes, tagline) {
+      const plain = tagline.replace(/^\*\*(.+)\*\*$/, '$1');
+      const found = [];
+      for (let i = 0; i < nodes.length; i++) {
+        let combined = '';
+        for (let j = i; j < Math.min(i + 12, nodes.length); j++) {
+          const part = original(nodes[j]);
+          combined += (combined ? ' ' : '') + part;
+          if (combined === tagline || combined === plain) {
+            found.push(nodes.slice(i,j+1));
+            break;
+          }
+          if (!tagline.startsWith(combined) && !plain.startsWith(combined)) break;
+        }
+      }
+      return found.length === 1 ? found[0] : null;
+    }
+
     function collect(root) {
       function add(node) {
-        if (byName.has(original(node))) candidates.add(node);
+        if (titleMatches(original(node))) candidates.add(node);
       }
       if (root.nodeType === Node.TEXT_NODE) return add(root);
       if (root.nodeType !== Node.ELEMENT_NODE) return;
@@ -2428,7 +2453,8 @@
         const id = ids.values().next().value;
         const entry = id ? pluginCatalog.get(id) : matches.length === 1 ? matches[0] : null;
         if (!entry) { if (id) break; continue; }
-        if (normalize(entry.name) !== title) break;
+        if (!matches.includes(entry)) break;
+        const truncated = normalize(entry.name) !== title;
         const more = root.querySelectorAll('[aria-label^="More actions for "],[aria-label$="的更多操作"]');
         if (more.length > 1 || root.querySelectorAll('h1,h2,h3,[role=heading]').length > 1) break;
         const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -2440,22 +2466,35 @@
         const heading = titles.find(n => n.parentElement.closest('h1,h2,h3,[role=heading]'));
         if ((heading || titles[0]) !== node) break;
         const others = texts.filter(n => n !== node);
-        const notes = others.filter(n => original(n) === normalize(entry.tagline));
+        const tagline = normalize(entry.tagline);
+        const plain = tagline.replace(/^\*\*(.+)\*\*$/, '$1');
+        const notes = matchDescription(others, tagline);
         const author = others.some(n => {
           const value = original(n), creator = normalize(entry.creator);
-          return value === creator || value.startsWith(creator + ' ') || value === '由 ' + creator + ' 发布';
+          const credit = value.replace(/^(?:由\s*|by\s+)/i, '');
+          return credit === creator || (credit.startsWith(creator) &&
+            /^(?:\s|、|,|，|和|发布)/.test(credit.slice(creator.length)));
         });
-        const card = notes.length === 1 && (id || author);
+        const thumbnail = [...root.querySelectorAll('img[alt]')].some(img =>
+          img.alt === 'Thumbnail for ' + title);
+        // Hover cards sometimes omit both the publisher and the Community link.
+        // Require both exact texts in one card and a unique name for this fallback.
+        const scoped = !truncated && matches.length === 1 && title !== plain && plain.length >= 16 &&
+          root.matches('[role="tooltip"],[role="dialog"],[data-testid*="plugin-card"]');
+        const card = notes && (id || author || thumbnail || scoped);
         const action = more[0]?.getAttribute('aria-label');
         const matchingAction = ['More actions for ' + title, title + ' 的更多操作', title + '的更多操作'].includes(action);
         const count = others.some(n => /^(?:插件\s*)?\d[\d.,]*[km万]?(?:\s*(?:位用户|users))?$/i.test(original(n)));
         const icon = [...root.querySelectorAll('img[alt]')].some(img =>
           [title, title + ' icon', 'Thumbnail for ' + title].includes(img.alt));
         const row = id ? count || matchingAction : (matchingAction && (icon || count)) || (icon && count);
-        if (card || (row && titles.length === 1)) {
+        if (card || (!truncated && row && titles.length === 1)) {
           next.set(node, entry.zh + ' · ' + entry.name);
-          if (card) next.set(notes[0], entry.shortZh);
-          return;
+          // An inner row can match before its parent exposes the description.
+          if (card) {
+            notes.forEach((part, i) => next.set(part, i === 0 ? entry.shortZh : ''));
+            return;
+          }
         }
       }
     }
@@ -2464,7 +2503,7 @@
       timer = null;
       const next = new Map();
       for (const node of candidates) {
-        const matches = byName.get(original(node));
+        const matches = titleMatches(original(node));
         if (!node.isConnected || !matches || !active) candidates.delete(node);
         else identify(node, matches, next);
       }
@@ -2505,33 +2544,24 @@
         attributeFilter:['src','href','alt','aria-label','contenteditable']});
     }
 
-    async function refresh() {
-      try {
-        const res = await fetch('/__figcn__/plugins.json?v=' + version, {cache:'no-store'});
-        if (!res.ok || res.status === 204) return;
-        const file = await res.json();
-        if (file.schema !== 1 || !file.plugins) return;
-        pluginCatalog = new Map(Object.entries(file.plugins));
-        byName.clear();
-        for (const entry of pluginCatalog.values()) {
-          const key = normalize(entry.name);
-          if (!byName.has(key)) byName.set(key, []);
-          byName.get(key).push(entry);
-        }
-        version = res.headers.get('X-FigCN-Version') || '';
-        reset();
-        refreshOpenPicker?.();
-      } catch { /* Keep the last verified entries while the core is offline. */ }
-    }
-    async function poll() {
-      if (!document.hidden && inEditor()) {
-        await refresh();
-        retry = Math.min(60000, retry * 2);
-      }
-      setTimeout(poll, version ? 60000 : retry);
-    }
-    poll();
     setInterval(() => { if (active !== (inEditor() && byName.size > 0)) reset(); }, 1500);
+    return async function refreshPlugins() {
+      const res = await fetch('/__figcn__/plugins.json?v=' + version, {cache:'no-store'});
+      if (res.status === 204) return;
+      if (!res.ok) throw Error('Plugin catalog unavailable');
+      const file = await res.json();
+      if (file.schema !== 1 || !file.plugins) throw Error('Invalid plugin catalog');
+      pluginCatalog = new Map(Object.entries(file.plugins));
+      byName.clear();
+      for (const entry of pluginCatalog.values()) {
+        const key = normalize(entry.name);
+        if (!byName.has(key)) byName.set(key, []);
+        byName.get(key).push(entry);
+      }
+      version = res.headers.get('X-FigCN-Version') || '';
+      reset();
+      refreshOpenPicker?.();
+    };
   }
 
   // ==================== 3. 常用插件侧边栏（右侧贴边浮窗 + 0ms 秒开 + 工具栏一键固定） ====================
@@ -3990,12 +4020,73 @@
     }, 1000);
   }
 
-  function bootstrap() {
-    if (flags.plugin_search) initPluginCatalog();
-    if (!flags.font_picker && !flags.ui3_toolbar && !flags.plugin_sidebar) return;
-    console.log('[FigCN] 增强模块已激活:', flags);
-    injectBaseStyles();
-    if (flags.font_picker) initFontPickerEnhancer();
+  // One outstanding local request per visible editor, regardless of enabled dictionaries.
+  function watchDictionaries(revision, fonts, plugins) {
+    if (!fonts && !plugins) return;
+    let pending = false, dirty = false, wake = false, retry = 5000, timer, controller;
+    const canWatch = /^\d+$/.test(revision || '');
+    async function run() {
+      if (pending || document.hidden) return;
+      pending = true;
+      wake = false;
+      let delay = 30000;
+      try {
+        if (dirty) {
+          dirty = false;
+          const results = await Promise.allSettled([fonts?.(), plugins?.()]);
+          if (results.some(r => r.status === 'rejected')) throw Error('Retry sync');
+        }
+        if (!canWatch) {
+          dirty = true;
+          return;
+        }
+        if (document.hidden || wake) return;
+        controller = new AbortController();
+        const timeout = setTimeout(() => controller?.abort(), 26000);
+        try {
+          const res = await fetch('/__figcn__/updates?v=' + revision, {
+            cache: 'no-store', signal: controller.signal
+          });
+          const next = await res.text();
+          if (!res.ok || !/^\d+$/.test(next)) throw Error('Update check unavailable');
+          if (revision !== next) {
+            revision = next;
+            dirty = true;
+          }
+          retry = 5000;
+          delay = 100;
+        } finally {
+          clearTimeout(timeout);
+          controller = null;
+        }
+      } catch {
+        dirty = true;
+        delay = retry;
+        retry = Math.min(30000, retry * 2);
+      } finally {
+        pending = false;
+        if (!document.hidden) timer = setTimeout(run, wake ? 0 : delay);
+      }
+    }
+    function resume() {
+      clearTimeout(timer);
+      controller?.abort();
+      if (document.hidden) return;
+      dirty = true;
+      if (pending) wake = true;
+      else run();
+    }
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('focus', resume);
+    dirty = Boolean(plugins);
+    run();
+  }
+
+  function bootstrap(revision) {
+    const plugins = flags.plugin_search ? initPluginCatalog() : null;
+    if (flags.font_picker || flags.ui3_toolbar || flags.plugin_sidebar) injectBaseStyles();
+    const fonts = flags.font_picker ? initFontPickerEnhancer() : null;
+    watchDictionaries(revision, fonts, plugins);
     if (flags.ui3_toolbar) initUi3Toolbar();
     if (flags.plugin_sidebar) {
       // 等首屏资源加载完成，避免在编辑器启动期间探测模块。

@@ -72,6 +72,7 @@ pub struct EnhanceEngine {
     tls_connector: TlsConnector,
     loaded: RwLock<LoadedRules>,
     catalog: RwLock<catalog::Catalog>,
+    updates: tokio::sync::watch::Sender<u64>,
 }
 
 impl EnhanceEngine {
@@ -91,6 +92,8 @@ impl EnhanceEngine {
 
         Ok(Self {
             flags,
+            updates: tokio::sync::watch::channel(std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos() as u64).0,
             catalog: RwLock::new(catalog::Catalog::load(&cache_dir).unwrap_or_default()),
             cache_dir,
             state_path,
@@ -110,12 +113,28 @@ impl EnhanceEngine {
 
     /// 返回给前端注入脚本的完整 JSON（包含开关状态 + 远程/本地解耦的 DOM 规则与字体词典）
     pub async fn rules_payload_json(&self) -> Bytes {
+        let revision = self.updates.borrow().to_string();
         let guard = self.loaded.read().await;
         let payload = serde_json::json!({
             "flags": self.flags,
+            "revision": revision,
             "rules": guard.raw_value,
         });
         Bytes::from(serde_json::to_vec(&payload).unwrap_or_else(|_| b"{}".to_vec()))
+    }
+
+    fn signal_update(&self) {
+        self.updates.send_modify(|version| *version = version.wrapping_add(1));
+    }
+
+    pub async fn wait_for_update(&self, known: &str) -> String {
+        let mut rx = self.updates.subscribe();
+        let current = *rx.borrow_and_update();
+        if known == current.to_string() {
+            let _ = tokio::time::timeout(std::time::Duration::from_secs(20), rx.changed()).await;
+        }
+        let latest = *rx.borrow();
+        latest.to_string()
     }
 
     pub fn read_user_state(&self) -> Bytes {
@@ -209,20 +228,21 @@ impl EnhanceEngine {
                     println!("[FigCN] 增强规则远程更新跳过({e})，继续使用本地/内置规则");
                 }
             }
-            let mut tick = 0;
-            while (engine.flags.plugin_search || engine.flags.font_picker) && !engine.cache_dir.join(RULES_LOCAL_OVERRIDE_FILE).exists() {
-                if engine.flags.font_picker {
-                    if let Err(e) = engine.refresh_fonts().await {
-                        eprintln!("[FigCN] 字体词典保持原版本：{e}");
+            let mut retry = 10;
+            while (engine.flags.plugin_search || engine.flags.font_picker)
+                && !engine.cache_dir.join(RULES_LOCAL_OVERRIDE_FILE).exists() {
+                let (fonts, plugins) = engine.refresh_dictionaries(
+                    engine.flags.font_picker, engine.flags.plugin_search
+                ).await;
+                let failed = fonts.is_err() || plugins.is_err();
+                for (name, result) in [("字体", fonts), ("插件", plugins)] {
+                    if let Err(e) = result {
+                        eprintln!("[FigCN] {name}词典保持原版本：{e}");
                     }
                 }
-                if engine.flags.plugin_search && tick == 0 {
-                    if let Err(e) = engine.refresh_plugins().await {
-                        eprintln!("[FigCN] 插件词典保持原版本：{e}");
-                    }
-                }
-                tick = (tick + 1) % 3;
-                tokio::time::sleep(std::time::Duration::from_secs(300)).await;
+                let delay = if failed { retry } else { 60 };
+                retry = if failed { (retry * 2).min(60) } else { 10 };
+                tokio::time::sleep(std::time::Duration::from_secs(delay)).await;
             }
         });
     }
@@ -239,6 +259,7 @@ impl EnhanceEngine {
         if let Some(next) = catalog::Catalog::load(&self.cache_dir) {
             *self.catalog.write().await = next;
         }
+        self.signal_update();
     }
 
     pub async fn update_remote_rules(&self) -> Result<usize> {
@@ -256,9 +277,17 @@ impl EnhanceEngine {
         let cache_path = self.cache_dir.join(RULES_CACHE_FILE);
         let tmp = self.cache_dir.join(format!("rules-{}.tmp", std::process::id()));
         fs::write(&tmp, &bytes)?;
+        let previous = fs::read(&cache_path).ok()
+            .and_then(|data| serde_json::from_slice(&data).ok());
         fs::rename(tmp, &cache_path)
             .with_context(|| format!("写入增强规则缓存失败: {}", cache_path.display()))?;
+        if let Some(old) = previous {
+            for name in changed_rules(old, &compiled.raw_value) {
+                println!("[FigCN] UPDATED {name}");
+            }
+        }
         *guard = compiled;
+        self.signal_update();
         Ok((bytes.len() / 1024).max(1))
     }
 
@@ -285,7 +314,9 @@ impl EnhanceEngine {
             bail!("增强规则缺少 schema_version 字段");
         }
         // 以内置最新规则为底、叠加外部规则；若外部规则 updated_at 更旧，则只补充缺失字段，防止旧缓存覆盖新功能规则
-        let val = if let Ok(mut builtin) = serde_json::from_str::<serde_json::Value>(DEFAULT_RULES_JSON) {
+        // A verified snapshot replaces the bundled font list, including withdrawals.
+        let verified_fonts = parsed["font_digest"].is_string().then(|| parsed["fonts"].clone());
+        let mut val = if let Ok(mut builtin) = serde_json::from_str::<serde_json::Value>(DEFAULT_RULES_JSON) {
             let builtin_date = builtin.get("updated_at").and_then(|v| v.as_str()).unwrap_or("");
             let remote_date = parsed.get("updated_at").and_then(|v| v.as_str()).unwrap_or("");
             if remote_date >= builtin_date {
@@ -299,6 +330,9 @@ impl EnhanceEngine {
         } else {
             parsed
         };
+        if let Some(fonts) = verified_fonts.filter(|v| v["aliases"].is_object()) {
+            val["fonts"] = fonts;
+        }
         let ps_cfg: PluginSearchConfig = val
             .get("plugin_search")
             .cloned()
@@ -433,4 +467,40 @@ fn translate_chinese_query(input: &str, keywords_sorted: &[(String, String)]) ->
     } else {
         Some(normalized)
     }
+}
+
+fn changed_rules(mut old: serde_json::Value, new: &serde_json::Value) -> Vec<&'static str> {
+    let mut changes = Vec::new();
+    if !old["schema_version"].is_number() {
+        return changes;
+    }
+    if old["fonts"].is_object() && old["fonts"] != new["fonts"] {
+        changes.push("字体词典");
+    }
+    let mut next = new.clone();
+    for value in [&mut old, &mut next] {
+        if let Some(map) = value.as_object_mut() {
+            for key in ["fonts", "font_digest", "updated_at"] {
+                map.remove(key);
+            }
+        }
+    }
+    if old != next {
+        changes.push("增强规则");
+    }
+    changes
+}
+
+#[test]
+fn resource_notifications_ignore_metadata_and_separate_fonts() {
+    use serde_json::json;
+    let old = json!({"schema_version":1,"fonts":{"aliases":{}},"updated_at":"x"});
+    let mut next = old.clone();
+    next["updated_at"] = json!("y");
+    next["font_digest"] = json!("new");
+    assert!(changed_rules(old.clone(), &next).is_empty());
+    next["fonts"]["aliases"]["A"] = json!("甲");
+    assert_eq!(changed_rules(old.clone(), &next), ["字体词典"]);
+    next["css_patches"] = json!(["a"]);
+    assert_eq!(changed_rules(old, &next), ["字体词典", "增强规则"]);
 }
