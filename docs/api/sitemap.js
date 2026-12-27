@@ -11,13 +11,13 @@ const STATIC_URLS = [
   { loc: `${SITE}/figma-deepseek.html`, lastmod: "2026-12-25" },
   { loc: `${SITE}/figma-ai-edit-text.html`, lastmod: "2026-12-25" },
   { loc: `${SITE}/figma-upstream-proxy.html`, lastmod: "2026-12-25" },
-  { loc: `${SITE}/`, lastmod: "2026-12-26", image: `${SITE}/preview.png` },
+  { loc: `${SITE}/`, lastmod: "2026-12-27", image: `${SITE}/preview.png` },
   { loc: `${SITE}/compare.html`, lastmod: "2026-12-26" },
-  { loc: `${SITE}/help.html`, lastmod: "2026-12-26" },
+  { loc: `${SITE}/help.html`, lastmod: "2026-12-27" },
   { loc: `${SITE}/community.html`, lastmod: "2026-12-21" },
-  { loc: `${SITE}/changelog.html`, lastmod: "2026-12-26" },
+  { loc: `${SITE}/changelog.html`, lastmod: "2026-12-27" },
   { loc: `${SITE}/figma-slow-fix.html`, lastmod: "2026-12-21" },
-  { loc: `${SITE}/figma-chinese-fonts.html`, lastmod: "2026-12-26" },
+  { loc: `${SITE}/figma-chinese-fonts.html`, lastmod: "2026-12-27" },
   { loc: `${SITE}/figma-version-outdated.html`, lastmod: "2026-12-21" },
 ];
 

@@ -1,8 +1,8 @@
 {
-  "version": "4.1.4",
+  "version": "4.1.5",
   "download_url": "https://figcn.rainforest.org.cn/",
-  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.1.4",
-  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.4/FigCN-mac-arm64.zip",
-  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.4/FigCN-win-x64.zip",
-  "notes": "中文搜插件支持按中文名和关键词查找已收录的插件，列表保留英文原名，信息卡显示中文简介。词典自动同步，离线时可使用缓存。插件内部界面保持原样。"
+  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.1.5",
+  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.5/FigCN-mac-arm64.zip",
+  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.5/FigCN-win-x64.zip",
+  "notes": "启动时遇到代理端口被占用，FigCN 会自动切换到可用端口并记住新端口。启用中文字体增强后，FigCN 在启动时和运行期间约每 5 分钟检查字体清单。已打开的 Figma 页面会自动更新中文名、拼音搜索和悬停提示。升级后请重新加载一次 Figma 页面。要使用某款字体，需先确保 Figma 能访问该字体。"
 }
