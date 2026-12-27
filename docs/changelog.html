@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigCN 更新日志 — v4.1.5 端口冲突修复与字体清单自动更新</title>
+  <title>FigCN 更新日志 — v4.1.6 一键更新语言包、词典和增强规则</title>
   <meta name="description" content="启动时遇到代理端口被占用，FigCN 会自动切换到可用端口并记住新端口。启用中文字体增强后，FigCN 在启动时和运行期间约每 5 分钟检查字体清单。已打开的 Figma 页面会自动更新中文名、拼音搜索和悬停提示。" />
   <meta name="keywords" content="FigCN 更新日志,常用插件侧边栏,FigCN MCP,FigCN 下载,Figma 汉化最新版本,Figma 智能加速,Figma 中文搜插件,Figma UI3" />
   <meta name="author" content="kailous" />
@@ -24,7 +24,7 @@
   <meta property="og:site_name" content="FigCN" />
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/changelog.html" />
-  <meta property="og:title" content="FigCN 更新日志 — v4.1.5 端口冲突修复与字体清单自动更新" />
+  <meta property="og:title" content="FigCN 更新日志 — v4.1.6 一键更新语言包、词典和增强规则" />
   <meta property="og:description" content="启动时遇到代理端口被占用，FigCN 会自动切换到可用端口并记住新端口。启用中文字体增强后，FigCN 在启动时和运行期间约每 5 分钟检查字体清单。已打开的 Figma 页面会自动更新中文名、拼音搜索和悬停提示。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
@@ -224,11 +224,30 @@
       </div>
 
       <div class="release-list">
-        <article class="release-card latest" id="v4.1.5">
+        <article class="release-card latest" id="v4.1.6">
+          <div class="release-head">
+            <div class="release-ver">
+              <h2>v4.1.6</h2>
+              <span class="badge-latest">最新版</span>
+            </div>
+            <time class="release-date" datetime="2026-12-27">2026-12-27</time>
+          </div>
+          <ul>
+            <li>点击「更新语言包」，即可一起检查中文语言包、字体词典、插件词典和增强规则。</li>
+            <li>各项结果单独记录在日志中。某一项更新失败时，其他项仍会继续更新。</li>
+            <li>运行中的 FigCN 会自动重新读取缓存。已打开的 Figma 页面会定期刷新词典，重新加载页面即可应用新的界面译文。</li>
+          </ul>
+          <div class="release-links">
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.1.6/FigCN-mac-arm64.zip" download>下载 macOS 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.1.6/FigCN-win-x64.zip" download>下载 Windows 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/tag/v4.1.6" target="_blank" rel="noopener noreferrer">查看 Release 说明 →</a>
+          </div>
+        </article>
+
+        <article class="release-card" id="v4.1.5">
           <div class="release-head">
             <div class="release-ver">
               <h2>v4.1.5</h2>
-              <span class="badge-latest">最新版</span>
             </div>
             <time class="release-date" datetime="2026-12-27">2026-12-27</time>
           </div>
