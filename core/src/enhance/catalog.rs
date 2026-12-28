@@ -144,37 +144,46 @@ impl EnhanceEngine {
         Ok(())
     }
 
-    async fn sync_fonts(&self, config: &Value, manifest: &Value) -> Result<()> {
-        let (hash, path) = asset(config, manifest, "fonts", "fonts.json")?;
-        if self.loaded.read().await.raw_value["font_digest"] == hash {
+    async fn sync_rules_asset(&self, config: &Value, manifest: &Value, key: &str) -> Result<()> {
+        let (file, digest, label) = match key {
+            "fonts" => ("fonts.json", "font_digest", "字体词典"),
+            "injection" => ("injection.json", "injection_digest", "注入字典"),
+            _ => bail!("未知词典"),
+        };
+        let (hash, path) = asset(config, manifest, key, file)?;
+        if self.loaded.read().await.raw_value[digest] == hash {
             return Ok(());
         }
         let bytes = self.fetch_remote(&path).await?;
-        let fonts = parse_fonts(hash, &bytes)?;
+        let value = if key == "fonts" {
+            parse_fonts(hash, &bytes)?
+        } else {
+            parse_injection(hash, &bytes)?
+        };
         let mut guard = self.loaded.write().await;
         let mut next = guard.raw_value.clone();
-        next["fonts"] = fonts;
-        next["font_digest"] = Value::String(hash.into());
+        next[key] = value;
+        next[digest] = Value::String(hash.into());
         let tmp = self
             .cache_dir
             .join(format!("rules-{}.tmp", std::process::id()));
         fs::write(&tmp, serde_json::to_vec(&next)?)?;
         fs::rename(tmp, self.cache_dir.join(RULES_CACHE_FILE))?;
-        if guard.raw_value["font_digest"].is_string() && guard.raw_value["fonts"] != next["fonts"] {
-            println!("[FigCN] UPDATED 字体词典");
+        if guard.raw_value[digest].is_string() && guard.raw_value[key] != next[key] {
+            println!("[FigCN] UPDATED {label}");
         }
         guard.raw_value = next;
         self.signal_update();
-        println!("[FigCN] 字体词典已同步");
+        println!("[FigCN] {label}已同步");
         Ok(())
     }
 
-    // Both assets must use the same manifest, but a bad asset must not block its sibling.
+    // All assets must use the same manifest, but a bad asset must not block its sibling.
     pub async fn refresh_dictionaries(
         &self,
         fonts: bool,
         plugins: bool,
-    ) -> (Result<()>, Result<()>) {
+    ) -> (Result<()>, Result<()>, Result<()>) {
         let config = self.loaded.read().await.raw_value["dictionaries"].clone();
         let fetch = async {
             let path = dictionary_path(&config, "manifest")?;
@@ -198,7 +207,7 @@ impl EnhanceEngine {
                         Ok(())
                     }
                 };
-                return (result(fonts), result(plugins));
+                return (result(fonts), result(plugins), result(true));
             }
         };
         tokio::join!(
@@ -206,7 +215,7 @@ impl EnhanceEngine {
                 if !fonts {
                     return Ok(());
                 }
-                tokio::time::timeout(Duration::from_secs(15), self.sync_fonts(&config, &manifest))
+                tokio::time::timeout(Duration::from_secs(15), self.sync_rules_asset(&config, &manifest, "fonts"))
                     .await
                     .context("字体词典更新超时")?
             },
@@ -220,6 +229,19 @@ impl EnhanceEngine {
                 )
                 .await
                 .context("插件词典更新超时")?
+            },
+            async {
+                // Old manifests still use the bundled dictionary.
+                let file = config["files"]["injection"].as_str().unwrap_or("injection.json");
+                if manifest["dictionaries"].get(file).is_none() {
+                    return Ok(());
+                }
+                tokio::time::timeout(
+                    Duration::from_secs(15),
+                    self.sync_rules_asset(&config, &manifest, "injection"),
+                )
+                .await
+                .context("注入字典更新超时")?
             }
         )
     }
@@ -265,6 +287,35 @@ fn plugin_notifications_compare_entries() {
         br#"{"plugins":{},"version":2}"#
     ));
     assert!(plugin_entries_changed(old, br#"{"plugins":{"1":{}}}"#));
+}
+
+pub(super) fn valid_injection(value: &Value) -> bool {
+    let rule = &value["rules"]["relative_time"];
+    value["schema"] == 1
+        && rule["enabled"].is_boolean()
+        && rule["styles"].as_array().is_some_and(|styles| {
+            styles.iter().all(|style| matches!(style.as_str(), Some("long" | "short" | "narrow")))
+        })
+        && value["dictionary"]["relative_time_locales"]["en"] == "zh-CN"
+}
+
+fn parse_injection(hash: &str, bytes: &[u8]) -> Result<Value> {
+    if bytes.len() > 65536 || checksum(bytes) != hash {
+        bail!("注入字典校验失败")
+    }
+    let value = serde_json::from_slice(bytes)?;
+    if !valid_injection(&value) {
+        bail!("注入字典格式无效")
+    }
+    Ok(value)
+}
+
+#[test]
+fn injection_requires_valid_rules_and_checksum() {
+    let bytes = include_bytes!("../../../data/injection.json");
+    assert!(parse_injection(&checksum(bytes), bytes).is_ok());
+    assert!(parse_injection("bad", bytes).is_err());
+    assert!(parse_injection(&checksum(b"{}"), b"{}").is_err());
 }
 
 fn parse_fonts(hash: &str, bytes: &[u8]) -> Result<Value> {
@@ -404,9 +455,10 @@ mod tests {
         )
         .unwrap();
         engine.update_remote_rules().await.unwrap();
-        let (fonts, plugins) = engine.refresh_dictionaries(true, true).await;
+        let (fonts, plugins, injection) = engine.refresh_dictionaries(true, true).await;
         fonts.unwrap();
         plugins.unwrap();
+        injection.unwrap();
         let (hash, body) = engine.plugin_payload("").await;
         assert!(body.is_some());
         assert!(engine.plugin_payload(&hash).await.1.is_none());

@@ -39,6 +39,8 @@ enum ProxyPhase: Equatable {
 struct AppConfig: Codable, Equatable {
     var listenHost: String = "127.0.0.1"
     var port: Int = 8080
+    var proxyGuardEnabled = false
+    var upstreamAutomatic = false
     var upstreamEnabled: Bool = false
     var upstream: String = ""
     var fastDirectEnabled: Bool = true
@@ -51,7 +53,7 @@ struct AppConfig: Codable, Equatable {
     var mcpPort: Int = 18456
 
     enum CodingKeys: String, CodingKey {
-        case listenHost, port, upstreamEnabled, upstream, fastDirectEnabled, launchAtLogin
+        case upstreamAutomatic, proxyGuardEnabled, listenHost, port, upstreamEnabled, upstream, fastDirectEnabled, launchAtLogin
         case enhancePluginSearch, enhanceFontPicker, enhanceUi3Toolbar, enhancePluginSidebar
         case mcpEnabled, mcpPort
     }
@@ -88,6 +90,8 @@ struct AppConfig: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         listenHost = try c.decodeIfPresent(String.self, forKey: .listenHost) ?? "127.0.0.1"
         port = try c.decodeIfPresent(Int.self, forKey: .port) ?? 8080
+        proxyGuardEnabled = try c.decodeIfPresent(Bool.self, forKey: .proxyGuardEnabled) ?? false
+        upstreamAutomatic = try c.decodeIfPresent(Bool.self, forKey: .upstreamAutomatic) ?? false
         upstreamEnabled = try c.decodeIfPresent(Bool.self, forKey: .upstreamEnabled) ?? false
         upstream = try c.decodeIfPresent(String.self, forKey: .upstream) ?? ""
         fastDirectEnabled = try c.decodeIfPresent(Bool.self, forKey: .fastDirectEnabled) ?? true

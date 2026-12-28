@@ -16,7 +16,7 @@ fn offline_update_reports_each_resource_and_keeps_cache() {
         .unwrap();
     assert!(!output.status.success());
     let error = String::from_utf8_lossy(&output.stderr);
-    for item in ["语言包", "增强规则", "字体词典", "插件词典"] {
+    for item in ["语言包", "增强规则", "字体词典", "插件词典", "注入字典"] {
         assert!(error.contains(&format!("{item}失败")), "{error}");
     }
     assert_eq!(fs::read(&lang).unwrap(), b"{}");

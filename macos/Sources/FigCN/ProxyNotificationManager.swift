@@ -90,7 +90,7 @@ final class ProxyNotificationManager: NSObject, UNUserNotificationCenterDelegate
 
     func recordUpdates(_ output: String) {
         let prefix = "[FigCN] UPDATED "
-        let names = ["语言包", "字体词典", "插件词典", "增强规则"]
+        let names = ["语言包", "字体词典", "插件词典", "注入字典", "增强规则"]
         for line in output.split(separator: "\n") where line.hasPrefix(prefix) {
             let name = String(line.dropFirst(prefix.count))
             guard names.contains(name), pendingResources.insert(name).inserted else { continue }

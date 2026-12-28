@@ -5,12 +5,14 @@
     "manifest": "/data/manifest.json",
     "plugins": "/data/plugins.json",
     "fonts": "/data/fonts.json",
+    "injection": "/data/injection.json",
     "source": "https://raw.githubusercontent.com/kailous/figma-zh-CN-localized/main/lang/",
     "files": {
       "manifest": "manifest.json",
       "plugins": "plugins.json",
       "history": "plugin-history.json",
-      "fonts": "fonts.json"
+      "fonts": "fonts.json",
+      "injection": "injection.json"
     }
   },
   "plugin_search": {

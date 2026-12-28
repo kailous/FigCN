@@ -28,7 +28,9 @@ public record AppConfig(
     bool EnhancePluginSidebar = true,
     string? IgnoredUpdateVersion = null,
     bool McpEnabled = false,
-    int McpPort = 18456
+    int McpPort = 18456,
+    bool ProxyGuardEnabled = false,
+    bool UpstreamAutomatic = false
 );
 
 public record VersionManifest(
@@ -116,6 +118,10 @@ public partial class MainWindow : Window
     private bool _isLoadingConfig = true;
     private bool _isRunning;
     private bool _isBusy;
+    private bool _detectingUpstream;
+    private bool _upstreamAutomatic;
+    private bool _fillingUpstream;
+    private string? _upstreamHint;
     private bool _isTestingSpeed;
     private bool _isCheckingUpdate;
     private bool _isInstallingUpdate;
@@ -124,7 +130,9 @@ public partial class MainWindow : Window
     private string? _availableUpdateVersion;
     private string _availableUpdateUrl = "https://figcn.rainforest.org.cn/";
     private string? _availablePackageUrl;
-    private string _currentVersion = "4.1.7";
+    private string _currentVersion = "4.1.8";
+    private readonly List<DateTime> _guardAttempts = new();
+    private bool _guardPaused;
     private bool _proxyHijacked;
     private bool _hijackMutedForCurrentSession;
     private DateTime? _hijackPendingSince;
@@ -204,7 +212,9 @@ public partial class MainWindow : Window
 
         HostInput.Text = _config.ListenHost;
         PortInput.Text = _config.Port.ToString();
+        GuardCheck.IsChecked = _config.ProxyGuardEnabled;
         UpstreamCheck.IsChecked = _config.UpstreamEnabled;
+        _upstreamAutomatic = _config.UpstreamAutomatic;
         UpstreamInput.Text = _config.Upstream;
         FastDirectCheck.IsChecked = _config.FastDirectEnabled;
         EnhancePluginSearchCheck.IsChecked = _config.EnhancePluginSearch;
@@ -287,6 +297,8 @@ public partial class MainWindow : Window
         _config = new AppConfig(
             ListenHost: host,
             Port: port,
+            ProxyGuardEnabled: GuardCheck.IsChecked == true,
+            UpstreamAutomatic: _upstreamAutomatic,
             UpstreamEnabled: UpstreamCheck.IsChecked == true,
             Upstream: UpstreamInput.Text.Trim(),
             FastDirectEnabled: FastDirectCheck.IsChecked == true,
@@ -350,6 +362,22 @@ public partial class MainWindow : Window
             }
 
             _hijackPendingSince = null;
+            if (_config.ProxyGuardEnabled && !_guardPaused && !_isBusy)
+            {
+                _guardAttempts.RemoveAll(t => (now - t).TotalSeconds >= 60);
+                if (_guardAttempts.Count < 3)
+                {
+                    _guardAttempts.Add(now);
+                    if (ReclaimSystemProxy(automatic: true)) return;
+                }
+                else
+                {
+                    AppendLog("[代理守护] 系统代理被频繁改写，本次运行已暂停守护。");
+                    ShowFeedback(FeedbackTone.Error, "系统代理被频繁改写，代理守护已暂停");
+                }
+                _guardPaused = true;
+                GuardHint.Text = "已暂停，重启汉化服务后恢复";
+            }
             _proxyHijacked = true;
             SetStatus("运行中（代理被接管）", "#F1C40F");
             RefreshBanners();
@@ -410,20 +438,25 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ReclaimSystemProxy()
+    private bool ReclaimSystemProxy(bool automatic = false)
     {
-        if (!_isRunning) return;
+        if (!_isRunning || _isBusy) return false;
         try
         {
             SystemProxyManager.SetSystemProxy(_config.ListenHost, _config.Port);
+            if (!SystemProxyManager.IsSystemProxyPointingTo(_config.ListenHost, _config.Port))
+                throw new InvalidOperationException("系统代理仍未指向 FigCN");
             ClearHijackState(logRecovery: false);
-            AppendLog("[系统代理] 已重新接管系统代理。");
-            ShowFeedback(FeedbackTone.Success, "已重新接管系统代理");
+            var message = automatic ? "代理守护已自动重新接管" : "已重新接管系统代理";
+            AppendLog("[系统代理] " + message);
+            ShowFeedback(FeedbackTone.Success, message);
+            return true;
         }
         catch (Exception ex)
         {
             AppendLog($"[系统代理] 重新接管失败: {ex.Message}");
-            ShowFeedback(FeedbackTone.Error, $"重新接管失败：{ex.Message}");
+            ShowFeedback(FeedbackTone.Error, automatic ? $"代理守护已暂停：{ex.Message}" : $"重新接管失败：{ex.Message}");
+            return false;
         }
     }
 
@@ -438,11 +471,14 @@ public partial class MainWindow : Window
 
     private void UpdateInputEnabledState()
     {
-        var locked = _isRunning || _isBusy;
+        var locked = _isRunning || _isBusy || _detectingUpstream;
         var upOn = UpstreamCheck.IsChecked == true;
+        GuardCheck.IsEnabled = !locked;
+        if (!_isRunning) GuardHint.Text = "系统代理被改写时自动重新接管";
         UpstreamCheck.IsEnabled = !locked;
         UpstreamInput.IsEnabled = upOn && !locked;
         DetectButton.IsEnabled = upOn && !locked;
+        DetectButton.Content = _detectingUpstream ? "侦测中…" : "重新侦测";
         FastDirectCheck.IsEnabled = !locked;
         SpeedtestButton.IsEnabled = !_isTestingSpeed;
         EnhancePluginSearchCheck.IsEnabled = !locked;
@@ -452,7 +488,7 @@ public partial class MainWindow : Window
         McpEnabledCheck.IsEnabled = !locked;
         HostInput.IsEnabled = !locked;
         PortInput.IsEnabled = !locked;
-        PrimaryButton.IsEnabled = !_isBusy;
+        PrimaryButton.IsEnabled = !_isBusy && !_detectingUpstream;
         RefreshStatus();
         UpdateFastDirectHint();
     }
@@ -626,65 +662,81 @@ public partial class MainWindow : Window
     {
         if (_isLoadingConfig) return;
         var on = UpstreamCheck.IsChecked == true;
-        if (on)
-        {
-            var host = string.IsNullOrWhiteSpace(HostInput.Text) ? "127.0.0.1" : HostInput.Text.Trim();
-            var port = int.TryParse(PortInput.Text.Trim(), out var p) ? p : 8080;
-            if (SystemProxyManager.IsSystemProxyPointingTo(host, port))
-            {
-                _isLoadingConfig = true;
-                UpstreamCheck.IsChecked = false;
-                _isLoadingConfig = false;
-                AppendLog("[上游] 检测到系统代理已指向自身端口，请先恢复系统代理后再开启上游。");
-                System.Windows.MessageBox.Show("检测到系统代理已指向本程序监听端口，请先停止并恢复系统代理。", "FigCN");
-                UpdateInputEnabledState();
-                return;
-            }
-        }
+        _upstreamHint = null;
         UpdateInputEnabledState();
         SaveConfig();
-        if (on && string.IsNullOrWhiteSpace(UpstreamInput.Text))
-        {
-            _ = DetectUpstreamAsync();
-        }
+        if (on) _ = DetectUpstreamAsync();
     }
 
-    private async void OnDetectClick(object sender, RoutedEventArgs e) => await DetectUpstreamAsync();
-
-    private async Task DetectUpstreamAsync()
+    private void OnUpstreamEdited(object sender, RoutedEventArgs e)
     {
-        DetectButton.IsEnabled = false;
-        var host = string.IsNullOrWhiteSpace(HostInput.Text) ? "127.0.0.1" : HostInput.Text.Trim();
-        var port = int.TryParse(PortInput.Text.Trim(), out var p) ? p : 8080;
-        AppendLog($"[探测] 正在检测系统代理与常见本地端口（自动跳过 {host}:{port}）...");
+        if (_isLoadingConfig || _fillingUpstream) return;
+        _upstreamAutomatic = false;
+        _upstreamHint = null;
+        SaveConfig();
+    }
 
+    private string UpstreamLabel(string? client)
+    {
+        if (!Uri.TryCreate(_config.Upstream, UriKind.Absolute, out var url) || string.IsNullOrEmpty(url.Host))
+            return "请在设置中填写代理地址";
+        var name = client ?? (_upstreamAutomatic ? "自动" : "手动");
+        var prefix = url.Scheme == "http" ? "" : url.Scheme.ToUpperInvariant() + " · ";
+        return $"{name} · {prefix}{url.Host}:{(url.Port < 0 ? 1080 : url.Port)}";
+    }
+
+    private void FillUpstream(string value)
+    {
+        _fillingUpstream = true;
+        try { UpstreamInput.Text = value; }
+        finally { _fillingUpstream = false; }
+        _upstreamAutomatic = true;
+        SaveConfig();
+    }
+
+    private async void OnDetectClick(object sender, RoutedEventArgs e) => await DetectUpstreamAsync(replace: true);
+
+    private async Task<bool> DetectUpstreamAsync(bool replace = false, bool startAfter = false)
+    {
+        if (_detectingUpstream || _isRunning || _isBusy || !_config.UpstreamEnabled) return false;
+        var saved = _config.Upstream;
+        var manual = !replace && !_upstreamAutomatic && !string.IsNullOrWhiteSpace(saved);
+        var args = new List<string> { "detect-upstream", "--self-host", _config.ListenHost, "--self-port", _config.Port.ToString() };
+        if (manual || (!replace && _upstreamAutomatic && !string.IsNullOrWhiteSpace(saved)))
+            args.AddRange(new[] { manual ? "--verify" : "--previous", saved });
+        _detectingUpstream = true;
+        _upstreamHint = manual ? "正在验证手填代理…" : "正在侦测本地代理…";
+        UpdateInputEnabledState();
         try
         {
-            var json = await CoreProcessManager.RunOneShotAsync("detect-upstream", "--self-host", host, "--self-port", port.ToString());
+            var json = await CoreProcessManager.RunOneShotAsync(args.ToArray());
             var res = JsonSerializer.Deserialize<DetectResult>(json);
-            if (res != null && !string.IsNullOrEmpty(res.upstream))
-            {
-                UpstreamInput.Text = res.upstream;
-                SaveConfig();
-                var label = !string.IsNullOrWhiteSpace(res.client_name) ? res.client_name : res.source;
-                AppendLog($"[探测] 发现 {label} ({res.upstream})");
-                ShowFeedback(FeedbackTone.Success, $"已侦测到 {label}（{res.upstream}）");
-            }
-            else
-            {
-                AppendLog("[探测] 未发现可用上游代理。");
-                ShowFeedback(FeedbackTone.Info, "未侦测到可用上游代理");
-            }
+            if (res == null || string.IsNullOrEmpty(res.upstream))
+                return UpstreamFailed(res?.error ?? "未发现可用代理，请检查代理工具或手动填写");
+            if (!manual) FillUpstream(res.upstream);
+            _upstreamHint = UpstreamLabel(res.client_name);
+            AppendLog("[上游] 已验证 " + _upstreamHint);
+            if (!startAfter) ShowFeedback(FeedbackTone.Success, "已验证 " + _upstreamHint);
+            return true;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            AppendLog($"[探测] 失败: {ex.Message}");
-            ShowFeedback(FeedbackTone.Error, $"侦测上游失败：{ex.Message}");
+            return UpstreamFailed("侦测失败，请检查内核后重试");
         }
         finally
         {
+            _detectingUpstream = false;
             UpdateInputEnabledState();
         }
+    }
+
+    private bool UpstreamFailed(string message)
+    {
+        if (_upstreamAutomatic) FillUpstream("");
+        _upstreamHint = message;
+        AppendLog("[上游] " + message);
+        ShowFeedback(FeedbackTone.Error, message);
+        return false;
     }
 
     private void OnPrimaryClick(object sender, RoutedEventArgs e)
@@ -698,9 +750,11 @@ public partial class MainWindow : Window
     public void TriggerReclaimFromTray() => Dispatcher.Invoke(() => { if (_isRunning && !_isBusy) ReclaimSystemProxy(); });
     public void TriggerRestoreFromTray() => Dispatcher.Invoke(RestoreSystemProxy);
 
-    private void StartProxy()
+    private async void StartProxy()
     {
+        if (_isRunning || _isBusy || _detectingUpstream) return;
         SaveConfig();
+        if (_config.UpstreamEnabled && !await DetectUpstreamAsync(startAfter: true)) return;
         _isBusy = true;
         UpdateInputEnabledState();
         ResetFailures();
@@ -739,6 +793,8 @@ public partial class MainWindow : Window
                         }
                         SystemProxyManager.SetSystemProxy(host, actualPort);
                         _isBusy = false;
+                        _guardAttempts.Clear();
+                        _guardPaused = false;
                         _isRunning = true;
                         ClearHijackState(logRecovery: false);
                         _proxyWatchTimer.Start();
@@ -844,7 +900,7 @@ public partial class MainWindow : Window
 
     private readonly HashSet<string> _pendingResources = new();
     private readonly DispatcherTimer _resourceTimer = new() { Interval = TimeSpan.FromSeconds(3) };
-    private static readonly string[] ResourceNames = { "语言包", "字体词典", "插件词典", "增强规则" };
+    private static readonly string[] ResourceNames = { "语言包", "字体词典", "插件词典", "注入字典", "增强规则" };
 
     private void RecordUpdates(string output)
     {
@@ -873,7 +929,7 @@ public partial class MainWindow : Window
     {
         UpdateCacheButton.IsEnabled = false;
         UpdateCacheButton.Content = "更新中…";
-        AppendLog("[更新] 正在检查语言包、字体词典、插件词典和增强规则…");
+        AppendLog("[更新] 正在检查语言包、字体词典、插件词典、注入字典和增强规则…");
         try
         {
             var args = _config.UpstreamEnabled && !string.IsNullOrWhiteSpace(_config.Upstream)
@@ -886,7 +942,7 @@ public partial class MainWindow : Window
                 AppendLog(line.Trim());
             }
             AppendLog("[更新] 更新完成。");
-            ShowFeedback(FeedbackTone.Success, "语言包、字体、插件词典和增强规则检查完成");
+            ShowFeedback(FeedbackTone.Success, "语言包、字体、插件词典、注入字典和增强规则检查完成");
         }
         catch (Exception ex)
         {

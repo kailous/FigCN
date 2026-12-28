@@ -107,6 +107,17 @@ impl EnhanceEngine {
         self.flags
     }
 
+    pub async fn injection_js(&self) -> Bytes {
+        let guard = self.loaded.read().await;
+        let config = &guard.raw_value["injection"];
+        let json = if catalog::valid_injection(config) {
+            config.to_string()
+        } else {
+            include_str!("../../data/injection.json").to_owned()
+        };
+        Bytes::from(format!("{}({json});", include_str!("injection.js")))
+    }
+
     pub fn enhance_js_bytes(&self) -> Bytes {
         Bytes::from_static(ENHANCE_JS.as_bytes())
     }
@@ -206,9 +217,6 @@ impl EnhanceEngine {
 
     /// 启动时后台异步拉取远程规则配置（若存在本地 override 文件则优先使用本地配置）
     pub fn spawn_startup_preload(self: &Arc<Self>) {
-        if !self.flags.any_enabled() {
-            return;
-        }
         let local_override = self.cache_dir.join(RULES_LOCAL_OVERRIDE_FILE);
         if local_override.exists() {
             println!(
@@ -229,13 +237,12 @@ impl EnhanceEngine {
                 }
             }
             let mut retry = 10;
-            while (engine.flags.plugin_search || engine.flags.font_picker)
-                && !engine.cache_dir.join(RULES_LOCAL_OVERRIDE_FILE).exists() {
-                let (fonts, plugins) = engine.refresh_dictionaries(
+            while !engine.cache_dir.join(RULES_LOCAL_OVERRIDE_FILE).exists() {
+                let (fonts, plugins, injection) = engine.refresh_dictionaries(
                     engine.flags.font_picker, engine.flags.plugin_search
                 ).await;
-                let failed = fonts.is_err() || plugins.is_err();
-                for (name, result) in [("字体", fonts), ("插件", plugins)] {
+                let failed = fonts.is_err() || plugins.is_err() || injection.is_err();
+                for (name, result) in [("字体", fonts), ("插件", plugins), ("注入", injection)] {
                     if let Err(e) = result {
                         eprintln!("[FigCN] {name}词典保持原版本：{e}");
                     }
@@ -271,6 +278,13 @@ impl EnhanceEngine {
         if guard.raw_value["font_digest"].is_string() {
             for key in ["fonts", "font_digest"] {
                 compiled.raw_value[key] = guard.raw_value[key].clone();
+            }
+        }
+        for key in ["injection", "injection_digest"] {
+            if let Some(value) = guard.raw_value.get(key) {
+                compiled.raw_value[key] = value.clone();
+            } else {
+                compiled.raw_value.as_object_mut().unwrap().remove(key);
             }
         }
         let bytes = serde_json::to_vec(&compiled.raw_value)?;

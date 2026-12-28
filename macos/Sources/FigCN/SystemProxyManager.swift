@@ -192,7 +192,14 @@ enum SystemProxyManager {
         try runAsAdminBatch(cmds)
     }
 
+    // Enqueue reclaims before any subsequent stop or exit restores the backup.
+    static let reclaimQueue = DispatchQueue(label: "FigCN.proxy.reclaim")
+
     static func restoreSystemProxy() throws {
+        try reclaimQueue.sync { try restoreBackup() }
+    }
+
+    private static func restoreBackup() throws {
         guard hasBackupFile else {
             throw NSError(domain: "FigCN", code: 1, userInfo: [NSLocalizedDescriptionKey: "没有找到代理备份文件"])
         }

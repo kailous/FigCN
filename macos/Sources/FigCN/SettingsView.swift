@@ -33,16 +33,10 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
 struct SettingsView: View {
     @ObservedObject var state: AppState
-    @State private var selectedTab: SettingsTab
     @State private var selectedMcpPreset: McpClientPreset = .aiPrompt
     @State private var copiedConfigRecently: Bool = false
     @State private var portText: String = ""
     @State private var mcpPortText: String = ""
-
-    init(state: AppState, initialTab: SettingsTab = .general) {
-        self.state = state
-        _selectedTab = State(initialValue: initialTab)
-    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -85,10 +79,10 @@ struct SettingsView: View {
                 ForEach(SettingsTab.allCases) { tab in
                     SidebarNavRow(
                         tab: tab,
-                        isSelected: selectedTab == tab,
+                        isSelected: state.settingsTab == tab,
                         badgeDot: tab == .mcp && state.mcpBridgeConnected ? .green : nil
                     ) {
-                        selectedTab = tab
+                        state.settingsTab = tab
                     }
                 }
             }
@@ -133,9 +127,9 @@ struct SettingsView: View {
             // 顶部页面标题头
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(selectedTab.rawValue)
+                    Text(state.settingsTab.rawValue)
                         .font(.system(size: 18, weight: .semibold))
-                    Text(selectedTab.subtitle)
+                    Text(state.settingsTab.subtitle)
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
@@ -150,7 +144,7 @@ struct SettingsView: View {
 
             ScrollView(.vertical, showsIndicators: true) {
                 VStack(alignment: .leading, spacing: 14) {
-                    switch selectedTab {
+                    switch state.settingsTab {
                     case .general:
                         generalTab
                     case .enhance:
@@ -166,6 +160,7 @@ struct SettingsView: View {
                 .padding(.horizontal, 24)
                 .padding(.vertical, 16)
             }
+            .id(state.settingsTab)
             .clipped()
 
             if let fb = state.actionFeedback {
@@ -228,7 +223,7 @@ struct SettingsView: View {
                     TextField("8080", text: $portText)
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 82)
-                        .disabled(state.phase == .running || state.phase.isBusy)
+                        .disabled(state.phase == .running || state.phase.isBusy || state.isDetectingUpstream)
                         .onChange(of: state.config.port) { value in
                             if state.phase.isBusy || state.phase == .running { portText = String(value) }
                         }
@@ -244,29 +239,39 @@ struct SettingsView: View {
             settingsSection(title: "上游代理（可选）") {
                 settingToggleRow(
                     title: "串联上游代理",
-                    desc: "开启时自动探测 Clash / Mihomo / V2Ray 等本地代理端口并串联",
+                    desc: "开启时自动侦测。手填地址只验证，点击「重新侦测」可替换。",
                     isOn: Binding(
                         get: { state.config.upstreamEnabled },
                         set: { state.toggleUpstream($0) }
                     ),
-                    disabled: state.phase == .running || state.phase.isBusy
+                    disabled: state.phase == .running || state.phase.isBusy || state.isDetectingUpstream
                 )
 
                 if state.config.upstreamEnabled {
                     HStack(spacing: 8) {
-                        TextField("http://127.0.0.1:7890", text: $state.config.upstream)
+                        TextField("http://127.0.0.1:7890", text: Binding(get: { state.config.upstream }, set: { state.editUpstream($0) }))
                             .textFieldStyle(.roundedBorder)
-                            .disabled(state.phase == .running || state.phase.isBusy)
-                            .onChange(of: state.config.upstream) { _ in state.saveConfig() }
+                            .disabled(state.phase == .running || state.phase.isBusy || state.isDetectingUpstream)
 
                         PillActionButton(
-                            title: state.isDetectingUpstream ? "探测中…" : "自动探测",
+                            title: state.isDetectingUpstream ? "探测中…" : "重新侦测",
                             icon: "magnifyingglass",
                             disabled: state.isDetectingUpstream || state.phase == .running || state.phase.isBusy
                         ) {
-                            state.detectUpstream()
+                            state.detectUpstream(replace: true)
                         }
                     }
+                    Text(state.upstreamSubtitle).font(.caption).foregroundStyle(.secondary)
+                }
+
+                settingToggleRow(
+                    title: "代理守护",
+                    desc: "系统代理被改写时自动重新接管，每分钟最多 3 次。失败或超限后暂停，重启汉化服务后恢复。\n开启后，请勿在其他代理工具中反复点击「接管系统代理」。",
+                    isOn: $state.config.proxyGuardEnabled,
+                    disabled: state.phase == .running || state.phase.isBusy || state.isDetectingUpstream
+                ) { state.saveConfig() }
+                if state.config.proxyGuardEnabled {
+                    ProxyPortHelp()
                 }
             }
 

@@ -4,6 +4,7 @@ import SwiftUI
 
 @MainActor
 final class AppState: ObservableObject {
+    @Published var settingsTab: SettingsTab = .general
     @Published var phase: ProxyPhase = .idle
     @Published var config: AppConfig = AppConfig()
     @Published var logs: [String] = []
@@ -12,6 +13,7 @@ final class AppState: ObservableObject {
     private var certificateFailures = CertificateFailureMonitor()
     @Published var proxyHijacked: Bool = false
     @Published var hasLeftoverBackup: Bool = false
+    @Published var upstreamHint: String?
     @Published var isDetectingUpstream: Bool = false
     @Published var isInstallingCA: Bool = false
     @Published var isUpdatingLanguageCache: Bool = false
@@ -34,7 +36,7 @@ final class AppState: ObservableObject {
     @Published var isUpdatingBridgePlugin: Bool = false
 
     var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.1.7"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.1.8"
     }
 
     private let coreManager = CoreProcessManager()
@@ -46,6 +48,9 @@ final class AppState: ObservableObject {
     private var updateCheckTimer: Timer?
     private var mcpHealthTimer: Timer?
     private var hijackMutedForCurrentSession = false
+    @Published private(set) var guardPaused = false
+    private var guardAttempts: [Date] = []
+    private var reclaiming = false
     private var lastHijackNotificationDate: Date?
     private var lastNotifiedUpdateVersion: String?
 
@@ -394,6 +399,7 @@ final class AppState: ObservableObject {
     }
 
     private func evaluateProxyOwnership() {
+        guard !reclaiming else { return }
         guard phase == .running else {
             clearHijackState(logRecovery: false)
             return
@@ -427,10 +433,20 @@ final class AppState: ObservableObject {
 
     private func confirmProxyHijacked() {
         hijackDebounceWorkItem = nil
-        guard phase == .running, !proxyHijacked else { return }
+        guard phase == .running, !proxyHijacked, !reclaiming else { return }
         let snap = SystemProxyManager.getCurrentProxy()
         guard !snap.isPointingTo(host: config.listenHost, port: config.port) else { return }
 
+        if config.proxyGuardEnabled && !guardPaused {
+            let now = Date()
+            guardAttempts.removeAll { now.timeIntervalSince($0) >= 60 }
+            if guardAttempts.count < 3 {
+                guardAttempts.append(now)
+                reclaimSystemProxy(automatic: true)
+                return
+            }
+            pauseGuard("系统代理被频繁改写")
+        }
         proxyHijacked = true
         appendLog("[警告] 系统代理已被其他工具（如 Clash/Surge）改写，FigCN 汉化可能暂时失效。")
 
@@ -465,72 +481,95 @@ final class AppState: ObservableObject {
 
     func toggleUpstream(_ enabled: Bool) {
         config.upstreamEnabled = enabled
-        if enabled {
-            let snap = SystemProxyManager.getCurrentProxy()
-            if snap.isPointingTo(host: config.listenHost, port: config.port) {
-                config.upstreamEnabled = false
-                statusBanner = "检测到系统代理已指向本程序，请先停止并恢复系统代理后再开启上游。"
-                appendLog("[上游] 阻止开启上游代理：当前系统代理指向自身端口，避免死循环。")
-                saveConfig()
-                return
+        upstreamHint = nil
+        saveConfig()
+        if enabled { detectUpstream() }
+    }
+
+    func editUpstream(_ value: String) {
+        config.upstream = value
+        config.upstreamAutomatic = false
+        upstreamHint = nil
+        saveConfig()
+    }
+
+    var upstreamSubtitle: String {
+        guard config.upstreamEnabled else { return "使用 Clash / Surge 时请开启" }
+        if let hint = upstreamHint { return hint }
+        return upstreamLabel(client: nil)
+    }
+
+    private func upstreamLabel(client: String?) -> String {
+        guard let url = URL(string: config.upstream.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let host = url.host else { return "请在设置中填写代理地址" }
+        let name = client ?? (config.upstreamAutomatic ? "自动" : "手动")
+        let scheme = url.scheme?.lowercased() ?? "http"
+        let port = url.port ?? (scheme.hasPrefix("socks") ? 1080 : (scheme == "https" ? 443 : 80))
+        let prefix = scheme == "http" ? "" : scheme.uppercased() + " · "
+        return "\(name) · \(prefix)\(host):\(port)"
+    }
+
+    func detectUpstream(replace: Bool = false, startAfter: Bool = false) {
+        guard config.upstreamEnabled, !isDetectingUpstream, !phase.isBusy, phase != .running else { return }
+        isDetectingUpstream = true
+        statusBanner = nil
+        let saved = config.upstream.trimmingCharacters(in: .whitespacesAndNewlines)
+        let manual = !replace && !saved.isEmpty && !config.upstreamAutomatic
+        let option = manual ? ["--verify", saved] :
+            (!replace && config.upstreamAutomatic && !saved.isEmpty ? ["--previous", saved] : [])
+        let args = ["detect-upstream", "--self-host", config.listenHost, "--self-port", String(config.port)] + option
+        upstreamHint = manual ? "正在验证手填代理…" : "正在侦测本地代理…"
+        Task {
+            defer { isDetectingUpstream = false }
+            do {
+                let res = try await Task.detached {
+                    let raw = try CoreProcessManager.runOneShot(args)
+                    return try JSONDecoder().decode(DetectResult.self, from: Data(raw.utf8))
+                }.value
+                guard config.upstreamEnabled else { return }
+                guard !res.upstream.isEmpty else {
+                    upstreamFailed(res.error ?? "未发现可用代理，请检查代理工具或手动填写")
+                    return
+                }
+                if !manual {
+                    config.upstream = res.upstream
+                    config.upstreamAutomatic = true
+                    saveConfig()
+                }
+                let label = upstreamLabel(client: res.client_name)
+                upstreamHint = label
+                appendLog("[上游] 已验证 " + label)
+                if startAfter {
+                    startVerifiedProxy()
+                } else {
+                    showFeedback(.success, "已验证 " + label)
+                }
+            } catch {
+                upstreamFailed("侦测失败，请检查内核后重试")
             }
-            saveConfig()
-            if config.upstream.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                detectUpstream()
-            }
-        } else {
-            saveConfig()
         }
     }
 
-    func detectUpstream() {
-        guard !isDetectingUpstream else { return }
-        isDetectingUpstream = true
-        statusBanner = nil
-        let selfHost = config.listenHost
-        let selfPort = config.port
-        appendLog("[探测] 正在检测系统代理与常见本地端口（自动跳过 \(selfHost):\(selfPort)）…")
-
-        Task.detached {
-            do {
-                let raw = try CoreProcessManager.runOneShot([
-                    "detect-upstream",
-                    "--self-host", selfHost,
-                    "--self-port", String(selfPort)
-                ])
-                guard let data = raw.data(using: .utf8) else { return }
-                let res = try JSONDecoder().decode(DetectResult.self, from: data)
-                await MainActor.run {
-                    self.isDetectingUpstream = false
-                    if !res.upstream.isEmpty {
-                        self.config.upstream = res.upstream
-                        self.saveConfig()
-                        if let name = res.client_name, !name.isEmpty {
-                            self.appendLog("[探测] 发现 \(name)（\(res.upstream)）")
-                            self.showFeedback(.success, "已侦测到 \(name)（\(res.upstream)）")
-                        } else {
-                            self.appendLog("[探测] 发现上游代理(\(res.source))：\(res.upstream)")
-                            self.showFeedback(.success, "已侦测到上游代理：\(res.upstream)")
-                        }
-                    } else {
-                        self.appendLog("[探测] 未发现可用上游代理（若使用 TUN 模式可直接启动）。")
-                        self.showFeedback(.info, "未侦测到可用上游代理（TUN 模式可直接启动）")
-                    }
-                    if res.skipped_self {
-                        self.appendLog("[探测] 已自动忽略指向自身监听端口的残留系统代理。")
-                    }
-                }
-            } catch {
-                await MainActor.run {
-                    self.isDetectingUpstream = false
-                    self.appendLog("[探测] 失败：\(error.localizedDescription)")
-                    self.showFeedback(.error, "侦测上游失败：\(error.localizedDescription)")
-                }
-            }
+    private func upstreamFailed(_ message: String) {
+        if config.upstreamAutomatic {
+            config.upstream = ""
+            saveConfig()
         }
+        upstreamHint = message
+        appendLog("[上游] " + message)
+        showFeedback(.error, message)
     }
 
     func startProxy() {
+        guard !phase.isBusy, phase != .running, !isDetectingUpstream else { return }
+        if config.upstreamEnabled {
+            detectUpstream(startAfter: true)
+        } else {
+            startVerifiedProxy()
+        }
+    }
+
+    private func startVerifiedProxy() {
         guard !phase.isBusy, phase != .running else { return }
         statusBanner = nil
 
@@ -538,31 +577,6 @@ final class AppState: ObservableObject {
             ? "127.0.0.1"
             : config.listenHost.trimmingCharacters(in: .whitespacesAndNewlines)
         let port = config.port
-
-        // 启动前自动检测：若用户未手动配上游，但系统当前已启用其他代理（如 Clash/Mihomo/Surge），自动串联避免断网
-        if !config.upstreamEnabled || config.upstream.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            let snap = SystemProxyManager.getCurrentProxy()
-            if !snap.isPointingTo(host: host, port: port) {
-                var detectedHost = ""
-                var detectedPort: Int? = nil
-                if snap.httpsEnabled, !snap.httpsHost.isEmpty, let p = snap.httpsPort {
-                    detectedHost = snap.httpsHost
-                    detectedPort = p
-                } else if snap.httpEnabled, !snap.httpHost.isEmpty, let p = snap.httpPort {
-                    detectedHost = snap.httpHost
-                    detectedPort = p
-                }
-                if !detectedHost.isEmpty, let p = detectedPort,
-                   !LoopbackHelper.isSameEndpoint(detectedHost, p, host, port) {
-                    let detectedURL = "http://\(detectedHost):\(p)"
-                    config.upstreamEnabled = true
-                    config.upstream = detectedURL
-                    saveConfig()
-                    appendLog("[上游] 自动检测到当前系统代理 \(detectedURL)，已自动串联。")
-                    showFeedback(.info, "已自动串联上游代理 (\(detectedHost):\(p))")
-                }
-            }
-        }
 
         let upstream = config.upstreamEnabled ? config.upstream.trimmingCharacters(in: .whitespacesAndNewlines) : ""
 
@@ -573,7 +587,7 @@ final class AppState: ObservableObject {
             if LoopbackHelper.isSameEndpoint(uHost, uPort, host, port) {
                 phase = .error("上游代理与监听端口冲突")
                 statusBanner = "上游代理不能指向当前监听地址 \(host):\(port)。"
-                appendLog("[错误] 拒绝启动：上游代理 \(upstream) 与监听端口冲突。")
+                appendLog("[错误] 拒绝启动：上游代理与监听端口冲突。")
                 return
             }
         }
@@ -634,6 +648,8 @@ final class AppState: ObservableObject {
     }
 
     private func applySystemProxyAfterReady(host: String, port: Int) {
+        guardAttempts.removeAll()
+        guardPaused = false
         appendLog("[系统代理] 内核已就绪，正在设置系统代理为 \(host):\(port)…")
         Task.detached {
             do {
@@ -654,21 +670,38 @@ final class AppState: ObservableObject {
         }
     }
 
-    func reclaimSystemProxy() {
+    private func pauseGuard(_ reason: String) {
+        guardPaused = true
+        appendLog("[代理守护] " + reason + "，本次运行已暂停守护。")
+        showFeedback(.error, reason + "，代理守护已暂停")
+    }
+
+    func reclaimSystemProxy(automatic: Bool = false) {
+        guard phase == .running, !reclaiming else { return }
+        reclaiming = true
         let host = config.listenHost
         let port = config.port
-        Task.detached {
-            do {
-                try SystemProxyManager.setSystemProxy(host: host, port: port)
-                await MainActor.run {
+        SystemProxyManager.reclaimQueue.async {
+            let result = Result { try SystemProxyManager.setSystemProxy(host: host, port: port) }
+            DispatchQueue.main.async {
+                self.reclaiming = false
+                guard self.phase == .running else { return }
+                let ours = SystemProxyManager.getCurrentProxy().isPointingTo(host: host, port: port)
+                if ours {
                     self.clearHijackState(logRecovery: false)
-                    self.appendLog("[系统代理] 已重新接管系统代理。")
-                    self.showFeedback(.success, "已重新接管系统代理")
+                    let message = automatic ? "代理守护已自动重新接管" : "已重新接管系统代理"
+                    self.appendLog("[系统代理] " + message)
+                    self.showFeedback(.success, message)
+                    return
                 }
-            } catch {
-                await MainActor.run {
-                    self.appendLog("[系统代理] 重新接管失败：\(error.localizedDescription)")
-                    self.showFeedback(.error, "重新接管失败：\(error.localizedDescription)")
+                var reason = "重新接管后系统代理仍未指向 FigCN"
+                if case .failure(let error) = result { reason = error.localizedDescription }
+                if automatic {
+                    self.pauseGuard(reason)
+                    self.confirmProxyHijacked()
+                } else {
+                    self.appendLog("[系统代理] 重新接管失败：" + reason)
+                    self.showFeedback(.error, "重新接管失败：" + reason)
                 }
             }
         }
@@ -676,6 +709,7 @@ final class AppState: ObservableObject {
 
     func stopProxy() {
         guard phase == .running || phase == .starting else { return }
+        guardPaused = false
         phase = .stopping
         certificateWarning = false
         appendLog("[停止] 正在停止代理内核…")
@@ -853,7 +887,7 @@ final class AppState: ObservableObject {
         guard !isUpdatingLanguageCache else { return }
         isUpdatingLanguageCache = true
         let upstream = config.upstreamEnabled ? config.upstream.trimmingCharacters(in: .whitespacesAndNewlines) : ""
-        appendLog("[更新] 正在检查语言包、字体词典、插件词典和增强规则…")
+        appendLog("[更新] 正在检查语言包、字体词典、插件词典、注入字典和增强规则…")
         Task.detached {
             do {
                 var args = ["update-cache"]
@@ -868,7 +902,7 @@ final class AppState: ObservableObject {
                         self.appendLog(String(line))
                     }
                     self.appendLog("[更新] 本地缓存更新完成。")
-                    self.showFeedback(.success, "语言包、字体、插件词典和增强规则检查完成")
+                    self.showFeedback(.success, "语言包、字体、插件词典、注入字典和增强规则检查完成")
                 }
             } catch {
                 await MainActor.run {

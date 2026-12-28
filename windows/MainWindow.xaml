@@ -9,6 +9,13 @@
         Background="#232325"
         Foreground="#F3F3F3">
     <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="GuardVisibility"/>
+        <Style x:Key="ProxyPortHelp" TargetType="TextBlock">
+            <Setter Property="Text" Value="网页打不开？请查看代理工具的端口号，再到 FigCN 设置中核对「上游代理」的端口号。两边应一致，也可以点「重新侦测」自动匹配。"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="#FFD682"/>
+        </Style>
         <Style TargetType="TextBlock">
             <Setter Property="Foreground" Value="#F3F3F3" />
         </Style>
@@ -190,6 +197,10 @@
 
                 <CheckBox Content="串联本地代理工具" Margin="10,6,10,0" IsChecked="{Binding IsChecked, ElementName=UpstreamCheck, Mode=TwoWay}" IsEnabled="{Binding IsEnabled, ElementName=UpstreamCheck}"/>
                 <TextBlock x:Name="QuickHint" Margin="10,3,10,8" FontSize="11" Foreground="#B5B5BD" TextTrimming="CharacterEllipsis"/>
+                <CheckBox Content="代理守护" Margin="10,6,10,0" IsChecked="{Binding IsChecked, ElementName=GuardCheck, Mode=TwoWay}" IsEnabled="{Binding IsEnabled, ElementName=GuardCheck}"/>
+                <TextBlock x:Name="GuardHint" Text="系统代理被改写时自动重新接管" Margin="10,3,10,0" FontSize="11" Foreground="#B5B5BD"/>
+                <TextBlock Text="请勿在其他工具中反复点击「接管系统代理」" TextWrapping="Wrap" Margin="10,2,10,8" FontSize="11" Foreground="#B5B5BD"/>
+                <TextBlock Style="{StaticResource ProxyPortHelp}" Visibility="{Binding IsChecked, ElementName=GuardCheck, Converter={StaticResource GuardVisibility}}" Margin="10,0,10,8"/>
                 <Separator Background="#444448" Margin="0,4"/>
                 <Button x:Name="PrimaryButton" Content="开启汉化服务" Tag="&#xE768;" Style="{StaticResource Action}" Click="OnPrimaryClick"/>
                 <Button x:Name="UpdateCacheButton" Content="更新语言包" Tag="&#xE72C;" Style="{StaticResource Action}" Click="OnUpdateCacheClick"/>
@@ -268,10 +279,14 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBox x:Name="UpstreamInput" Grid.Column="0" TextChanged="OnConfigInputChanged" />
-                                    <Button x:Name="DetectButton" Grid.Column="1" Content="侦测" Click="OnDetectClick" Margin="6,0,0,0" MinWidth="56" />
+                                    <TextBox x:Name="UpstreamInput" Grid.Column="0" TextChanged="OnUpstreamEdited" />
+                                    <Button x:Name="DetectButton" Grid.Column="1" Content="重新侦测" ToolTip="侦测成功后替换当前地址" Click="OnDetectClick" Margin="6,0,0,0" MinWidth="56" />
                                 </Grid>
 
+                                <TextBlock Text="{Binding Text, ElementName=QuickHint}" TextWrapping="Wrap" FontSize="11" Foreground="#B5B5BD" Margin="0,0,0,8"/>
+                                <CheckBox x:Name="GuardCheck" Content="代理守护" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged"/>
+                                <TextBlock Text="系统代理被改写时自动重新接管，每分钟最多 3 次。失败或超限后暂停，重启汉化服务后恢复。&#10;开启后，请勿在其他代理工具中反复点击「接管系统代理」。" TextWrapping="Wrap" FontSize="11" Foreground="#B5B5BD" Margin="0,3,0,10"/>
+                                <TextBlock Style="{StaticResource ProxyPortHelp}" Visibility="{Binding IsChecked, ElementName=GuardCheck, Converter={StaticResource GuardVisibility}}" Margin="0,0,0,10"/>
                                 <!-- Figma 智能加速（自动择优） -->
                                 <Grid Margin="0,0,0,4">
                                     <Grid.ColumnDefinitions>

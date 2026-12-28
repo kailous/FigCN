@@ -491,7 +491,15 @@ async fn handle_figma_https_request(
         .map(|pq| pq.as_str().to_string())
         .unwrap_or_else(|| "/".to_string());
 
-    // 1. 本地增强虚拟路由（仅在开启前端增强模块时生效）
+    // 基础汉化独立于可选增强模块。同步加载，避免首屏已创建英文时间格式化器。
+    if req.method() == Method::GET && req.uri().path() == "/__figcn__/injection.js" {
+        return Ok(Response::builder()
+            .status(StatusCode::OK)
+            .header("Content-Type", "application/javascript; charset=utf-8")
+            .header("Cache-Control", "no-store")
+            .body(full_body(state.enhance.injection_js().await))
+            .unwrap());
+    }
     if state.enhance.flags().needs_html_injection() && path.starts_with("/__figcn__/") {
         return Ok(handle_enhance_virtual_route(req, &path, &state).await);
     }
@@ -540,10 +548,9 @@ async fn handle_figma_https_request(
         }
     }
 
-    // 4. HTML 导航请求按需注入增强脚本（未开前端增强或协议升级请求时完全透传）
+    // 4. HTML 导航注入基础汉化，可选增强按开关加载
     let is_upgrade = is_upgrade_request(&req);
     let try_inject_html = !is_upgrade
-        && state.enhance.flags().needs_html_injection()
         && is_html_navigation_request(&req, &path);
     if try_inject_html {
         req.headers_mut().remove(hyper::header::ACCEPT_ENCODING);
@@ -576,7 +583,7 @@ async fn handle_figma_https_request(
                 *resp.version_mut() = hyper::Version::HTTP_11;
             }
             if try_inject_html {
-                Ok(maybe_inject_enhance_script(resp, &path).await)
+                Ok(maybe_inject_enhance_script(resp, &path, state.enhance.flags().any_enabled()).await)
             } else {
                 Ok(resp)
             }
@@ -691,7 +698,7 @@ fn is_html_navigation_request(req: &Request<Incoming>, path: &str) -> bool {
         .unwrap_or(false)
 }
 
-async fn maybe_inject_enhance_script(resp: BoxResp, path: &str) -> BoxResp {
+async fn maybe_inject_enhance_script(resp: BoxResp, path: &str, enhance: bool) -> BoxResp {
     if resp.status() != StatusCode::OK {
         return resp;
     }
@@ -730,26 +737,19 @@ async fn maybe_inject_enhance_script(resp: BoxResp, path: &str) -> BoxResp {
 
     // 提取 Figma CSP 中的 script nonce（Figma 启用了 'strict-dynamic' + 'nonce-...'，脚本必须带同源 nonce 才能执行）
     let csp_nonce = extract_csp_nonce(&parts.headers).or_else(|| extract_html_script_nonce(html));
-    let tag = match &csp_nonce {
-        Some(n) => format!(r#"<script nonce="{n}" src="/__figcn__/enhance.js" defer></script>"#),
-        None => r#"<script src="/__figcn__/enhance.js" defer></script>"#.to_string(),
-    };
-
-    let injected = if let Some(pos) = html.rfind("</head>") {
-        let mut s = String::with_capacity(html.len() + tag.len());
-        s.push_str(&html[..pos]);
-        s.push_str(&tag);
-        s.push_str(&html[pos..]);
-        s
-    } else if let Some(pos) = html.rfind("</body>") {
-        let mut s = String::with_capacity(html.len() + tag.len());
-        s.push_str(&html[..pos]);
-        s.push_str(&tag);
-        s.push_str(&html[pos..]);
-        s
-    } else {
+    let nonce = csp_nonce.as_ref().map(|n| format!(r#" nonce="{n}""#)).unwrap_or_default();
+    let Some(end) = html.rfind("</head>").or_else(|| html.rfind("</body>")) else {
         return Response::from_parts(parts, full_body(bytes));
     };
+    let first = html[..end].find("<script").unwrap_or(end);
+    let mut injected = String::with_capacity(html.len() + 256);
+    injected.push_str(&html[..first]);
+    injected.push_str(&format!(r#"<script{nonce} src="/__figcn__/injection.js"></script>"#));
+    injected.push_str(&html[first..end]);
+    if enhance {
+        injected.push_str(&format!(r#"<script{nonce} src="/__figcn__/enhance.js" defer></script>"#));
+    }
+    injected.push_str(&html[end..]);
 
     // 确保所有 CSP 策略允许同源脚本与内联样式
     let csp_values: Vec<String> = parts
@@ -759,7 +759,7 @@ async fn maybe_inject_enhance_script(resp: BoxResp, path: &str) -> BoxResp {
         .filter_map(|v| v.to_str().ok())
         .map(ensure_csp_allows_self)
         .collect();
-    if !csp_values.is_empty() {
+    if enhance && !csp_values.is_empty() {
         parts.headers.remove("content-security-policy");
         for v in csp_values {
             if let Ok(hv) = hyper::header::HeaderValue::from_str(&v) {
@@ -799,7 +799,7 @@ fn extract_csp_nonce(headers: &hyper::HeaderMap) -> Option<String> {
 
 fn extract_html_script_nonce(html: &str) -> Option<String> {
     let idx = html.find("<script ")?;
-    let slice = &html[idx..html.len().min(idx + 500)];
+    let slice = html[idx..].split_once('>')?.0;
     let n_idx = slice.find("nonce=\"")?;
     let rest = &slice[n_idx + "nonce=\"".len()..];
     let end = rest.find('"')?;
@@ -985,6 +985,23 @@ mod tests {
     use super::*;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpStream;
+
+    #[tokio::test]
+    async fn injects_translation_before_app_even_without_enhancements() {
+        for enabled in [false, true] {
+            let response = Response::builder()
+                .header("content-type", "text/html")
+                .body(full_body(Bytes::from_static(
+                    br#"<head><script nonce="abc" src="/app.js"></script></head>"#,
+                )))
+                .unwrap();
+            let output = maybe_inject_enhance_script(response, "/design/test", enabled).await;
+            let bytes = output.into_body().collect().await.unwrap().to_bytes();
+            let html = std::str::from_utf8(&bytes).unwrap();
+            assert!(html.starts_with(r#"<head><script nonce="abc" src="/__figcn__/injection.js"></script>"#));
+            assert_eq!(html.contains("/__figcn__/enhance.js"), enabled);
+        }
+    }
 
     #[tokio::test]
     async fn forwards_http_websocket_upgrade_bidirectionally() {

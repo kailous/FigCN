@@ -62,3 +62,18 @@ try{
   await assert.rejects(verifyPublication(2),/not exposed/);
 }finally{globalThis.fetch=original}
 console.log('PASS publication authentication, official source and revision floor');
+
+const {readFileSync}=await import('node:fs');
+const injection=readFileSync(new URL('../../data/injection.json',import.meta.url),'utf8');
+manifest.version=3;
+manifest.dictionaries['plugins.json']=stored.manifest.dictionaries['plugins.json'];
+files['injection.json']=injection;
+manifest.dictionaries['injection.json']={sha256:sha(injection)};
+const upgraded=await loadRelease(changed,read);
+assert.equal(verify(upgraded).injection.dictionary.relative_time_locales.en,'zh-CN');
+assert.throws(()=>verify({...upgraded,injection:'{}'}),/checksum/);
+manifest.version++;
+files['injection.json']='{}';
+manifest.dictionaries['injection.json'].sha256=sha('{}');
+await assert.rejects(loadRelease(upgraded,read),/Invalid injection/);
+console.log('PASS injection manifest migration, checksum, schema');

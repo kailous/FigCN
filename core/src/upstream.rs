@@ -56,6 +56,7 @@ impl UpstreamMode {
         let host = url
             .host_str()
             .context("上游代理缺少主机名")?
+            .trim_matches(['[', ']'])
             .to_string();
         let default_port = match scheme.as_str() {
             "http" => 80,
@@ -172,7 +173,7 @@ impl UpstreamMode {
                 let n = stream.read(&mut buf).await?;
                 let resp = String::from_utf8_lossy(&buf[..n]);
                 let first_line = resp.lines().next().unwrap_or("");
-                if !first_line.contains(" 200") {
+                if !first_line.starts_with("HTTP/1.") || first_line.split_whitespace().nth(1) != Some("200") {
                     bail!("HTTP 上游 CONNECT 握手失败: {}", first_line);
                 }
                 Ok(stream)
@@ -227,7 +228,7 @@ impl UpstreamMode {
 
                 let mut head = [0u8; 4];
                 stream.read_exact(&mut head).await?;
-                if head[1] != 0x00 {
+                if head[0] != 5 || head[1] != 0x00 || head[2] != 0 {
                     bail!("SOCKS5 CONNECT 失败，状态码: {}", head[1]);
                 }
                 match head[3] {
@@ -245,7 +246,7 @@ impl UpstreamMode {
                         let mut skip = [0u8; 18];
                         stream.read_exact(&mut skip).await?;
                     }
-                    _ => {}
+                    _ => bail!("SOCKS5 地址类型异常"),
                 }
                 Ok(stream)
             }
@@ -273,228 +274,8 @@ impl UpstreamMode {
     }
 }
 
-pub async fn detect_upstream(self_host: &str, self_port: u16) -> DetectResult {
-    let mut skipped_self = false;
-
-    // 1. 先检查系统代理（macOS scutil / Windows 注册表）
-    #[cfg(target_os = "macos")]
-    {
-        if let Ok(Some(candidate)) = read_macos_system_proxy().await {
-            if let Ok(url) = Url::parse(&candidate) {
-                let h = url.host_str().unwrap_or("");
-                let p = url.port().unwrap_or(80);
-                if is_same_endpoint(h, p, self_host, self_port) {
-                    skipped_self = true;
-                } else {
-                    return DetectResult {
-                        upstream: candidate,
-                        source: "system".to_string(),
-                        client_name: None,
-                        skipped_self,
-                        error: None,
-                    };
-                }
-            }
-        }
-    }
-
-    #[cfg(target_os = "windows")]
-    {
-        if let Ok(Some(candidate)) = read_windows_system_proxy().await {
-            if let Ok(url) = Url::parse(&candidate) {
-                let h = url.host_str().unwrap_or("");
-                let p = url.port().unwrap_or(80);
-                if is_same_endpoint(h, p, self_host, self_port) {
-                    skipped_self = true;
-                } else {
-                    return DetectResult {
-                        upstream: candidate,
-                        source: "system".to_string(),
-                        client_name: None,
-                        skipped_self,
-                        error: None,
-                    };
-                }
-            }
-        }
-    }
-
-    // 2. 并发探测常见本地代理端口与工具名称（自动跳过自身监听端口）
-    let candidates: &[(&str, &str, u16)] = &[
-        ("Clash Verge Rev", "127.0.0.1", 7897),
-        ("Clash", "127.0.0.1", 7890),
-        ("Clash 混合", "127.0.0.1", 7891),
-        ("Surge", "127.0.0.1", 6152),
-        ("Quantumult X", "127.0.0.1", 7893),
-        ("Shadowsocks", "127.0.0.1", 1087),
-        ("V2RayN/V2RayU", "127.0.0.1", 10809),
-        ("HTTP 代理", "127.0.0.1", 8889),
-        ("SOCKS/HTTP 代理", "127.0.0.1", 1080),
-        ("本地代理", "127.0.0.1", 8001),
-    ];
-
-    let mut handles = Vec::new();
-    for &(name, h, p) in candidates {
-        if is_same_endpoint(h, p, self_host, self_port) {
-            skipped_self = true;
-            continue;
-        }
-        handles.push(tokio::spawn(async move {
-            let ok = probe_http_proxy(h, p).await;
-            if ok {
-                Some((name.to_string(), format!("http://{h}:{p}")))
-            } else {
-                None
-            }
-        }));
-    }
-
-    for h in handles {
-        if let Ok(Some((name, found))) = h.await {
-            return DetectResult {
-                upstream: found,
-                source: "probe".to_string(),
-                client_name: Some(name),
-                skipped_self,
-                error: None,
-            };
-        }
-    }
-
-    DetectResult {
-        upstream: String::new(),
-        source: "none".to_string(),
-        client_name: None,
-        skipped_self,
-        error: None,
-    }
-}
-
-async fn probe_http_proxy(host: &str, port: u16) -> bool {
-    let addr: SocketAddr = match format!("{host}:{port}").parse() {
-        Ok(a) => a,
-        Err(_) => return false,
-    };
-    let fut = async {
-        let mut stream = TcpStream::connect(addr).await.ok()?;
-        stream
-            .write_all(b"CONNECT www.figma.com:443 HTTP/1.1\r\nHost: www.figma.com:443\r\n\r\n")
-            .await
-            .ok()?;
-        let mut buf = [0u8; 256];
-        let n = stream.read(&mut buf).await.ok()?;
-        let text = String::from_utf8_lossy(&buf[..n]);
-        Some(text.starts_with("HTTP/1.") && text.contains(" 200"))
-    };
-    tokio::time::timeout(Duration::from_millis(1000), fut)
-        .await
-        .ok()
-        .flatten()
-        .unwrap_or(false)
-}
-
-#[cfg(target_os = "macos")]
-async fn read_macos_system_proxy() -> Result<Option<String>> {
-    let output = tokio::process::Command::new("scutil")
-        .arg("--proxy")
-        .output()
-        .await?;
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let mut http_on = false;
-    let mut http_host = String::new();
-    let mut http_port: Option<u16> = None;
-    let mut https_on = false;
-    let mut https_host = String::new();
-    let mut https_port: Option<u16> = None;
-
-    for line in stdout.lines() {
-        let parts: Vec<&str> = line.splitn(2, ':').collect();
-        if parts.len() != 2 {
-            continue;
-        }
-        let k = parts[0].trim();
-        let v = parts[1].trim();
-        match k {
-            "HTTPEnable" => http_on = v == "1",
-            "HTTPProxy" => http_host = v.to_string(),
-            "HTTPPort" => http_port = v.parse().ok(),
-            "HTTPSEnable" => https_on = v == "1",
-            "HTTPSProxy" => https_host = v.to_string(),
-            "HTTPSPort" => https_port = v.parse().ok(),
-            _ => {}
-        }
-    }
-
-    if https_on && !https_host.is_empty() {
-        if let Some(p) = https_port {
-            return Ok(Some(format!("http://{}:{}", https_host, p)));
-        }
-    }
-    if http_on && !http_host.is_empty() {
-        if let Some(p) = http_port {
-            return Ok(Some(format!("http://{}:{}", http_host, p)));
-        }
-    }
-    Ok(None)
-}
-
-#[cfg(target_os = "windows")]
-async fn read_windows_system_proxy() -> Result<Option<String>> {
-    let output = tokio::process::Command::new("reg")
-        .args([
-            "query",
-            r"HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings",
-        ])
-        .output()
-        .await?;
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let mut proxy_enable = false;
-    let mut proxy_server = String::new();
-
-    for line in stdout.lines() {
-        let trimmed = line.trim();
-        let lower = trimmed.to_ascii_lowercase();
-        if lower.starts_with("proxyenable") {
-            if let Some(val) = trimmed.split_whitespace().last() {
-                proxy_enable = val.eq_ignore_ascii_case("0x1") || val == "1";
-            }
-        } else if lower.starts_with("proxyserver") {
-            if let Some(val) = trimmed.split_whitespace().last() {
-                proxy_server = val.to_string();
-            }
-        }
-    }
-
-    if !proxy_enable || proxy_server.is_empty() {
-        return Ok(None);
-    }
-
-    let mut fallback = None;
-    let mut http_val = None;
-    let mut https_val = None;
-    for seg in proxy_server.split(';').map(str::trim).filter(|s| !s.is_empty()) {
-        if let Some((k, v)) = seg.split_once('=') {
-            let kl = k.trim().to_ascii_lowercase();
-            let vr = v.trim().to_string();
-            if kl == "https" {
-                https_val = Some(vr);
-            } else if kl == "http" {
-                http_val = Some(vr);
-            }
-        } else if fallback.is_none() {
-            fallback = Some(seg.to_string());
-        }
-    }
-
-    let picked = https_val.or(http_val).or(fallback);
-    Ok(picked.map(|p| {
-        if p.contains("://") {
-            p
-        } else {
-            format!("http://{p}")
-        }
-    }))
-}
+mod detection;
+pub use detection::detect_upstream;
 
 fn base64_encode(input: &[u8]) -> String {
     const TABLE: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

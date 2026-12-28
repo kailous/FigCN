@@ -38,7 +38,41 @@ struct MenuBarView: View {
             Divider()
                 .opacity(0.45)
 
-            upstreamQuickToggle
+            VStack(spacing: 2) {
+                upstreamQuickToggle
+                HStack(spacing: 10) {
+                    Image(systemName: "shield.checkered")
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(state.config.proxyGuardEnabled ? Color.accentColor : .secondary)
+                        .frame(width: 18)
+                    VStack(alignment: .leading, spacing: 1.5) {
+                        Text("代理守护").font(.system(size: 12.5, weight: .medium))
+                        Text(state.guardPaused ? "已暂停，重启汉化服务后恢复" : "系统代理被改写时自动重新接管")
+                            .font(.system(size: 10.5)).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 6)
+                    Toggle("代理守护", isOn: $state.config.proxyGuardEnabled)
+                        .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                        .disabled(state.phase == .running || state.phase.isBusy)
+                        .onChange(of: state.config.proxyGuardEnabled) { _ in state.saveConfig() }
+                }
+                .padding(.horizontal, 10)
+                .padding(.top, 5)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("请勿在其他工具中反复点击「接管系统代理」")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.secondary)
+                    if state.config.proxyGuardEnabled {
+                        ProxyPortHelp()
+                    }
+                }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 38)
+                    .padding(.trailing, 10)
+                    .padding(.bottom, 5)
+            }
 
             Divider()
                 .opacity(0.45)
@@ -177,7 +211,7 @@ struct MenuBarView: View {
     // MARK: - 快捷串联代理开关（兼容 Surge 增强模式 / Clash TUN 等不写系统代理的场景）
 
     private var upstreamQuickToggle: some View {
-        let locked = state.phase == .running || state.phase.isBusy
+        let locked = state.phase == .running || state.phase.isBusy || state.isDetectingUpstream
         return HStack(spacing: 10) {
             Image(systemName: "network")
                 .font(.system(size: 13.5, weight: .medium))
@@ -188,7 +222,7 @@ struct MenuBarView: View {
                 Text("串联本地代理工具")
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(.primary)
-                Text(upstreamQuickSubtitle)
+                Text(state.upstreamSubtitle)
                     .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -210,18 +244,6 @@ struct MenuBarView: View {
         .padding(.vertical, 5)
     }
 
-    private var upstreamQuickSubtitle: String {
-        if state.isDetectingUpstream { return "正在自动扫描本地代理端口…" }
-        if state.config.upstreamEnabled {
-            let trimmed = state.config.upstream.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty {
-                return trimmed.replacingOccurrences(of: "http://", with: "")
-            }
-            return "未检测到端口，可在设置中手动填写"
-        }
-        return "使用 Clash / Surge 时请开启"
-    }
-
     // MARK: - 主操作行（极简原生菜单项）
 
     private var actionRows: some View {
@@ -229,7 +251,7 @@ struct MenuBarView: View {
             MenuActionRow(
                 icon: state.phase == .running ? "stop.circle" : "play.circle",
                 title: state.phase == .running ? "停止汉化服务" : (state.phase.isBusy ? state.phase.label : "开启汉化服务"),
-                disabled: state.phase.isBusy
+                disabled: state.phase.isBusy || state.isDetectingUpstream
             ) {
                 if state.phase == .running {
                     state.stopProxy()
@@ -407,5 +429,18 @@ private struct MenuActionRow: View {
         .buttonStyle(.plain)
         .disabled(disabled)
         .onHover { hovered = $0 }
+    }
+}
+
+struct ProxyPortHelp: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Text("网页打不开？请查看代理工具的端口号，再到 FigCN 设置中核对「上游代理」的端口号。两边应一致，也可以点「重新侦测」自动匹配。")
+            .font(.system(size: 11))
+            .foregroundStyle(scheme == .dark
+                ? Color(red: 1, green: 0.84, blue: 0.51)
+                : Color(red: 0.51, green: 0.33, blue: 0.02))
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

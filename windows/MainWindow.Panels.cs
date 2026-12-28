@@ -89,8 +89,8 @@ public partial class MainWindow
         LangStep.Fill = proxy && _trusted && !_warningAt.HasValue ? green : Brushes.Gray;
         McpStep.Fill = _online ? green : Brushes.Gray;
         Endpoint.Text = $"{_config.ListenHost}:{_config.Port}  ·  " + (_config.FastDirectEnabled ? "智能加速" : "标准连接");
-        QuickHint.Text = !_config.UpstreamEnabled ? "使用系统默认网络" :
-            string.IsNullOrWhiteSpace(_config.Upstream) ? "请在设置中填写代理地址" : "已启用上游代理";
+        QuickHint.Text = !_config.UpstreamEnabled ? "使用 Clash / Surge 时请开启" :
+            _upstreamHint ?? UpstreamLabel(null);
         CertState.Text = !_trusted ? "尚未信任本地根证书" : "本地根证书已信任";
         CertMessage.Text = _warningAt.HasValue ? "证书被拒绝，请重新安装并重启 Figma" : "根证书尚未受信任";
         CertBanner.Visibility = !_trusted || _warningAt.HasValue ? Visibility.Visible : Visibility.Collapsed;

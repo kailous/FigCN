@@ -116,16 +116,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func openSettingsWindow(initialTab: SettingsTab = .general) {
         popover.performClose(nil)
 
+        state.settingsTab = initialTab
         if let win = settingsWindow {
-            if let host = win.contentViewController as? NSHostingController<SettingsView> {
-                host.rootView = SettingsView(state: state, initialTab: initialTab)
-            }
+            if win.isMiniaturized { win.deminiaturize(nil) }
             NSApp.activate(ignoringOtherApps: true)
             win.makeKeyAndOrderFront(nil)
             return
         }
 
-        let host = NSHostingController(rootView: SettingsView(state: state, initialTab: initialTab))
+        let host = NSHostingController(rootView: SettingsView(state: state))
         let win = NSWindow(contentViewController: host)
         win.title = "FigCN 设置"
         win.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]

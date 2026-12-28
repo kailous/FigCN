@@ -68,8 +68,14 @@ enum Commands {
         self_host: String,
         #[arg(long, default_value_t = 8080)]
         self_port: u16,
+        /// 仅验证手动填写的地址，不替换为其他候选
+        #[arg(long, conflicts_with = "previous")]
+        verify: Option<String>,
+        /// 上次自动发现的地址，作为本次侦测的后备
+        #[arg(long)]
+        previous: Option<String>,
     },
-    /// 更新语言包、增强规则、字体和插件词典
+    /// 更新语言包、增强规则、字体词典、插件词典和注入字典
     UpdateCache {
         #[arg(long)]
         upstream: Option<String>,
@@ -238,8 +244,10 @@ async fn main() -> Result<()> {
         Commands::DetectUpstream {
             self_host,
             self_port,
+            verify,
+            previous,
         } => {
-            let res = upstream::detect_upstream(&self_host, self_port).await;
+            let res = upstream::detect_upstream(&self_host, self_port, verify, previous).await;
             println!("{}", serde_json::to_string(&res)?);
         }
         Commands::UpdateCache {
@@ -268,8 +276,8 @@ async fn main() -> Result<()> {
                 )?;
                 // If the rules endpoint fails, still try the cached dictionary paths.
                 let rules = enh.update_remote_rules().await.map(|_| ());
-                let (fonts, plugins) = enh.refresh_dictionaries(true, true).await;
-                Ok::<_, anyhow::Error>([("增强规则", rules), ("字体词典", fonts), ("插件词典", plugins)])
+                let (fonts, plugins, injection) = enh.refresh_dictionaries(true, true).await;
+                Ok::<_, anyhow::Error>([("增强规则", rules), ("字体词典", fonts), ("插件词典", plugins), ("注入字典", injection)])
             };
             let (lang, other) = tokio::join!(language, dictionaries);
             let mut results = vec![("语言包", lang)];
