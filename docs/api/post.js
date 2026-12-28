@@ -202,6 +202,7 @@ function renderNotFound() {
     <p style="color: var(--muted); margin-bottom: 28px;">该主题可能已被作者或管理员移除，你可以返回社区浏览其他讨论。</p>
     <a class="btn btn-white" href="/community.html">返回 FigCN 社区论坛</a>
   </main>
+  <script src="/lightbox.js?v=1" defer></script>
 </body>
 </html>`;
 }
@@ -596,6 +597,7 @@ export default async function handler(req, res) {
       <a href="https://github.com/kailous/FigCN" target="_blank" rel="noopener noreferrer">GitHub</a>
     </span>
   </footer>
+  <script src="/lightbox.js?v=1" defer></script>
 </body>
 </html>`;
 

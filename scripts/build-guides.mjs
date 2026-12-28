@@ -56,7 +56,7 @@ fs.writeFileSync(name,`<!doctype html>
 <meta property="og:title" content="${title}"><meta property="og:description" content="${desc}">
 <meta property="og:url" content="${url}"><meta property="og:image" content="${site+image}">
 <script type="application/ld+json">${JSON.stringify(schema)}</script>
-<link rel="stylesheet" href="guides.css"><script defer src="guide-track.js"></script></head>
+<link rel="stylesheet" href="guides.css"><script defer src="guide-track.js"></script><script defer src="lightbox.js?v=1"></script></head>
 <body><nav><a href="./"><img src="icon.svg" width="32" alt="">FigCN</a><a href="guides.html">功能指南</a><a href="community.html">社区</a><a href="./#macDownloadBtn">下载</a></nav>
 <main><h1>${title}</h1><p class="intro">${desc}</p>
 ${body}
