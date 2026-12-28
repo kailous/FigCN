@@ -74,7 +74,7 @@
         "description": "FigCN 是免费开源的 Figma 中文增强助手。用中文搜字体和插件，把常用工具固定在画布旁，再通过本地 MCP 接入熟悉的 AI 助手。支持智能加速，无需修改官方安装包。",
         "url": "https://figcn.rainforest.org.cn/",
         "downloadUrl": "https://github.com/kailous/FigCN/releases/latest",
-        "softwareVersion": "4.1.7",
+        "softwareVersion": "4.1.8",
         "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "macOS 13 及以上（Apple Silicon）或 Windows 10/11 x64",
         "inLanguage": "zh-CN",
@@ -136,7 +136,7 @@
             "name": "会和我电脑上正在用的代理工具冲突吗？",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "不会。在 FigCN 里勾选「使用上游代理」并点「侦测」，它会自动配合你现有的代理工具一起工作，只处理 Figma 的中文界面，不影响任何其他网站。"
+              "text": "开启「串联本地代理工具」后，FigCN 会自动侦测并验证上游代理。如果网页打不开，请核对两个工具的代理端口，或在 FigCN 设置里点击「重新侦测」。"
             }
           },
           {
@@ -201,8 +201,8 @@
           在熟悉的 Figma 里，用中文找字体、搜插件，把常用工具留在手边。接入 WorkBuddy、DeepSeek Harness 等 AI 助手，FigCN 不限 MCP 调用次数。
         </p>
         <div class="cta-group">
-          <a class="btn btn-white" id="macDownloadBtn" href="https://github.com/kailous/FigCN/releases/download/v4.1.7/FigCN-mac-arm64.zip" download>下载 macOS 版 <span class="btn-ver" data-ver-badge>v4.1.7</span></a>
-          <a class="btn" id="winDownloadBtn" href="https://github.com/kailous/FigCN/releases/download/v4.1.7/FigCN-win-x64.zip" download>下载 Windows 版 <span class="btn-ver" data-ver-badge>v4.1.7</span></a>
+          <a class="btn btn-white" id="macDownloadBtn" href="https://github.com/kailous/FigCN/releases/download/v4.1.8/FigCN-mac-arm64.zip" download>下载 macOS 版 <span class="btn-ver" data-ver-badge>v4.1.8</span></a>
+          <a class="btn" id="winDownloadBtn" href="https://github.com/kailous/FigCN/releases/download/v4.1.8/FigCN-win-x64.zip" download>下载 Windows 版 <span class="btn-ver" data-ver-badge>v4.1.8</span></a>
           <a class="btn btn-ghost" href="#usage">三步上手 →</a>
         </div>
         <div class="build-status-card" id="buildStatusCard" role="status" aria-live="polite" hidden>
@@ -404,7 +404,7 @@
                     <span class="pop-v4-check" id="mockHeroIcon" aria-hidden="true">✓</span>
                     <strong id="mockStatusText">运行中 · 已就绪</strong>
                   </div>
-                  <span class="pop-v4-ver">v4.1.7</span>
+                  <span class="pop-v4-ver">v4.1.8</span>
                 </div>
                 <div class="pop-v4-hero-sub" id="mockHeroSub">127.0.0.1:8080 · 智能加速 · MCP 已连 Figma</div>
                 <div class="pop-v4-steps" id="mockSteps">
@@ -555,7 +555,7 @@
         <div class="step-col">
           <div class="step-index">02</div>
           <h3>开启汉化助手</h3>
-          <p>若开着常用代理工具，勾选「使用上游代理」并点「侦测」，随后点击启动。</p>
+          <p>如需使用本地代理，开启「串联本地代理工具」，等待侦测完成后再启动汉化。</p>
         </div>
         <div class="step-col">
           <div class="step-index">03</div>
@@ -608,7 +608,7 @@
         </details>
         <details>
           <summary>会和我电脑上正在用的代理工具冲突吗？</summary>
-          <p>不会。在 FigCN 里勾选「使用上游代理」并点「侦测」，它会自动配合你现有的代理工具一起工作，只处理 Figma 的中文界面，不影响任何其他网站。</p>
+          <p>开启「串联本地代理工具」后，FigCN 会自动侦测并验证上游代理。如果网页打不开，请核对两个工具的代理端口，或在 FigCN 设置里点击「重新侦测」。</p>
         </details>
         <details>
           <summary>FigCN 会修改安装包吗？AI 能看到哪些内容？</summary>
@@ -669,14 +669,14 @@
       </p>
       <div class="modal-actions">
         <a class="modal-btn modal-btn-ghost" href="./community.html?cat=bug">去反馈问题</a>
-        <a class="modal-btn modal-btn-primary" id="winModalConfirm" href="https://github.com/kailous/FigCN/releases/download/v4.1.7/FigCN-win-x64.zip" download>了解并继续下载 <span class="btn-ver" data-ver-badge>v4.1.7</span></a>
+        <a class="modal-btn modal-btn-primary" id="winModalConfirm" href="https://github.com/kailous/FigCN/releases/download/v4.1.8/FigCN-win-x64.zip" download>了解并继续下载 <span class="btn-ver" data-ver-badge>v4.1.8</span></a>
       </div>
     </div>
   </div>
 
   <div class="star-toast" id="starToast" role="status" aria-live="polite" hidden>
     <div class="star-toast-body">
-      <div class="star-toast-title">已开始下载 FigCN v4.1.7</div>
+      <div class="star-toast-title">已开始下载 FigCN v4.1.8</div>
       <div class="star-toast-desc">开源免费，觉得好用欢迎去 GitHub 点颗 Star 支持</div>
     </div>
     <a class="star-toast-cta" href="https://github.com/kailous/FigCN" target="_blank" rel="noopener noreferrer" id="starToastCta">

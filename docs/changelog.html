@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigCN 更新日志 — v4.1.7 资源更新通知、词典同步与插件卡片修复</title>
-  <meta name="description" content="资源更新后可收到系统通知。字体和插件词典约每分钟检查一次，编辑页自动刷新。修复部分插件卡片简介漏译，下载失败后会自动重试。升级后请重新加载一次 Figma 页面。" />
+  <title>FigCN 更新日志 — v4.1.8 代理守护、上游侦测与评论时间汉化</title>
+  <meta name="description" content="新增可选的代理守护，改进上游代理自动侦测和连接验证。评论相对时间支持中文。修复 macOS 的 AI MCP 快捷跳转。旧版代理地址会保留，切换工具时可在设置中点击「重新侦测」。升级后请重新加载 Figma。" />
   <meta name="keywords" content="FigCN 更新日志,常用插件侧边栏,FigCN MCP,FigCN 下载,Figma 汉化最新版本,Figma 智能加速,Figma 中文搜插件,Figma UI3" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
@@ -24,8 +24,8 @@
   <meta property="og:site_name" content="FigCN" />
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/changelog.html" />
-  <meta property="og:title" content="FigCN 更新日志 — v4.1.7 资源更新通知、词典同步与插件卡片修复" />
-  <meta property="og:description" content="资源更新后可收到系统通知。字体和插件词典约每分钟检查一次，编辑页自动刷新。修复部分插件卡片简介漏译，下载失败后会自动重试。升级后请重新加载一次 Figma 页面。" />
+  <meta property="og:title" content="FigCN 更新日志 — v4.1.8 代理守护、上游侦测与评论时间汉化" />
+  <meta property="og:description" content="新增可选的代理守护，改进上游代理自动侦测和连接验证。评论相对时间支持中文。修复 macOS 的 AI MCP 快捷跳转。旧版代理地址会保留，切换工具时可在设置中点击「重新侦测」。升级后请重新加载 Figma。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
   <link rel="stylesheet" href="./style.css" />
@@ -224,11 +224,32 @@
       </div>
 
       <div class="release-list">
-        <article class="release-card latest" id="v4.1.7">
+        <article class="release-card latest" id="v4.1.8">
+          <div class="release-head">
+            <div class="release-ver">
+              <h2>v4.1.8</h2>
+              <span class="badge-latest">最新版</span>
+            </div>
+            <time class="release-date" datetime="2026-12-28">2026-12-28</time>
+          </div>
+          <ul>
+            <li>新增可选的「代理守护」，默认关闭。系统代理被改写时自动重新接管，每分钟最多 3 次。接管失败或超限后暂停，重启汉化服务可恢复。</li>
+            <li>开启「串联本地代理工具」时自动侦测 HTTP 和 SOCKS5 代理，启动服务前再次验证。主面板显示识别出的工具和端口。关闭串联时不再自动开启。</li>
+            <li>汉化评论中的相对时间，例如「3小时前」「3天前」。新增可独立更新的注入字典。</li>
+            <li>修复 macOS 主面板的 AI MCP 快捷入口有时打开其他设置页的问题。</li>
+            <li>升级后重新打开 Figma，网页版刷新页面即可。切换代理工具时，可在设置中点击「重新侦测」。</li>
+          </ul>
+          <div class="release-links">
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.1.8/FigCN-mac-arm64.zip" download>下载 macOS 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.1.8/FigCN-win-x64.zip" download>下载 Windows 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/tag/v4.1.8" target="_blank" rel="noopener noreferrer">查看 Release 说明 →</a>
+          </div>
+        </article>
+
+        <article class="release-card" id="v4.1.7">
           <div class="release-head">
             <div class="release-ver">
               <h2>v4.1.7</h2>
-              <span class="badge-latest">最新版</span>
             </div>
             <time class="release-date" datetime="2026-12-27">2026-12-27</time>
           </div>

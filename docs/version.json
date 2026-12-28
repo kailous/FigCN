@@ -1,8 +1,8 @@
 {
-  "version": "4.1.7",
+  "version": "4.1.8",
   "download_url": "https://figcn.rainforest.org.cn/",
-  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.1.7",
-  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.7/FigCN-mac-arm64.zip",
-  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.7/FigCN-win-x64.zip",
-  "notes": "资源更新后可收到系统通知。字体和插件词典约每分钟检查一次，编辑页自动刷新。修复部分插件卡片简介漏译，下载失败后会自动重试。升级后请重新加载一次 Figma 页面。"
+  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.1.8",
+  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.8/FigCN-mac-arm64.zip",
+  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.8/FigCN-win-x64.zip",
+  "notes": "新增可选的代理守护，改进上游代理自动侦测和连接验证。评论相对时间支持中文。修复 macOS 的 AI MCP 快捷跳转。旧版代理地址会保留，切换工具时可在设置中点击「重新侦测」。升级后请重新加载 Figma。"
 }
