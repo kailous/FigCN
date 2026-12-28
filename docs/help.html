@@ -66,7 +66,7 @@
         "description": "新版原生 FigCN（Figma 汉化代理助手）的功能说明、macOS/Windows 安装步骤、上游代理配置与常见问题排查。",
         "url": "https://figcn.rainforest.org.cn/help.html",
         "inLanguage": "zh-CN",
-        "dateModified": "2026-12-25",
+        "dateModified": "2026-12-28",
         "author": {
           "@type": "Person",
           "name": "kailous",
@@ -300,6 +300,66 @@
       margin: 16px 0;
     }
 
+    .doc-figure {
+      margin: 20px 0 24px;
+      padding: 10px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.025);
+    }
+
+    .doc-figure a {
+      display: block;
+      overflow: hidden;
+      border-radius: 10px;
+    }
+
+    .doc-figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 10px;
+      transition: transform 0.22s ease;
+    }
+
+    .doc-figure a:hover img {
+      transform: scale(1.01);
+    }
+
+    .doc-figure figcaption {
+      margin-top: 10px;
+      padding: 0 4px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    .doc-figure-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin: 20px 0 24px;
+    }
+
+    .doc-figure-grid .doc-figure {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .doc-figure-grid .doc-figure a {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      background: #0d0f14;
+    }
+
+    @media (max-width: 720px) {
+      .doc-figure-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
     .doc-cta {
       margin-top: 48px;
       padding: 26px;
@@ -448,12 +508,34 @@
             </li>
           </ol>
 
+          <div class="doc-figure-grid">
+            <figure class="doc-figure">
+              <a href="./images/guide/macos-damaged-dialog.webp" target="_blank" rel="noopener">
+                <img src="./images/guide/macos-damaged-dialog.webp" alt="macOS 首次打开未公证应用提示已损坏弹窗" loading="lazy" />
+              </a>
+              <figcaption>macOS 首次打开若弹出「已损坏」提示，按右侧步骤在终端执行 <code>xattr</code> 命令即可 5 秒放行。</figcaption>
+            </figure>
+            <figure class="doc-figure">
+              <a href="./images/guide/figcn-panel-ready.webp" target="_blank" rel="noopener">
+                <img src="./images/guide/figcn-panel-ready.webp" alt="FigCN 一键安装本地根证书与菜单栏四项绿灯就绪状态" loading="lazy" />
+              </a>
+              <figcaption>首次点「一键安装」信任本地根证书，启动后顶部菜单栏四项全绿「运行中 · 已就绪」。</figcaption>
+            </figure>
+          </div>
+
           <h3>Windows 安装步骤</h3>
           <ol>
             <li>下载并解压 Windows 版压缩包 <code>FigCN-win-x64.zip</code>，运行 <code>FigCN.exe</code>。</li>
             <li>首次使用点击 <strong>安装证书</strong>，程序会通过系统 <code>X509Store</code> 将 <code>figcn-ca.cer</code> 导入当前用户的「受信任的根证书颁发机构」（通常无需 UAC 提权）。</li>
             <li>如有使用其他代理工具，勾选 <strong>使用上游代理</strong> 并点击 <strong>侦测</strong>，随后点击 <strong>启动汉化代理</strong>。</li>
           </ol>
+
+          <figure class="doc-figure">
+            <a href="./images/guide/win-troubleshoot.webp" target="_blank" rel="noopener">
+              <img src="./images/guide/win-troubleshoot.webp" alt="Windows 10/11 使用 FigCN 汉化安装与 4 步排查流程" loading="lazy" />
+            </a>
+            <figcaption>Windows 首次配置与排错要点：安装证书、从任务栏托盘彻底退出 Figma、清理缓存与上游代理串联。</figcaption>
+          </figure>
         </section>
 
         <section id="controls" class="doc-section">
@@ -473,6 +555,28 @@
             <li><strong>被其他工具接管提示（macOS）</strong>：运行期间若检测到 Clash/Surge 等工具改写了系统代理，状态栏会提示「系统代理已被其他工具接管」，点击 <strong>重新接管</strong> 即可一键切回。</li>
           </ul>
 
+          <figure class="doc-figure">
+            <a href="./images/guide/mg-upstream-chain.webp" target="_blank" rel="noopener">
+              <img src="./images/guide/mg-upstream-chain.webp" alt="FigCN 上游代理排队串联原理图解" loading="lazy" />
+            </a>
+            <figcaption>上游代理串联原理：系统代理第一站选 FigCN 处理汉化，FigCN 再把网络请求转发给原有代理工具的本地端口。</figcaption>
+          </figure>
+
+          <div class="doc-figure-grid">
+            <figure class="doc-figure">
+              <a href="./images/guide/mg-upstream-toggle.webp" target="_blank" rel="noopener">
+                <img src="./images/guide/mg-upstream-toggle.webp" alt="什么情况开启或关闭使用上游代理对照图" loading="lazy" />
+              </a>
+              <figcaption>开关判断标准：有本地 HTTP/SOCKS 端口的工具时开启；纯直连或仅开无端口 TUN 时保持关闭。</figcaption>
+            </figure>
+            <figure class="doc-figure">
+              <a href="./images/guide/mg-upstream-pitfalls.webp" target="_blank" rel="noopener">
+                <img src="./images/guide/mg-upstream-pitfalls.webp" alt="上游代理配置 4 条防踩坑注意事项" loading="lazy" />
+              </a>
+              <figcaption>配置一次长期稳用：关掉原工具自动接管、勿填 FigCN 自身端口、改完代理彻底重启 Figma。</figcaption>
+            </figure>
+          </div>
+
           <h3>4.3 语言包缓存策略（本地优先）</h3>
           <ul>
             <li><strong>启动后台预热</strong>：代理启动后在后台异步校验并更新 <code>~/.figcn/cache/zh.json</code>（写入前执行 JSON 合法性校验），不阻塞端口启动。</li>
@@ -491,15 +595,84 @@
           <p>在「设置 → 效率增强」开启「中文搜插件」，在 Figma 的「工具」面板输入「斜切」查找 Skew。已收录的插件会同时显示中文名和英文原名，悬停时可查看中文简介。插件内部界面保持原样。</p>
           <p>没有找到？到<a class="inline-link" href="./plugins.html">插件共建页</a>提交 Figma Community 插件详情页链接，审核发布后自动同步。FigCN 4.1.7 起约每分钟检查一次插件词典，下载失败时继续使用缓存。</p>
           <p>选中文字时，上下文菜单显示文字操作；多选图层时，可直接对齐。</p>
+
+          <div class="doc-figure-grid">
+            <figure class="doc-figure">
+              <a href="./images/guide/chinese-fonts-picker.webp" target="_blank" rel="noopener">
+                <img src="./images/guide/chinese-fonts-picker.webp" alt="Figma 字体选择器中文名悬停气泡与星标收藏实拍" loading="lazy" />
+              </a>
+              <figcaption>中文字体增强：支持中文/拼音检索、悬停中文名气泡，以及星标置顶收藏高频字体。</figcaption>
+            </figure>
+            <figure class="doc-figure">
+              <a href="./images/guide/chinese-plugin-search.webp" target="_blank" rel="noopener">
+                <img src="./images/guide/chinese-plugin-search.webp" alt="Figma 工具面板插件双语名称与悬停中文简介实拍" loading="lazy" />
+              </a>
+              <figcaption>中文搜插件：已收录插件自动展示中英双语名与悬停中文简介，降低找插件门槛。</figcaption>
+            </figure>
+          </div>
+
+          <figure class="doc-figure">
+            <a href="./images/guide/context-toolbar-overview.webp" target="_blank" rel="noopener">
+              <img src="./images/guide/context-toolbar-overview.webp" alt="上下文菜单按文本、自动布局、多选图层自动切换与自定义固定实拍" loading="lazy" />
+            </a>
+            <figcaption>上下文菜单实拍：按选中图层类型（文本 / 自动布局 / 多选等）自动切换工具组，点「…」小图钉可自定义固定常用动作。</figcaption>
+          </figure>
+
           <h3>4.6 常用插件侧边栏</h3>
           <p>打开 Figma 的「工具」面板，点击插件旁的图钉。也可以点侧边栏的「＋」搜索并固定插件。右键图标可调整顺序或移除。</p>
           <p>如果没有看到侧边栏，请检查 FigCN 的「常用插件侧边栏」开关，再打开设计文件。</p>
+
+          <div class="doc-figure-grid">
+            <figure class="doc-figure">
+              <a href="./images/guide/plugin-sidebar-pin.webp" target="_blank" rel="noopener">
+                <img src="./images/guide/plugin-sidebar-pin.webp" alt="Figma 画布右侧常用插件侧边栏与加号固定管理面板" loading="lazy" />
+              </a>
+              <figcaption>点侧边栏「＋」搜索并固定常用插件到画布旁，后续随时一键启动。</figcaption>
+            </figure>
+            <figure class="doc-figure">
+              <a href="./images/guide/bridge-keep-alive.webp" target="_blank" rel="noopener">
+                <img src="./images/guide/bridge-keep-alive.webp" alt="FigCN Bridge 收起后台保活绿点与只读保护开关" loading="lazy" />
+              </a>
+              <figcaption>FigCN Bridge 收起后仍在后台保持连接（绿点标识），可随时切换「只读保护」。</figcaption>
+            </figure>
+          </div>
+
           <h3 id="ai" style="scroll-margin-top:90px">4.7 连接 AI 助手</h3>
           <p>在 FigCN 开启 MCP 服务，复制 Bridge 插件的 manifest.json 路径。在 Figma 桌面端的「插件 → 开发」中选择从清单导入插件，首次导入后在目标文件里运行 FigCN Bridge。</p>
           <p>在 AI 助手中添加 MCP 服务，粘贴 FigCN 显示的地址。默认使用 http://127.0.0.1:18456/mcp；仅支持 SSE 的客户端可使用 http://127.0.0.1:18456/sse。修改过端口时以应用显示为准。</p>
           <p>看到「已连接」后，先开启只读保护，选中一张卡片，试着问「这张卡片用了哪些颜色？」需要改稿时再关闭只读保护。</p>
           <p>收起后 Bridge 会在后台保持连接。要结束连接，请右键它的图标，选择「停止 FigCN Bridge」。其他插件点 × 仍会正常关闭。</p>
           <p>支持连接本地 MCP 服务的 Agent 都可接入，例如 WorkBuddy、DeepSeek Harness 和 Cursor。FigCN 不限制 MCP 调用次数，外部工具与模型的额度和费用由服务商决定。</p>
+
+          <div class="doc-figure-grid">
+            <figure class="doc-figure">
+              <a href="./images/guide/mcp-import-bridge.webp" target="_blank" rel="noopener">
+                <img src="./images/guide/mcp-import-bridge.webp" alt="在 Figma 桌面端通过清单导入 FigCN Bridge manifest.json" loading="lazy" />
+              </a>
+              <figcaption>步骤 1：在 Figma 桌面端导入本地 <code>~/.figcn/plugin-bridge/manifest.json</code>（仅首次需要）。</figcaption>
+            </figure>
+            <figure class="doc-figure">
+              <a href="./images/guide/mcp-client-tools.webp" target="_blank" rel="noopener">
+                <img src="./images/guide/mcp-client-tools.webp" alt="AI 客户端 WorkBuddy 接入 FigCN 本地 MCP 并启用 10 个工具" loading="lazy" />
+              </a>
+              <figcaption>步骤 2：在 AI 客户端配置本地 MCP 地址，连接后自动识别 10 项 Figma 读写工具。</figcaption>
+            </figure>
+          </div>
+
+          <div class="doc-figure-grid">
+            <figure class="doc-figure">
+              <a href="./images/guide/mcp-read-canvas.webp" target="_blank" rel="noopener">
+                <img src="./images/guide/mcp-read-canvas.webp" alt="AI 读取 Figma 当前画布结构并输出节点 ID 与色值清单" loading="lazy" />
+              </a>
+              <figcaption>只读读取示例：AI 精准读取画布节点 ID、尺寸、文字与填充色值并整理成清单。</figcaption>
+            </figure>
+            <figure class="doc-figure">
+              <a href="./images/guide/mcp-ai-draw-result.webp" target="_blank" rel="noopener">
+                <img src="./images/guide/mcp-ai-draw-result.webp" alt="AI 通过 FigCN Bridge 实时在 Figma 画布创建与排版页面" loading="lazy" />
+              </a>
+              <figcaption>写入改稿示例：关闭只读保护后，AI 可直接在当前画布创建画板、排版或批量改文案。</figcaption>
+            </figure>
+          </div>
         </section>
 
         <section id="faq" class="doc-section">
@@ -540,6 +713,12 @@
               <li>项目代码完全开源透明，可随时在 <a class="inline-link" href="https://github.com/kailous/FigCN" target="_blank" rel="noopener noreferrer">GitHub 仓库</a> 审查源码或自行编译。</li>
             </ul>
           </div>
+          <figure class="doc-figure">
+            <a href="./images/guide/mg-security-audit.webp" target="_blank" rel="noopener">
+              <img src="./images/guide/mg-security-audit.webp" alt="FigCN 单域名隔离仅处理 www.figma.com 与开源可审计安全架构图" loading="lazy" />
+            </a>
+            <figcaption>代码级单域名隔离：仅处理 <code>www.figma.com</code>，其余 HTTPS 流量全部原始加密透传；私钥永不离开本机，源码全栈开源可审计。</figcaption>
+          </figure>
         </section>
 
         <div class="doc-cta">

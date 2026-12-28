@@ -576,7 +576,7 @@ export default async function handler(req, res) {
 
     <div class="ssr-promo">
       <div>
-        <strong>还没有体验 FigCN 3.0？</strong>
+        <strong>还没有体验 FigCN？</strong>
         <p>免费开源 · 零修改官方客户端 · 原生 Figma 中文汉化与智能加速（macOS / Windows）</p>
       </div>
       <a class="btn btn-white" href="/">免费下载 FigCN →</a>

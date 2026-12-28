@@ -30,11 +30,16 @@
    - 如果你本机使用代理工具（如 Clash / Surge 等），勾选 **使用上游代理** 并点击 **侦测**。
    - 点击 **启动汉化代理**：**首次启动会弹出一次管理员密码授权**，用于安装白名单系统代理辅助工具（`/Library/Application Support/FigCN/figcn-proxy-helper`），之后启停代理和恢复网络均不再弹窗。
 
+![macOS 首次打开已损坏提示](./images/guide/macos-damaged-dialog.webp)
+![FigCN 控制面板就绪状态](./images/guide/figcn-panel-ready.webp)
+
 ### Windows
 
 1. 下载并解压 Windows 测试版压缩包，运行 `FigCN.exe`。
 2. 首次使用点击 **安装证书**，程序会通过系统 `X509Store` 将 `figcn-ca.cer` 导入当前用户的「受信任的根证书颁发机构」（通常无需 UAC 提权）。
 3. 如有需要勾选 **使用上游代理** 并点击 **侦测**，随后点击 **启动汉化代理**。
+
+![Windows 10/11 排查流程](./images/guide/win-troubleshoot.webp)
 
 ## 4. 控制面板功能说明
 
@@ -49,6 +54,10 @@
 - 支持协议：`http://`、`https://`、`socks5://`、`socks4://`（支持带账号密码的代理地址）。
 - **自动侦测**：优先读取系统代理设置，其次并发探测常见本地代理端口（`7890`、`7897`、`8889`、`1080`、`8001`），并**自动过滤自身监听端口**（含 `127.0.0.1`、`localhost`、`::1`），防止循环代理死循环。
 - **被其他工具接管提示（macOS）**：运行期间若检测到 Clash/Surge 等工具改写了系统代理，状态栏会变黄并提示「系统代理已被其他工具接管」，点击 **重新接管** 即可切回。
+
+![上游代理排队串联原理](./images/guide/mg-upstream-chain.webp)
+![什么情况开启与关闭上游代理](./images/guide/mg-upstream-toggle.webp)
+![上游代理 4 条避坑清单](./images/guide/mg-upstream-pitfalls.webp)
 
 ### 4.3 语言包缓存策略（本地优先）
 
@@ -67,11 +76,18 @@
 
 在插件搜索框输入「抠图」或「样机」，FigCN 会匹配对应的英文关键词。选中文字时，上下文菜单显示文字操作；多选图层时，可直接对齐。
 
+![中文字体增强与星标收藏](./images/guide/chinese-fonts-picker.webp)
+![插件双语名称与悬停中文简介](./images/guide/chinese-plugin-search.webp)
+![上下文菜单按图层类型智能切换与自定义固定](./images/guide/context-toolbar-overview.webp)
+
 ### 4.6 常用插件侧边栏
 
 打开 Figma 的「工具」面板，点击插件旁的图钉。也可以点侧边栏的「＋」搜索并固定插件。右键图标可调整顺序或移除。
 
 如果没有看到侧边栏，请检查 FigCN 的「常用插件侧边栏」开关，再打开设计文件。
+
+![右侧常用插件侧边栏](./images/guide/plugin-sidebar-pin.webp)
+![FigCN Bridge 后台保活与只读保护](./images/guide/bridge-keep-alive.webp)
 
 ### 4.7 连接 AI 助手
 
@@ -84,6 +100,10 @@
 收起后 Bridge 会在后台保持连接。要结束连接，请右键它的图标，选择「停止 FigCN Bridge」。其他插件点 × 仍会正常关闭。
 
 支持连接本地 MCP 服务的 Agent 都可接入，例如 WorkBuddy、DeepSeek Harness 和 Cursor。FigCN 不限制 MCP 调用次数，外部工具与模型的额度和费用由服务商决定。
+
+![导入 FigCN Bridge 清单](./images/guide/mcp-import-bridge.webp)
+![AI 客户端启用 10 项 Figma MCP 工具](./images/guide/mcp-client-tools.webp)
+![AI 读取 Figma 画布结构](./images/guide/mcp-read-canvas.webp)
 
 ## 5. 常见问题 FAQ
 
@@ -102,3 +122,5 @@
 ## 6. 隐私与安全说明
 
 汉化在本机完成。连接外部 Agent 后，它可以通过 Bridge 读取设计内容，所用模型可能在云端处理这些内容。只读保护可阻止修改画布，但不会阻止读取。
+
+![单域名隔离与开源可审计安全声明](./images/guide/mg-security-audit.webp)
