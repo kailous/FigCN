@@ -7,6 +7,7 @@
 - [中文插件清单与提交](https://figcn.rainforest.org.cn/plugins.html) 在「设置 → 效率增强」开启「中文搜插件」，在 Figma 的「工具」面板输入「斜切」查找 Skew。已收录的插件会同时显示中文名和英文原名，悬停时可查看中文简介。插件内部界面保持原样。
 - [中文搜索与上下文菜单](https://figcn.rainforest.org.cn/#shortcuts)：用中文或拼音找字体，用中文搜插件，按图层类型显示快捷操作。
 - [常用插件侧边栏](https://figcn.rainforest.org.cn/#bridge-demo)：从工具面板固定插件。只有 FigCN Bridge 收起后继续运行，普通插件正常关闭。
+- [MCP 能力专题](https://figcn.rainforest.org.cn/mcp.html) 23 个工具与中文示例，涵盖画布、图层、文字、组件和变量。
 - [AI 协作](https://figcn.rainforest.org.cn/#agents)：支持连接本地 MCP 服务的 Agent。FigCN 不限调用次数，外部工具和模型有各自的额度和费用。
 - [连接 AI 助手](https://figcn.rainforest.org.cn/help.html#ai)：了解 Bridge 导入、连接和只读保护。
 
