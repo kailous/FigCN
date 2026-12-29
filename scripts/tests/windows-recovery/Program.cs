@@ -34,6 +34,8 @@ using (var dead = ProxyRecovery.UpdateClient(old,TimeSpan.FromSeconds(2)))
 {
     try { await dead.GetStringAsync("http://updates.invalid/version.json"); Check(false); }
     catch (HttpRequestException) {}
+    // Windows may reach HttpClient.Timeout before reporting connection refused.
+    catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException) {}
 }
 await Exchange(second);
 var guard = new ProxyRecovery();
