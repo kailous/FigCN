@@ -541,7 +541,7 @@ async fn process_jsonrpc(msg: Value, state: &McpState) -> Option<Value> {
                     "name": "FigCN-MCP",
                     "version": env!("CARGO_PKG_VERSION")
                 },
-                "instructions": "FigCN 本地 Figma MCP 服务：支持实时读取当前打开的 Figma 设计稿精简结构、设计变量与截图，也支持在画布中创建画板/文本和批量修改文案。所有写入操作均支持 Figma 原生撤销。"
+                "instructions": "FigCN 本地 Figma MCP 服务：支持实时读取当前打开的 Figma 设计稿精简结构、设计变量与截图，也支持在画布中创建画板/文本、批量修改文案和按字符改色。批量替换文本颜色先用 figma_replace_text_color 预览。所有写入操作均支持 Figma 原生撤销。"
             }))
         }
         "ping" => Ok(json!({})),
@@ -633,9 +633,47 @@ async fn handle_tool_call(tool_name: &str, args: Value, state: &McpState) -> Val
     }
 }
 
-/// 首批 10 个核心读写 MCP 工具定义（针对国产大模型优化了清晰的中文描述）
+/// 核心读写 MCP 工具定义（针对国产大模型优化了清晰的中文描述）
 fn mcp_tools_schema() -> Value {
-    json!([
+    let string = json!({"type":"string","minLength":1});
+    let boolean = json!({"type":"boolean"});
+    let number = json!({"type":"number"});
+    let ids = json!({"type":"array","minItems":1,"items":string});
+    let scope = json!({"enum":["selection","page"],"default":"selection"});
+    let offset = json!({"type":"integer","minimum":0});
+    let limit = json!({"type":"integer","minimum":1,"maximum":200});
+    let tool = |name: &str, description: &str, properties: Value, required: &[&str]| {
+        json!({"name":name,"description":description,"inputSchema":{
+            "type":"object","properties":properties,"required":required,"additionalProperties":false
+        }})
+    };
+    let extra = vec![
+        tool("figma_find_nodes", "递归查找选区或当前页图层。name 和 text 为子串，nodeType 为大写类型，color 为可见纯色填充 #RRGGBB（含混色文字）。默认排除隐藏层，分页返回 ID。",
+            json!({"scope":scope,"name":string,"text":string,"nodeType":string,"color":string,"includeHidden":boolean,"offset":offset,"limit":limit}), &[]),
+        tool("figma_audit_styles", "统计选区或当前页的填充色、描边色、字体与字号，按图层去重并给出示例 ID。",
+            json!({"scope":scope,"includeHidden":boolean,"offset":offset,"limit":limit}), &[]),
+        tool("figma_get_text_runs", "分页读取文本节点的字符区间、字体、字号、行高、字距、颜色与样式 ID。",
+            json!({"nodeId":string,"offset":offset,"limit":limit}), &["nodeId"]),
+        tool("figma_select_nodes", "选中当前页图层，默认缩放定位。会改变选区。",
+            json!({"nodeIds":ids,"zoom":boolean}), &["nodeIds"]),
+        tool("figma_batch_rename", "按 ID 批量改图层名，必须提供原名 expectedName。默认预览，dryRun=false 才写入。",
+            json!({"dryRun":boolean,"updates":{"type":"array","minItems":1,"items":{"type":"object","properties":{"nodeId":string,"expectedName":{"type":"string"},"name":string},"required":["nodeId","expectedName","name"]}}}), &["updates"]),
+        tool("figma_get_components", "按名称搜索本地组件及组件集，默认当前页，allPages=true 加载全文件。传 nodeId 检查组件、变体或实例的来源、属性与可选值。",
+            json!({"nodeId":string,"name":string,"allPages":boolean,"offset":offset,"limit":limit}), &[]),
+        tool("figma_import_asset", "用已知发布 key 导入组件、组件集或变量到当前文件。返回可用于创建实例或绑定的 ID。",
+            json!({"kind":{"enum":["COMPONENT","COMPONENT_SET","VARIABLE"]},"key":string}), &["kind","key"]),
+        tool("figma_edit_instance", "create 用 componentId 创建实例（组件集使用默认变体，可指定页面 x/y）；swap 用 instanceId 和 componentId 换源；set 用 instanceId 和 properties 修改属性或变体，保留完整属性名及 # 后缀。",
+            json!({"action":{"enum":["create","swap","set"]},"componentId":string,"instanceId":string,"x":number,"y":number,"properties":{"type":"object","additionalProperties":{"type":["boolean","string"]}}}), &["action"]),
+        tool("figma_get_library_variables", "列出已启用团队库的变量集合。传 collectionKey 列出库变量及导入 key，支持名称过滤。",
+            json!({"collectionKey":string,"name":string,"offset":offset,"limit":limit}), &[]),
+        tool("figma_edit_variable", "本地变量操作。createCollection 需 name；addMode 需 collectionId 和 name；create 需 collectionId、name、resolvedType、value；set 需 variableId、value。可指定 modeId，默认集合默认模式。COLOR 传 #RRGGBB 或 #RRGGBBAA，可用 aliasId 代替 value 引用同类型变量。",
+            json!({"action":{"enum":["createCollection","addMode","create","set"]},"collectionId":string,"variableId":string,"modeId":string,"name":string,"resolvedType":{"enum":["COLOR","FLOAT","BOOLEAN","STRING"]},"value":{"type":["string","number","boolean"]},"aliasId":string}), &["action"]),
+        tool("figma_bind_variable", "给节点绑定变量，unbind=true 解除。fills/strokes 仅支持未绑定样式的纯色，index 默认 0。其他字段按类型绑定。",
+            json!({"nodeId":string,"field":{"enum":["fills","strokes","visible","width","height","itemSpacing","paddingLeft","paddingTop","paddingRight","paddingBottom","cornerRadius","opacity","strokeWeight"]},"index":offset,"variableId":string,"unbind":boolean}), &["nodeId","field"]),
+        tool("figma_set_variable_mode", "为节点指定变量集合模式，传 modeId，或用 inherit=true 恢复继承。",
+            json!({"nodeId":string,"collectionId":string,"modeId":string,"inherit":boolean}), &["nodeId","collectionId"]),
+    ];
+    let mut tools = json!([
         {
             "name": "figma_get_status",
             "description": "检查 FigCN Bridge 连接状态、当前打开的 Figma 文件名、页面名、选中图层数量以及只读保护状态。",
@@ -693,10 +731,10 @@ fn mcp_tools_schema() -> Value {
         },
         {
             "name": "figma_get_variables",
-            "description": "读取当前 Figma 文件的本地设计变量（Variables）、本地颜色样式与文本样式，用于提取 Design Tokens。",
+            "description": "分页读取当前 Figma 文件的本地设计变量（Variables）、本地颜色样式与文本样式，用于提取 Design Tokens。",
             "inputSchema": {
                 "type": "object",
-                "properties": {}
+                "properties": {"offset":offset,"limit":limit,"name":string}
             }
         },
         {
@@ -766,7 +804,7 @@ fn mcp_tools_schema() -> Value {
         },
         {
             "name": "figma_update_node",
-            "description": "修改指定节点的属性（名称、文本内容、坐标、宽高、填充色 HEX、圆角、透明度或可见性）。",
+            "description": "修改指定节点的属性（名称、文本内容、坐标、宽高、填充色 HEX、文本字符区间颜色 rangeFills、圆角、透明度或可见性）。",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -778,11 +816,40 @@ fn mcp_tools_schema() -> Value {
                     "width": { "type": "number", "description": "新宽度" },
                     "height": { "type": "number", "description": "新高度" },
                     "fill": { "type": "string", "description": "新填充色 HEX（如 '#0D99FF'）" },
+                    "rangeFills": {
+                        "type": "array", "minItems": 1,
+                        "description": "文本区间替换为纯色，UTF-16 下标，含 start 不含 end，区间不可重叠，不与 text 或 fill 同用。混色可读取 text.rangeFills。",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "start": {"type":"integer","minimum":0},
+                                "end": {"type":"integer","minimum":1},
+                                "fill": {"type":"string","description":"#RRGGBB 或 #RRGGBBAA"}
+                            },
+                            "required": ["start","end","fill"]
+                        }
+                    },
                     "cornerRadius": { "type": "number", "description": "新圆角半径" },
                     "opacity": { "type": "number", "description": "透明度（0 到 1）" },
                     "visible": { "type": "boolean", "description": "是否可见" }
                 },
                 "required": ["nodeId"]
+            }
+        },
+        {
+            "name": "figma_replace_text_color",
+            "description": "按 RGB 批量替换指定文本节点内的单层可见纯色，保留透明度，跳过样式和变量绑定。默认只预览，确认范围后设 dryRun=false 写入。返回匹配区间、实际写入数和失败项。",
+            "inputSchema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "nodeIds": {"type":"array","minItems":1,"items":{"type":"string"},"description":"文本图层 ID 列表，不递归"},
+                    "from": {"type":"string","pattern":"^#[0-9A-Fa-f]{6}$"},
+                    "to": {"type":"string","pattern":"^#[0-9A-Fa-f]{6}$"},
+                    "digitsOnly": {"type":"boolean","default":false,"description":"仅半角及全角数字，不含标点"},
+                    "dryRun": {"type":"boolean","default":true}
+                },
+                "required": ["nodeIds","from","to"]
             }
         },
         {
@@ -807,5 +874,34 @@ fn mcp_tools_schema() -> Value {
                 "required": ["updates"]
             }
         }
-    ])
+    ]);
+    tools.as_array_mut().unwrap().extend(extra);
+    tools
+}
+
+#[cfg(test)]
+mod schema_tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn every_tool_has_a_bridge_handler_and_label() {
+        let tools = mcp_tools_schema();
+        let bridge = include_str!("../../plugin-bridge/code.js");
+        let ui = include_str!("../../plugin-bridge/ui.html");
+        let mut names = HashSet::new();
+        for tool in tools.as_array().unwrap() {
+            let name = tool["name"].as_str().unwrap();
+            assert!(names.insert(name));
+            assert!(bridge.contains(&format!("case '{name}':")), "{name}");
+            assert!(ui.contains(&format!("{name}:")), "{name}");
+            assert_eq!(tool["inputSchema"]["type"], "object");
+            if let Some(required) = tool["inputSchema"]["required"].as_array() {
+                for key in required {
+                    assert!(tool["inputSchema"]["properties"].get(key.as_str().unwrap()).is_some());
+                }
+            }
+        }
+        assert_eq!(names.len(), 23);
+    }
 }

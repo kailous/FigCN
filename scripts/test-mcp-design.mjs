@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const nodes = new Map();
+const page = { type: 'PAGE', id: 'page', children: [], selection: [],
+  appendChild(node) { node.parent = this; nodes.set(node.id, node); },
+  findAllWithCriteria({types}) { return this.children.filter(n => types.includes(n.type)); } };
+const solid = { type: 'SOLID', color: { r: 1, g: 0, b: 0 } };
+const text = { type: 'TEXT', name: 'Price', id: 't', characters: '12元', fills: Symbol(),
+  getStyledTextSegments: () => [{ start: 0, end: 3, fills: [solid], fontName: { family: 'A', style: 'Bold' }, fontSize: 12 }] };
+const frame = { type: 'FRAME', name: 'Card', id: 'f', children: [text], fills: [solid], width: 90,
+  setBoundVariable(field, v) { this.boundVariables = { [field]: v }; },
+  setExplicitVariableModeForCollection(c,m) { this.explicitVariableModes = { [c.id]: m }; },
+  clearExplicitVariableModeForCollection(c) { delete this.explicitVariableModes[c.id]; } };
+const main = { id: 'c', name: 'Button', type: 'COMPONENT', key: 'key', componentPropertyDefinitions: {},
+  createInstance: () => ({ type: 'INSTANCE', id: 'i', main, getMainComponentAsync() { return this.main; },
+    componentProperties: { Size: { value: 'S' } }, setProperties(p) { this.componentProperties.Size.value = p.Size; },
+    swapComponent(c) { this.main = c; } }) };
+const set = { id: 's', name: 'Buttons', type: 'COMPONENT_SET', defaultVariant: main, children: [main] };
+page.children.push(frame, set, main);
+page.selection.push(frame, text);
+for (const node of [frame, text, main, set]) page.appendChild(node);
+text.parent = frame;
+main.parent = set;
+const vars = new Map();
+let collection, zoom, loaded;
+const api = {
+  createVariableCollection(name) {
+    collection = { id: 'a', name, modes: [{ modeId: 'day' }], defaultModeId: 'day',
+      addMode(name) { this.modes.push({ modeId: name }); return name; } };
+    return collection;
+  },
+  createVariable(name, c, resolvedType) {
+    const v = { id: name, name, resolvedType, variableCollectionId: c.id, valuesByMode: {},
+      setValueForMode(mode, value) { if (mode === 'fail') throw Error('denied'); this.valuesByMode[mode] = value; },
+      remove() { vars.delete(name); } };
+    vars.set(name, v);
+    return v;
+  },
+  getLocalVariablesAsync: async () => Array.from(vars.values()),
+  getLocalVariableCollectionsAsync: async () => [collection],
+  getVariableByIdAsync: async id => vars.get(id),
+  getVariableCollectionByIdAsync: async id => id === 'a' && collection,
+  importVariableByKeyAsync: async key => vars.get(key),
+  createVariableAlias: v => ({ type: 'VARIABLE_ALIAS', id: v.id }),
+  setBoundVariableForPaint: (p, field, v) => ({ ...p, binding: v && v.id }),
+};
+const figma = { mixed: text.fills, showUI() {}, on() {}, ui: { postMessage() {} },
+  root: { children: [page] }, currentPage: page, variables: api,
+  teamLibrary: { getAvailableLibraryVariableCollectionsAsync: async () => [{ name: 'Design', key: 'lib' }],
+    getVariablesInLibraryCollectionAsync: async key => [{ name: key, key: 'Red' }] },
+  getNodeByIdAsync: async id => nodes.get(id), loadAllPagesAsync: async () => { loaded = true; },
+  importComponentByKeyAsync: async () => main, importComponentSetByKeyAsync: async () => set,
+  viewport: { center: { x: 1, y: 2 }, scrollAndZoomIntoView: n => { zoom = n; } } };
+const ctx = vm.createContext({ figma, __html__: '' });
+const bundle = process.argv[2];
+const bridge = bundle ? bundle + '/Contents/Resources/plugin-bridge/code.js' : new URL('../plugin-bridge/code.js', import.meta.url);
+vm.runInContext(readFileSync(bridge, 'utf8'), ctx);
+const transport = bundle && await (await import('./mcp-local-transport.mjs')).startTransport(bundle + '/Contents/MacOS/figcn-core', figma);
+const call = transport ? transport.call : (name, args = {}, ro = false) => ctx.executeTool('figma_' + name, args, ro);
+for (const name of ['select_nodes','batch_rename','import_asset','edit_instance','edit_variable','bind_variable','set_variable_mode']) {
+  await assert.rejects(call(name, { dryRun: false }, true), /只读/);
+}
+assert.equal((await call('find_nodes', { text: '元', color: '#ff0000' }, true)).total, 1);
+assert.equal((await call('audit_styles')).items[0].count, 2);
+assert.equal((await call('get_text_runs', { nodeId: 't' })).items[0].fontSize, 12);
+await assert.rejects(call('find_nodes', { limit: -1 }));
+const updates = [{ nodeId: 'f', name: 'New', expectedName: 'Card' }];
+await call('batch_rename', { updates }, true);
+assert.equal(frame.name, 'Card');
+await call('batch_rename', { updates, dryRun: false });
+assert.equal(frame.name, 'New');
+assert.equal((await call('batch_rename', { updates, dryRun: false })).failed.length, 1);
+await call('select_nodes', { nodeIds: ['t'] });
+assert.equal(zoom[0], text);
+await assert.rejects(call('select_nodes', { nodeIds: ['f','bad'] }));
+assert.equal(page.selection[0], text);
+assert.equal((await call('get_components', { allPages: true, limit: 1 })).nextOffset, 1);
+assert.ok(loaded);
+for (const kind of ['COMPONENT', 'COMPONENT_SET']) assert.equal((await call('import_asset', { kind, key: 'key' })).type, kind);
+await call('edit_instance', { action: 'create', componentId: 's' });
+await call('edit_instance', { action: 'swap', componentId: 'c', instanceId: 'i' });
+await call('edit_instance', { action: 'set', instanceId: 'i', properties: { Size: 'L' } });
+assert.equal((await call('get_components', { nodeId: 'i' })).properties.Size.value, 'L');
+await assert.rejects(call('edit_instance', { action: 'set', instanceId: 'i', properties: { Unknown: true } }));
+assert.equal((await call('get_library_variables')).items[0].key, 'lib');
+assert.equal((await call('get_library_variables', { collectionKey: 'lib' })).items[0].key, 'Red');
+const edit = (action, args) => call('edit_variable', {
+  action, ...(['create','addMode'].includes(action) ? { collectionId: 'a' } : {}), ...args,
+});
+await assert.rejects(edit('set', { collectionId: 'a', variableId: 'Red', value: 'oops' }), /参数/);
+await assert.rejects(call('edit_instance', { action: 'create', componentId: 'c', properties: {} }), /参数/);
+await edit('createCollection', { name: 'Theme' });
+await edit('addMode', { name: 'dark' });
+for (const [resolvedType, name, value] of [['COLOR','Red','#FF0000'],['FLOAT','Gap',0],['STRING','Title',''],['BOOLEAN','Show',false]]) {
+  await edit('create', { resolvedType, name, value });
+}
+await edit('set', { variableId: 'Red', modeId: 'dark', value: '#FF000080' });
+assert.equal(vars.get('Red').valuesByMode.dark.a, 128/255);
+await edit('create', { name: 'Brand', resolvedType: 'COLOR', aliasId: 'Red' });
+assert.equal(vars.get('Brand').valuesByMode.day.id, 'Red');
+await assert.rejects(edit('set', { variableId: 'Gap', aliasId: 'Red' }));
+await assert.rejects(edit('set', { variableId: 'Gap', modeId: 'bad', value: 3 }));
+await edit('addMode', { name: 'fail' });
+await assert.rejects(edit('create', { name: 'Bad', modeId: 'fail', value: 1, resolvedType: 'FLOAT' }));
+assert.ok(!vars.has('Bad'));
+assert.equal((await call('get_variables', { limit: 1 })).nextOffset, 1);
+assert.equal((await call('import_asset', { kind: 'VARIABLE', key: 'Red' })).id, 'Red');
+const bind = args => call('bind_variable', { nodeId: 'f', field: 'fills', ...args });
+await bind({ variableId: 'Red' });
+assert.equal(frame.fills[0].binding, 'Red');
+await bind({ unbind: true });
+assert.equal(frame.fills[0].binding, null);
+await bind({ field: 'width', variableId: 'Gap' });
+assert.equal(frame.boundVariables.width.id, 'Gap');
+await assert.rejects(bind({ variableId: 'Gap' }));
+const mode = args => call('set_variable_mode', { nodeId: 'f', collectionId: 'a', ...args });
+await mode({ modeId: 'dark' });
+assert.equal(frame.explicitVariableModes.a, 'dark');
+await mode({ inherit: true });
+assert.equal(frame.explicitVariableModes.a, undefined);
+console.log('Design MCP tests passed');
+await transport?.close();

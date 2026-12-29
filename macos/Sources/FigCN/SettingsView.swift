@@ -510,7 +510,7 @@ struct SettingsView: View {
                         .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
                 )
 
-                Text("已内置 10 个核心读写工具：精简读选区（省 90% Token）、导出截图、读取设计变量、创建画板/文本与批量修改文案。")
+                Text("支持搜索图层、检查样式、编辑组件实例和绑定变量。批量改色与重命名默认先预览。")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }

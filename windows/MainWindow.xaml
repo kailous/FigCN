@@ -332,6 +332,7 @@
                         <Border Style="{StaticResource Card}"><StackPanel>
                         <CheckBox x:Name="McpEnabledCheck" Grid.Column="0" Content="启用本地 MCP 服务" VerticalAlignment="Center" Checked="OnConfigInputChanged" Unchecked="OnConfigInputChanged" />
                         <TextBlock x:Name="McpState" Style="{StaticResource Hint}"/>
+                        <TextBlock Text="支持搜索图层、检查样式、编辑组件实例和绑定变量。批量改色与重命名默认先预览。" Style="{StaticResource Hint}" TextWrapping="Wrap"/>
                         <TextBlock x:Name="McpAddress" Style="{StaticResource Hint}" FontFamily="Consolas"/>
                         </StackPanel></Border><TextBlock Text="FigCN Bridge" Margin="2,0,0,8" Foreground="#C4C4CB" FontWeight="SemiBold"/>
                         <Border Style="{StaticResource Card}"><StackPanel>
