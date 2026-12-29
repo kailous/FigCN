@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigCN 更新日志 — v4.1.8 代理守护、上游侦测与评论时间汉化</title>
-  <meta name="description" content="新增可选的代理守护，改进上游代理自动侦测和连接验证。评论相对时间支持中文。修复 macOS 的 AI MCP 快捷跳转。旧版代理地址会保留，切换工具时可在设置中点击「重新侦测」。升级后请重新加载 Figma。" />
+  <title>FigCN 更新日志 — v4.1.9 MCP 与 Bridge 同步升级，支持组件和变量操作</title>
+  <meta name="description" content="MCP 扩充至 23 个工具，支持字符改色、图层搜索、组件实例和变量操作。请同步升级 FigCN，在「设置 → AI MCP」点击「更新插件」，重新运行 FigCN Bridge 并刷新客户端工具列表。" />
   <meta name="keywords" content="FigCN 更新日志,常用插件侧边栏,FigCN MCP,FigCN 下载,Figma 汉化最新版本,Figma 智能加速,Figma 中文搜插件,Figma UI3" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
@@ -24,8 +24,8 @@
   <meta property="og:site_name" content="FigCN" />
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/changelog.html" />
-  <meta property="og:title" content="FigCN 更新日志 — v4.1.8 代理守护、上游侦测与评论时间汉化" />
-  <meta property="og:description" content="新增可选的代理守护，改进上游代理自动侦测和连接验证。评论相对时间支持中文。修复 macOS 的 AI MCP 快捷跳转。旧版代理地址会保留，切换工具时可在设置中点击「重新侦测」。升级后请重新加载 Figma。" />
+  <meta property="og:title" content="FigCN 更新日志 — v4.1.9 MCP 与 Bridge 同步升级，支持组件和变量操作" />
+  <meta property="og:description" content="MCP 扩充至 23 个工具，支持字符改色、图层搜索、组件实例和变量操作。请同步升级 FigCN，在「设置 → AI MCP」点击「更新插件」，重新运行 FigCN Bridge 并刷新客户端工具列表。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
   <link rel="stylesheet" href="./style.css" />
@@ -224,11 +224,33 @@
       </div>
 
       <div class="release-list">
-        <article class="release-card latest" id="v4.1.8">
+        <article class="release-card latest" id="v4.1.9">
+          <div class="release-head">
+            <div class="release-ver">
+              <h2>v4.1.9</h2>
+              <span class="badge-latest">最新版</span>
+            </div>
+            <time class="release-date" datetime="2026-12-29">2026-12-29</time>
+          </div>
+          <ul>
+            <li>MCP 从 10 个工具扩充到 23 个。支持按名称、文字、类型和填充色搜索图层，统计颜色与字体，定位图层和批量重命名。</li>
+            <li>支持读取字符级排版与混色，按区间改色或仅替换数字颜色。批量替换颜色和重命名默认先预览。批量改色会跳过样式和变量绑定。</li>
+            <li>支持查找本地组件、从实例追溯主组件、按发布 key 导入组件或组件集、创建实例、换源和修改变体属性。</li>
+            <li>支持查询已启用的团队变量库、导入变量、创建本地集合与模式、设置变量值与别名、绑定和解绑节点属性、切换模式。改动变量值会影响所有引用它的图层。</li>
+            <li>升级前先停止汉化服务。安装新版后，在「设置 → AI MCP」点击「更新插件」，重新运行 FigCN Bridge 并刷新 AI 客户端工具列表。</li>
+          </ul>
+          <div class="release-links">
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.1.9/FigCN-mac-arm64.zip" download>下载 macOS 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.1.9/FigCN-win-x64.zip" download>下载 Windows 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.1.9/FigCN-Bridge.zip" download>下载 Bridge 插件</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/tag/v4.1.9" target="_blank" rel="noopener noreferrer">查看 Release 说明 →</a>
+          </div>
+        </article>
+
+        <article class="release-card" id="v4.1.8">
           <div class="release-head">
             <div class="release-ver">
               <h2>v4.1.8</h2>
-              <span class="badge-latest">最新版</span>
             </div>
             <time class="release-date" datetime="2026-12-28">2026-12-28</time>
           </div>

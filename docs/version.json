@@ -1,8 +1,8 @@
 {
-  "version": "4.1.8",
+  "version": "4.1.9",
   "download_url": "https://figcn.rainforest.org.cn/",
-  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.1.8",
-  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.8/FigCN-mac-arm64.zip",
-  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.8/FigCN-win-x64.zip",
-  "notes": "新增可选的代理守护，改进上游代理自动侦测和连接验证。评论相对时间支持中文。修复 macOS 的 AI MCP 快捷跳转。旧版代理地址会保留，切换工具时可在设置中点击「重新侦测」。升级后请重新加载 Figma。"
+  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.1.9",
+  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.9/FigCN-mac-arm64.zip",
+  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.9/FigCN-win-x64.zip",
+  "notes": "MCP 扩充至 23 个工具，支持字符改色、图层搜索、组件实例和变量操作。请同步升级 FigCN，在「设置 → AI MCP」点击「更新插件」，重新运行 FigCN Bridge 并刷新客户端工具列表。"
 }
