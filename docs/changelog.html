@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigCN 更新日志 — v4.1.9 MCP 与 Bridge 同步升级，支持组件和变量操作</title>
-  <meta name="description" content="MCP 扩充至 23 个工具，支持字符改色、图层搜索、组件实例和变量操作。请同步升级 FigCN，在「设置 → AI MCP」点击「更新插件」，重新运行 FigCN Bridge 并刷新客户端工具列表。" />
+  <title>FigCN 更新日志 — v4.2.0 MCP 独立更新与 Windows 代理恢复</title>
+  <meta name="description" content="MCP 能力包与 Bridge 支持独立更新和版本检查，新增描边、渐变和效果编辑。Windows 改进上游代理断线恢复。升级后请重开 Bridge 并刷新工具列表。" />
   <meta name="keywords" content="FigCN 更新日志,常用插件侧边栏,FigCN MCP,FigCN 下载,Figma 汉化最新版本,Figma 智能加速,Figma 中文搜插件,Figma UI3" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
@@ -24,8 +24,8 @@
   <meta property="og:site_name" content="FigCN" />
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/changelog.html" />
-  <meta property="og:title" content="FigCN 更新日志 — v4.1.9 MCP 与 Bridge 同步升级，支持组件和变量操作" />
-  <meta property="og:description" content="MCP 扩充至 23 个工具，支持字符改色、图层搜索、组件实例和变量操作。请同步升级 FigCN，在「设置 → AI MCP」点击「更新插件」，重新运行 FigCN Bridge 并刷新客户端工具列表。" />
+  <meta property="og:title" content="FigCN 更新日志 — v4.2.0 MCP 独立更新与 Windows 代理恢复" />
+  <meta property="og:description" content="MCP 能力包与 Bridge 支持独立更新和版本检查，新增描边、渐变和效果编辑。Windows 改进上游代理断线恢复。升级后请重开 Bridge 并刷新工具列表。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
   <link rel="stylesheet" href="./style.css" />
@@ -224,11 +224,32 @@
       </div>
 
       <div class="release-list">
-        <article class="release-card latest" id="v4.1.9">
+        <article class="release-card latest" id="v4.2.0">
+          <div class="release-head">
+            <div class="release-ver">
+              <h2>v4.2.0</h2>
+              <span class="badge-latest">最新版</span>
+            </div>
+            <time class="release-date" datetime="2026-12-29">2026-12-29</time>
+          </div>
+          <ul>
+            <li>macOS 与 Windows 内置能力包及 Bridge 1.0.1。支持检查版本、更新签名包和回退至已保存的兼容版本。</li>
+            <li>MCP 新增单色描边、双色线性渐变、阴影与模糊编辑。升级客户端后请重开 Bridge 并刷新工具列表。</li>
+            <li>Windows 自动模式下，上游连续失败后重新探测并验证，手动模式保持指定地址。退出时保留其他程序接管的代理配置。</li>
+            <li>Windows 实机体验待众测。欢迎在 <a class="inline-link" href="https://github.com/kailous/FigCN/issues">GitHub Issues</a> 反馈断线恢复、代理切换和 Bridge 重连情况，请附复现步骤及脱敏日志。</li>
+          </ul>
+          <div class="release-links">
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.0/FigCN-mac-arm64.zip" download>下载 macOS 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.0/FigCN-win-x64.zip" download>下载 Windows 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.0/FigCN-Bridge.zip" download>下载 Bridge 插件</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/tag/v4.2.0" target="_blank" rel="noopener noreferrer">查看 Release 说明 →</a>
+          </div>
+        </article>
+
+        <article class="release-card" id="v4.1.9">
           <div class="release-head">
             <div class="release-ver">
               <h2>v4.1.9</h2>
-              <span class="badge-latest">最新版</span>
             </div>
             <time class="release-date" datetime="2026-12-29">2026-12-29</time>
           </div>

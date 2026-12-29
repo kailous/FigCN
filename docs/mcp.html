@@ -23,7 +23,7 @@
 <main class="container">
 <section class="intro" aria-labelledby="headline">
 <div>
-<div class="eyeline"><span>FigCN MCP</span> / v4.1.9</div>
+<div class="eyeline"><span>FigCN MCP</span> / Bridge 1.0.1</div>
 <h1 id="headline">在 Figma 里，<br>让 AI <em>改到细处。</em></h1>
 <p>从一行字里的几个数字，到整个画板的组件和变量。选好范围，把要求告诉你常用的 AI 助手。</p>
 <div class="actions"><a class="primary" href="#tools">浏览 23 个工具 ↓</a><a href="figma-mcp.html">接入指南 ↗</a></div>
@@ -56,7 +56,7 @@
 <details data-group="图层"><summary><span>统计颜色和字体</span><code>figma_audit_styles</code><small>只读</small></summary><div class="prompt"><p>统计选区内的填充色、描边色、字体和字号。列出只出现一次的样式和对应图层 ID。</p><button class="copy">复制指令</button></div></details>
 <details data-group="图层"><summary><span>定位到画布</span><code>figma_select_nodes</code><small>选区</small></summary><div class="prompt"><p>在当前页找到名称包含「结算」的画板，选中它们并缩放到可见范围。只改变选区和视图。</p><button class="copy">复制指令</button></div></details>
 <details data-group="图层"><summary><span>批量重命名</span><code>figma_batch_rename</code><small>可预览</small></summary><div class="prompt"><p>将选区内名称以「副本」结尾的图层去掉这个后缀。核对原名并预览新旧名称，等我确认后再改。</p><button class="copy">复制指令</button></div></details>
-<details data-group="图层"><summary><span>修改尺寸、外观或字符颜色</span><code>figma_update_node</code><small>写入</small></summary><div class="prompt"><p>检查选中标题的字符区间，只把第一处「新品」改为 #FB530B。若已绑定样式或变量，先停下告诉我。</p><button class="copy">复制指令</button></div></details>
+<details data-group="图层"><summary><span>调整描边、渐变、投影或文字</span><code>figma_update_node</code><small>写入</small></summary><div class="prompt"><p>检查选中分隔线的描边。若已有单层纯色且未绑定，把描边改为 #FFFFFF，保留图层不透明度。不要重复降低描边不透明度。</p><button class="copy">复制指令</button></div></details>
 <details data-group="文字"><summary><span>拆解字符排版</span><code>figma_get_text_runs</code><small>只读</small></summary><div class="prompt"><p>逐段列出选中文字的字符范围、字体、字号、行高、字距、颜色和样式 ID。</p><button class="copy">复制指令</button></div></details>
 <details data-group="文字"><summary><span>仅替换数字颜色</span><code>figma_replace_text_color</code><small>可预览</small></summary><div class="prompt"><p>在选区中找出含 #B11F22 的文字节点，只预览数字改成 #FB530B 的结果。列出匹配范围、跳过数量和失败项，等我确认再写入。</p><button class="copy">复制指令</button></div></details>
 <details data-group="文字"><summary><span>创建文字图层</span><code>figma_create_text</code><small>写入</small></summary><div class="prompt"><p>在当前页创建文字「周末通票」，字号 24，填充 #222222，图层命名为「活动标题」。</p><button class="copy">复制指令</button></div></details>
@@ -76,10 +76,10 @@
 <div class="steps">
 <div><h3>01　启动本地服务</h3><p>打开 <a href="./">FigCN</a>，在「设置 → AI MCP」启用服务并启动汉化。将下方地址添加到支持 Streamable HTTP 的客户端，修改过端口时以应用为准。</p>
 <div class="prompt"><p>http://127.0.0.1:18456/mcp</p><button class="copy">复制地址</button></div></div>
-<div><h3>02　运行 Bridge</h3><p>在 Figma 桌面端从 <a href="https://github.com/kailous/FigCN/releases/download/v4.1.9/FigCN-Bridge.zip">Bridge 插件包</a> 解压目录导入 manifest.json，在目标文件运行插件。已安装的用户可在 AI MCP 设置中点击「更新插件」，再重新运行。</p></div>
+<div><h3>02　运行 Bridge</h3><p>使用 FigCN 4.2.0 或以上版本，在 AI MCP 设置中打开目录，从 Figma 桌面端导入其中的 manifest.json。更新能力包后重新运行插件，核对两端版本。</p></div>
 <div><h3>03　先用只读保护</h3><p>刷新客户端工具列表，在 Bridge 开启只读保护，先检查连接和选区。写入前核对范围，关闭保护后再执行。改动变量值会影响所有引用它的图层。</p><a href="figma-mcp.html">查看图文接入指南 ↗</a></div>
 </div>
 <p class="note">本页演示不会连接你的文件。AI 客户端可能将读取的内容发送给外部模型，请先用无敏感数据的副本测试。团队库资源受文件权限限制，导入远程组件需要已知发布 key。</p>
 </section>
-<footer><a href="./">← FigCN 首页</a><a href="changelog.html#v4.1.9">v4.1.9 更新日志</a><a href="https://github.com/kailous/FigCN">GitHub ↗</a></footer>
+<footer><a href="./">← FigCN 首页</a><a href="changelog.html#v4.2.0">v4.2.0 更新日志</a><a href="https://github.com/kailous/FigCN">GitHub ↗</a></footer>
 </main></body></html>

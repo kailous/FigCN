@@ -1,8 +1,8 @@
 {
-  "version": "4.1.9",
+  "version": "4.2.0",
   "download_url": "https://figcn.rainforest.org.cn/",
-  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.1.9",
-  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.9/FigCN-mac-arm64.zip",
-  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.1.9/FigCN-win-x64.zip",
-  "notes": "MCP 扩充至 23 个工具，支持字符改色、图层搜索、组件实例和变量操作。请同步升级 FigCN，在「设置 → AI MCP」点击「更新插件」，重新运行 FigCN Bridge 并刷新客户端工具列表。"
+  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.2.0",
+  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.0/FigCN-mac-arm64.zip",
+  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.0/FigCN-win-x64.zip",
+  "notes": "MCP 能力包与 Bridge 支持独立更新和版本检查，新增描边、渐变和效果编辑。Windows 改进上游代理断线恢复。升级后请重开 Bridge 并刷新工具列表。"
 }
