@@ -54,10 +54,12 @@ fn verify(data: &[u8]) -> Result<Pack> {
         "Bridge 版本不一致"
     );
     let mut names = std::collections::HashSet::new();
+    let reserved = file_tools();
     for t in &p.tools {
         let name = t["name"].as_str().context("缺少工具名")?;
         ensure!(
             name.starts_with("figma_")
+                && !reserved.iter().any(|tool| tool["name"] == name)
                 && names.insert(name)
                 && t["inputSchema"]["type"] == "object"
                 && p.code.contains(&format!("case '{name}':")),
@@ -73,6 +75,10 @@ fn read(dir: &Path) -> Result<(Pack, Vec<u8>)> {
     let p = verify(&data)?;
     Ok((p, data))
 }
+pub fn file_tools() -> Vec<Value> {
+    serde_json::from_str(include_str!("file-tools.json")).expect("invalid core tool definitions")
+}
+
 pub fn current() -> Pack {
     read(&crate::default_base_dir().join("plugin-bridge"))
         .map(|x| x.0)
@@ -120,7 +126,11 @@ pub fn manage(base: &Path, action: &str, file: Option<&Path>) -> Result<String> 
         return Ok(
             match number(&index.version)?.cmp(&number(&prior.version)?) {
                 std::cmp::Ordering::Greater => {
-                    format!("可更新至 {} · {} 个工具", index.version, index.count)
+                    format!(
+                        "可更新至 {} · {} 个工具",
+                        index.version,
+                        index.count + file_tools().len()
+                    )
                 }
                 std::cmp::Ordering::Less => {
                     format!("本地 {} 高于线上 {}", prior.version, index.version)
@@ -128,7 +138,7 @@ pub fn manage(base: &Path, action: &str, file: Option<&Path>) -> Result<String> 
                 _ => format!(
                     "能力包 {} 已是最新 · {} 个工具",
                     prior.version,
-                    prior.tools.len()
+                    prior.tools.len() + file_tools().len()
                 ),
             },
         );
@@ -155,7 +165,11 @@ pub fn manage(base: &Path, action: &str, file: Option<&Path>) -> Result<String> 
         .iter()
         .all(|(k, v)| fs::read(dir.join(k)).ok().as_deref() == Some(*v))
     {
-        return Ok(format!("能力包 {} · {} 个工具", p.version, p.tools.len()));
+        return Ok(format!(
+            "能力包 {} · {} 个工具",
+            p.version,
+            p.tools.len() + file_tools().len()
+        ));
     }
     fs::create_dir(&stage).context("更新正在进行或存在未完成的暂存目录")?;
     let result = (|| -> Result<()> {
@@ -202,7 +216,7 @@ pub fn manage(base: &Path, action: &str, file: Option<&Path>) -> Result<String> 
     Ok(format!(
         "能力包 {} · {} 个工具，请重开 Bridge 并刷新工具列表",
         p.version,
-        p.tools.len()
+        p.tools.len() + file_tools().len()
     ))
 }
 #[cfg(test)]

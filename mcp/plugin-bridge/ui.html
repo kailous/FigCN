@@ -506,7 +506,7 @@
         </svg>
       </div>
       <div class="hero-title-group">
-        <div class="hero-title">FigCN Bridge 1.0.2</div>
+        <div class="hero-title">FigCN Bridge 1.0.4</div>
         <div id="heroSub" class="hero-sub">正在连接本地 FigCN 助手…</div>
         <button id="activeFile" class="active-file" type="button" hidden aria-live="polite">设为活跃文件</button>
       </div>
@@ -571,7 +571,7 @@
 
   <script>
     // 纯本地回环通道（零云端中转，不触碰 figma.com 域名）
-    const UI_VERSION = '1.0.2';
+    const UI_VERSION = '1.0.4';
     let bridgeVersion = '';
     const ENDPOINTS = [
       'http://localhost:18456/bridge',
@@ -643,9 +643,11 @@
 
     function renderActive() {
       const visible = online && connection?.activationKey && routing && (routing.count > 1 || !routing.active);
+      if (online) miniStatusEl.textContent = 'AI 已连接';
       activeButton.hidden = !visible;
       heroSubEl.hidden = !!visible;
       if (!visible) return;
+      miniStatusEl.textContent = routing.active ? '当前活跃' : '待选择';
       activeButton.disabled = routing.active;
       activeButton.dataset.active = String(routing.active);
       activeButton.textContent = routing.active ? '✓ 当前为活跃文件' : '设为活跃文件';

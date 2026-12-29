@@ -34,6 +34,7 @@ write_signed('mcp-version.json', json.dumps(dict(version=version,protocol=1,coun
 
 # Keep the public reference in sync, preserving curated Chinese examples.
 from html import escape
+tools = tools + json.loads((root/'core/src/file-tools.json').read_text())
 page = root/'docs/mcp.html'
 html = page.read_text()
 start = html.index('<div id="catalog">') + len('<div id="catalog">')

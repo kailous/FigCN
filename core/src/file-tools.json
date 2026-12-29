@@ -1,0 +1,16 @@
+[
+  {
+    "name": "figma_list_files",
+    "description": "列出本机已连接 Bridge 的文件、页面、选区数量、只读与活跃状态和 bridgeId。不会切换文件。",
+    "inputSchema": {"type":"object","properties":{},"additionalProperties":false}
+  },
+  {
+    "name": "figma_switch_file",
+    "description": "切换所有客户端共享的活跃文件。仅提供 fileName、bridgeId 或 fileUrl 之一。名称优先完整匹配，再按唯一片段匹配。仅在用户明确给出目标或确认选项后调用。链接仅按标题提示候选，需用户确认后按 ID 切换。同名时请用户确认，后续操作传入返回的 bridgeId。",
+    "inputSchema": {"type":"object","additionalProperties":false,"properties":{
+      "fileName":{"type":"string","minLength":1,"description":"设计稿完整名称或唯一片段"},
+      "bridgeId":{"type":"string","minLength":1,"description":"figma_list_files 返回的当前连接 ID"},
+      "fileUrl":{"type":"string","minLength":1,"description":"Figma 文件链接，用于查找候选"}
+    }}
+  }
+]

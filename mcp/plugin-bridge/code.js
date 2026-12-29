@@ -1,4 +1,4 @@
-const BRIDGE_VERSION = '1.0.2';
+const BRIDGE_VERSION = '1.0.4';
 // FigCN Bridge — 官方 Figma Plugin API 轻量桥接执行器
 const FULL_SIZE = { width: 312, height: 404 };
 const MINI_SIZE = { width: 164, height: 32 };

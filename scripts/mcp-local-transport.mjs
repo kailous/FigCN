@@ -41,8 +41,9 @@ export async function startTransport(core, figma) {
   }
   assert.ok(ready, 'isolated MCP server did not start');
   const base = 'http://127.0.0.1:' + port;
+  let session='test-session';
   const post = async (path, data) => (await fetch(base + path, {method: 'POST',
-    headers: {'Content-Type':'application/json'}, body: JSON.stringify(data)})).json();
+    headers: {'Content-Type':'application/json','Mcp-Session-Id':session}, body: JSON.stringify(data)})).json();
   let id = 0, readOnly = false;
   async function rpc(method, params) {
     const response = await post('/mcp', { jsonrpc: '2.0', id: ++id, method, params });
@@ -120,10 +121,12 @@ export async function startTransport(core, figma) {
   })().catch(e => { if (!controller.signal.aborted) throw e; });
   const primary = await call('get_status');
   assert.ok(primary.capabilities.includes('components'));
-  assert.ok(primary.bridgeId && tools.every(t => t.inputSchema.properties.bridgeId.type === 'string'));
+  assert.equal(tools.length,25);
+  assert.ok(primary.bridgeId && tools.filter(t=>t.name!=="figma_list_files").every(t => t.inputSchema.properties.bridgeId.type === 'string'));
   // Same file name, different page. Calls must stay pinned to the selected connection.
   const other = new AbortController();
   const second = await fetch(base + '/bridge/events?bridge='+version+'&ui='+version+'&protocol=1', {signal:other.signal});
+  let secondName=primary.fileName;
   const writes = [];
   const serveSecond = (async () => {
     const lines = createInterface({input: (await import('node:stream')).Readable.fromWeb(second.body)});
@@ -136,20 +139,52 @@ export async function startTransport(core, figma) {
       assert.ok(!('bridgeId' in cmd.args));
       if (cmd.tool !== 'figma_get_status') writes.push(cmd.args.nodeId);
       await post('/bridge/result', {callId:cmd.callId,ok:true,data:{
-        connected:true, fileName:primary.fileName, pageName:'Second',bridgeVersion:version,
+        connected:true, fileName:secondName, pageName:'Second',bridgeVersion:version,
         readOnly:false,selectionCount:2
       }});
     }
   })().catch(e => { if (!other.signal.aborted) throw e; });
   const health = async () => (await fetch(base+'/health')).json();
   assert.equal((await health()).bridgeConnected,true);
+  assert.equal((await health()).activeBridgeId,null);
+  const prompt=await rpc('tools/call',{name:'figma_update_node',arguments:{nodeId:'ambiguous'}});
+  assert.ok(prompt.isError);
+  assert.equal(prompt.structuredContent.code,'FIGCN_FILE_SELECTION_REQUIRED');
+  assert.equal(prompt.structuredContent.files.length,2);
+  await assert.rejects(call('get_selection'),/询问用户/);
+  assert.deepEqual(writes,[]);
+  const listing=await call('list_files');
+  const target=listing.files.find(b=>b.pageName==='Second');
+  assert.ok(!firstState.active && !secondState.active);
+  assert.equal((await call('switch_file',{bridgeId:prompt.structuredContent.files[1].bridgeId})).bridgeId,prompt.structuredContent.files[1].bridgeId);
+  await call('switch_file',{bridgeId:primary.bridgeId});
+  session='other-session';
+  await assert.rejects(call('get_selection'),/询问用户/);
+  await assert.rejects(call('get_selection',{bridgeId:primary.bridgeId}),/询问用户/);
+  session='test-session';
+  await call('get_selection');
+  await call('get_selection');
+  await assert.rejects(call('switch_file',{fileName:primary.fileName}),/匹配多个/);
+  await assert.rejects(call('switch_file',{fileUrl:'https://example.org/design/SecretR2'}),/有效/);
+  await assert.rejects(call('switch_file',{fileUrl:'https://figma.com/design/Unknown/Filename'}),/链接标题/);
+  await assert.rejects(call('switch_file',{fileName:'R1',bridgeId:target.bridgeId}),/之一/);
   assert.equal((await health()).activeBridgeId,primary.bridgeId);
-  const listing = await call('get_status');
-  assert.equal(listing.bridges.length,2);
-  const target = listing.bridges.find(b => b.pageName === 'Second');
-  assert.notEqual(target.bridgeId,primary.bridgeId);
-  assert.equal((await call('get_status',{bridgeId:primary.bridgeId})).pageName,primary.pageName);
-  assert.equal(listing.activeBridgeId,primary.bridgeId);
+  secondName=primary.fileName+'-R2';
+  assert.equal((await call('switch_file',{fileName:'r2'})).bridgeId,target.bridgeId);
+  assert.equal((await call('switch_file',{fileName:primary.fileName})).bridgeId,primary.bridgeId);
+  await assert.rejects(call('switch_file',{fileName:'Fixt'}),/匹配多个/);
+  const linkResult=await rpc('tools/call',{name:'figma_switch_file',arguments:{fileUrl:'https://www.figma.com/design/SecretR2/Fixture-R2?node-id=1-2'}});
+  assert.ok(linkResult.isError);
+  assert.equal(JSON.parse(linkResult.content[0].text).suggested[0].bridgeId,target.bridgeId);
+  assert.equal((await health()).activeBridgeId,primary.bridgeId);
+  const third=await fetch(base+'/bridge/events?bridge='+version+'&ui='+version+'&protocol=1');
+  assert.equal((await health()).activeBridgeId,primary.bridgeId);
+  const notice=await rpc('tools/call',{name:'figma_get_selection',arguments:{}});
+  assert.match(notice.content[1].text,/新增/);
+  await third.body.cancel();
+  for(let i=0;i<100 && (await health()).bridgeClients!==2;i++) await new Promise(r=>setTimeout(r,10));
+  assert.equal((await call('switch_file',{bridgeId:primary.bridgeId})).bridgeId,primary.bridgeId);
+  await call('list_files');
   assert.ok(firstState.active && !secondState.active);
   await assert.rejects(call('update_node',{bridgeId:target.bridgeId}),/活跃文件/);
   assert.equal((await post('/bridge/activate',{clientId:secondInfo.clientId,activationKey:firstInfo.activationKey})).ok,false);
@@ -167,7 +202,7 @@ export async function startTransport(core, figma) {
   for(let i=0;i<100 && (await health()).bridgeClients!==1;i++) await new Promise(r=>setTimeout(r,10));
   assert.equal((await health()).bridgeClients,1);
   await assert.rejects(call('update_node',{bridgeId:target.bridgeId,nodeId:'stale'}),/断开/);
-  await assert.rejects(call('update_node',{nodeId:'no-fallback'}),/活跃文件/);
+  await assert.rejects(call('update_node',{nodeId:'no-fallback'}),/询问用户/);
   assert.equal((await post('/bridge/activate',secondInfo)).ok,false);
   assert.ok((await post('/bridge/activate',firstInfo)).ok);
   assert.equal((await call('get_status')).active,true);
