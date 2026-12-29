@@ -47,7 +47,7 @@ const api = {
   setBoundVariableForPaint: (p, field, v) => ({ ...p, binding: v && v.id }),
 };
 const figma = { mixed: text.fills, showUI() {}, on() {}, ui: { postMessage() {} },
-  root: { children: [page] }, currentPage: page, variables: api,
+  root: { name:'Fixture', children: [page] }, currentPage: page, variables: api,
   teamLibrary: { getAvailableLibraryVariableCollectionsAsync: async () => [{ name: 'Design', key: 'lib' }],
     getVariablesInLibraryCollectionAsync: async key => [{ name: key, key: 'Red' }] },
   getNodeByIdAsync: async id => nodes.get(id), loadAllPagesAsync: async () => { loaded = true; },

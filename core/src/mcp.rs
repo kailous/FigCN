@@ -16,11 +16,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::task::{Context, Poll};
 use std::time::Duration;
+use std::{collections::BTreeMap, sync::RwLock};
 use tokio::net::TcpListener;
-use tokio::sync::{mpsc, oneshot, RwLock};
+use tokio::sync::{mpsc, oneshot};
 
 pub const DEFAULT_MCP_PORT: u16 = 18456;
 const BRIDGE_TIMEOUT_SECS: u64 = 25;
+const DISCOVERY_TIMEOUT_SECS: u64 = 3;
 
 type RespBody = BoxBody<Bytes, Infallible>;
 
@@ -103,17 +105,33 @@ struct BridgeResultPayload {
     error: Option<String>,
 }
 
+struct Bridge {
+    active: bool,
+    activation_key: String,
+    version: String,
+    sender: mpsc::UnboundedSender<Bytes>,
+    meta: BridgeMeta,
+}
+
+// Called under the registry write lock so simultaneous switches have a single SSE order.
+fn broadcast_active(clients: &BTreeMap<String, Bridge>) {
+    for client in clients.values() {
+        let data = json!({"active":client.active,"count":clients.len()});
+        let _ = client
+            .sender
+            .send(Bytes::from(format!("event: active\ndata: {data}\n\n")));
+    }
+}
+
 pub struct McpState {
     port: u16,
     next_id: AtomicU64,
     /// Legacy MCP SSE 客户端会话 (sessionId -> tx)
     mcp_sse_sessions: DashMap<String, mpsc::UnboundedSender<Bytes>>,
     /// 已连接的 Figma Bridge 插件客户端 (clientId -> tx)
-    bridge_clients: DashMap<String, (String, mpsc::UnboundedSender<Bytes>)>,
+    bridge_clients: RwLock<BTreeMap<String, Bridge>>,
     /// 挂起等待插件结果的调用 (callId -> oneshot)
     pending_calls: DashMap<String, oneshot::Sender<Result<Value, String>>>,
-    /// 最近一次插件上报的画布元信息
-    bridge_meta: RwLock<BridgeMeta>,
 }
 
 impl McpState {
@@ -122,9 +140,8 @@ impl McpState {
             port,
             next_id: AtomicU64::new(1),
             mcp_sse_sessions: DashMap::new(),
-            bridge_clients: DashMap::new(),
+            bridge_clients: RwLock::default(),
             pending_calls: DashMap::new(),
-            bridge_meta: RwLock::new(BridgeMeta::default()),
         })
     }
 
@@ -137,60 +154,110 @@ impl McpState {
         format!("{prefix}-{ts:x}-{seq}")
     }
 
-    fn has_bridge(&self) -> bool {
-        self.bridge_clients.len() == 1 && self.running_version() == crate::pack::current().version
-    }
-
-    fn running_version(&self) -> String {
-        self.bridge_clients
-            .iter()
-            .next()
-            .map(|e| e.value().0.clone())
-            .unwrap_or_default()
-    }
-
-    fn version_status(&self) -> String {
-        let expected = crate::pack::current().version;
-        let running = self.running_version();
-        match self.bridge_clients.len() {
-            0 => format!("能力包 {expected} · 等待 Bridge"),
-            1 if running == expected => format!("能力包 {expected} · Bridge {running}"),
-            1 => format!("需要 {expected} · Bridge {running}，请更新插件并重新运行"),
-            _ => "多个 Bridge 已打开，请只保留目标文件的插件".into(),
-        }
-    }
-
     pub async fn health_json(&self) -> Value {
-        let meta = self.bridge_meta.read().await.clone();
+        let expected = crate::pack::current().version;
+        let clients = self.bridge_clients.read().unwrap();
+        let count = clients.len();
+        let ready = clients.values().filter(|c| c.version == expected).count();
+        let active = clients.values().find(|c| c.active && c.version == expected);
+        let single = active.or_else(|| clients.values().next().filter(|_| count == 1));
+        let running = single.map(|c| c.version.as_str()).unwrap_or_default();
+        let status = match count {
+            0 => format!("能力包 {expected} · 等待 Bridge"),
+            _ if active.is_none() && ready > 0 => "请在目标 Bridge 中设为活跃文件".into(),
+            1 if ready == 1 => format!("能力包 {expected} · Bridge {running}"),
+            1 => format!("需要 {expected} · Bridge {running}，请更新插件并重新运行"),
+            _ if ready == count => {
+                format!("能力包 {expected} · {count} 个 Bridge · 已指定活跃文件")
+            }
+            _ => format!("{ready}/{count} 个 Bridge 可用 · 请更新至 {expected} 并重开"),
+        };
         json!({
-            "ok": true,
-            "enabled": true,
-            "port": self.port,
-            "packVersion":crate::pack::current().version, "bridgeVersion":self.running_version(), "bridgeProtocol":1,
-            "versionStatus": self.version_status(),
-            "bridgeConnected": self.has_bridge(),
-            "bridgeClients": self.bridge_clients.len(),
-            "bridgeInfo": meta,
+            "ok": true, "enabled": true, "port": self.port,
+            "packVersion":expected, "bridgeVersion":running, "bridgeProtocol":1,
+            "versionStatus":status, "bridgeConnected":ready>0,
+            "bridgeClients":count,
+            "activeBridgeId":clients.iter().find(|(_,c)|c.active).map(|(id,_)|id), "bridgeInfo":active.map(|c|c.meta.clone()).unwrap_or_default()
         })
     }
 
-    async fn invoke_bridge(&self, tool: &str, args: Value) -> Result<Value, String> {
-        let pack = crate::pack::current();
-        if self.bridge_clients.len() != 1 || self.running_version() != pack.version {
-            return Err(self.version_status());
+    // Bridge 1.0.1 的 hello 没有连接标识。通过各自的命令通道查询文件，不能按最后上报者路由。
+    async fn list_bridges(self: &Arc<Self>, ids: Vec<String>) -> Value {
+        let mut tasks = tokio::task::JoinSet::new();
+        for id in ids {
+            let state = self.clone();
+            tasks.spawn(async move {
+                let result = state.invoke_bridge("figma_get_status",json!({"bridgeId":id}),DISCOVERY_TIMEOUT_SECS).await;
+                let entry = match result {
+                    Ok(data) => json!({"bridgeId":id,"fileName":data["fileName"],"pageName":data["pageName"],
+                        "pageId":data["pageId"],"selectionCount":data["selectionCount"],"readOnly":data["readOnly"],
+                        "bridgeVersion":data["bridgeVersion"],"connected":true}),
+                    Err(error) => json!({"bridgeId":id,"connected":false,"error":error}),
+                };
+                (id,entry)
+            });
         }
+        let mut files = BTreeMap::new();
+        while let Some(result) = tasks.join_next().await {
+            if let Ok((id, entry)) = result {
+                files.insert(id, entry);
+            }
+        }
+        let active_id = self
+            .bridge_clients
+            .read()
+            .unwrap()
+            .iter()
+            .find(|(_, c)| c.active)
+            .map(|(id, _)| id.clone());
+        for (id, entry) in &mut files {
+            entry["active"] = json!(Some(id) == active_id.as_ref());
+        }
+        json!({"activeBridgeId":active_id,"connected":files.values().any(|v|v["connected"]==true),
+            "bridges":files.into_values().collect::<Vec<_>>(),
+            "hint":"默认操作活跃文件。如目标不符或无活跃文件，请用户在目标 Bridge 中点击「设为活跃文件」。"})
+    }
+
+    async fn invoke_bridge(
+        &self,
+        tool: &str,
+        mut args: Value,
+        timeout_secs: u64,
+    ) -> Result<Value, String> {
+        let pack = crate::pack::current();
         if !pack.tools.iter().any(|t| t["name"] == tool) {
             return Err("能力包不支持该工具".into());
         }
-        let sender = self
-            .bridge_clients
-            .iter()
-            .next()
-            .filter(|e| e.value().0 == pack.version)
-            .map(|e| e.value().1.clone())
-            .ok_or_else(|| {
-                "未检测到已连接的 FigCN Bridge 插件。请先在 Figma 桌面端打开「插件 → 开发 → FigCN Bridge」（确保面板显示绿色「已连接」状态）后再试。".to_string()
-            })?;
+        let target = args
+            .as_object_mut()
+            .ok_or("工具参数必须为对象")?
+            .remove("bridgeId");
+        let (id, sender) = {
+            let clients = self.bridge_clients.read().unwrap();
+            let (id, client) = match target {
+                Some(Value::String(id)) if !id.is_empty() => clients
+                    .get_key_value(&id)
+                    .ok_or("目标 Bridge 已断开或 ID 无效，请重新调用 figma_get_status 确认文件")?,
+                Some(_) => return Err("bridgeId 必须为非空字符串".into()),
+                None if clients.is_empty() => {
+                    return Err("请先在目标文件中打开 FigCN Bridge".into())
+                }
+                None => clients
+                    .iter()
+                    .find(|(_, c)| c.active)
+                    .ok_or("请在目标 Bridge 中点击「设为活跃文件」")?,
+            };
+            if tool != "figma_get_status" && !client.active {
+                return Err("目标不是活跃文件，请在目标 Bridge 中点击「设为活跃文件」".into());
+            }
+            if client.version != pack.version {
+                return Err(format!(
+                    "需要 {} · Bridge {}，请更新插件并重新运行",
+                    pack.version, client.version
+                ));
+            }
+            (id.clone(), client.sender.clone())
+        };
 
         let call_id = self.gen_id("call");
         let (tx, rx) = oneshot::channel();
@@ -212,8 +279,19 @@ impl McpState {
             );
         }
 
-        match tokio::time::timeout(Duration::from_secs(BRIDGE_TIMEOUT_SECS), rx).await {
-            Ok(Ok(res)) => res,
+        match tokio::time::timeout(Duration::from_secs(timeout_secs), rx).await {
+            Ok(Ok(res)) => res.map(|mut data| {
+                if tool == "figma_get_status" && data.is_object() {
+                    if let Ok(meta) = serde_json::from_value::<BridgeMeta>(data.clone()) {
+                        if let Some(client) = self.bridge_clients.write().unwrap().get_mut(&id) {
+                            client.meta = meta;
+                            data["active"] = json!(client.active);
+                        }
+                    }
+                    data["bridgeId"] = json!(id);
+                }
+                data
+            }),
             Ok(Err(_)) => {
                 self.pending_calls.remove(&call_id);
                 Err("等待 FigCN Bridge 响应时通道被关闭。".to_string())
@@ -221,7 +299,7 @@ impl McpState {
             Err(_) => {
                 self.pending_calls.remove(&call_id);
                 Err(format!(
-                    "调用 {tool} 超时（超过 {BRIDGE_TIMEOUT_SECS} 秒）。请确认 Figma 窗口未卡顿且 FigCN Bridge 插件已连接。"
+                    "调用 {tool} 超时（超过 {timeout_secs} 秒）。请确认 Figma 窗口未卡顿且 FigCN Bridge 插件已连接。"
                 ))
             }
         }
@@ -248,8 +326,8 @@ pub async fn run_mcp_server_with_state(state: Arc<McpState>) -> Result<()> {
                 for session in monitor.mcp_sse_sessions.iter() {
                     let _ = session.value().send(Bytes::from_static(b"event: message\ndata: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}\n\n"));
                 }
-                for client in monitor.bridge_clients.iter() {
-                    let _ = client.value().1.send(Bytes::from(format!(
+                for client in monitor.bridge_clients.read().unwrap().values() {
+                    let _ = client.sender.send(Bytes::from(format!(
                         "event: version\ndata: {}\n\n",
                         version
                     )));
@@ -323,24 +401,14 @@ async fn handle_path(
     match (method, path) {
         // 健康检查与连接状态（供 macOS/Windows 客户端轮询显示）
         (Method::GET, "/health") | (Method::GET, "/") => {
-            let meta = state.bridge_meta.read().await.clone();
-            json_response(
-                StatusCode::OK,
-                &json!({
-                    "ok": true,
-                    "server": "figcn-mcp",
-                    "version": env!("CARGO_PKG_VERSION"),
-                    "packVersion":crate::pack::current().version, "bridgeVersion":state.running_version(), "bridgeProtocol":1,
-                    "versionStatus": state.version_status(),
-                    "bridgeConnected": state.has_bridge(),
-                    "bridgeClients": state.bridge_clients.len(),
-                    "bridgeInfo": meta,
-                    "endpoints": {
-                        "streamableHttp": format!("http://127.0.0.1:{}/mcp", state.port),
-                        "sse": format!("http://127.0.0.1:{}/sse", state.port),
-                    }
-                }),
-            )
+            let mut health = state.health_json().await;
+            health["server"] = json!("figcn-mcp");
+            health["version"] = json!(env!("CARGO_PKG_VERSION"));
+            health["endpoints"] = json!({
+                "streamableHttp":format!("http://127.0.0.1:{}/mcp",state.port),
+                "sse":format!("http://127.0.0.1:{}/sse",state.port)
+            });
+            json_response(StatusCode::OK, &health)
         }
 
         // ==================== Streamable HTTP MCP (2025-03-26) ====================
@@ -504,7 +572,35 @@ async fn handle_path(
         }
 
         // ==================== Figma Bridge 插件桥接通道 ====================
+        (Method::POST, "/bridge/activate") => {
+            let Ok(body) = read_body_json(req).await else {
+                return json_response(StatusCode::BAD_REQUEST, &json!({"ok":false}));
+            };
+            let expected = crate::pack::current().version;
+            let mut clients = state.bridge_clients.write().unwrap();
+            let id = body["clientId"].as_str().unwrap_or_default();
+            if !clients
+                .get(id)
+                .is_some_and(|c| c.version == expected && body["activationKey"] == c.activation_key)
+            {
+                return json_response(
+                    StatusCode::CONFLICT,
+                    &json!({"ok":false,"error":"请重连或更新 Bridge"}),
+                );
+            }
+            for (key, client) in clients.iter_mut() {
+                client.active = key == id;
+            }
+            broadcast_active(&clients);
+            json_response(StatusCode::OK, &json!({"ok":true}))
+        }
         (Method::GET, "/bridge/events") => {
+            use ring::rand::{SecureRandom, SystemRandom};
+            let mut key = [0u8; 16];
+            if SystemRandom::new().fill(&mut key).is_err() {
+                return json_response(StatusCode::INTERNAL_SERVER_ERROR, &json!({"ok":false}));
+            }
+            let activation_key = format!("{:032x}", u128::from_be_bytes(key));
             let client_id = state.gen_id("bridge");
             let params = url::form_urlencoded::parse(query.as_deref().unwrap_or("").as_bytes())
                 .into_owned()
@@ -524,11 +620,23 @@ async fn handle_path(
             let (tx, rx) = mpsc::unbounded_channel::<Bytes>();
             let _ = tx.send(Bytes::from(format!(
                 "event: connected\ndata: {}\n\n",
-                json!({ "packVersion":crate::pack::current().version, "protocol":1, "clientId": client_id, "version": env!("CARGO_PKG_VERSION") })
+                json!({ "packVersion":crate::pack::current().version, "protocol":1, "clientId": client_id, "activationKey":activation_key, "version": env!("CARGO_PKG_VERSION") })
             )));
-            state
-                .bridge_clients
-                .insert(client_id.clone(), (version, tx.clone()));
+            {
+                let mut clients = state.bridge_clients.write().unwrap();
+                let active = clients.is_empty();
+                clients.insert(
+                    client_id.clone(),
+                    Bridge {
+                        active,
+                        activation_key,
+                        version,
+                        sender: tx.clone(),
+                        meta: BridgeMeta::default(),
+                    },
+                );
+                broadcast_active(&clients);
+            }
             println!("[FigCN] MCP 桥接插件已连接 ({client_id})");
 
             let tx_ping = tx.clone();
@@ -548,7 +656,9 @@ async fn handle_path(
             let body = ChannelBody {
                 rx,
                 on_drop: Some(Box::new(move || {
-                    cleanup_state.bridge_clients.remove(&cleanup_id);
+                    let mut clients = cleanup_state.bridge_clients.write().unwrap();
+                    clients.remove(&cleanup_id);
+                    broadcast_active(&clients);
                     println!("[FigCN] MCP 桥接插件已断开 ({cleanup_id})");
                 })),
             }
@@ -564,8 +674,14 @@ async fn handle_path(
         }
         (Method::POST, "/bridge/hello") => {
             if let Ok(val) = read_body_json(req).await {
+                let id = val["clientId"].as_str().unwrap_or_default().to_owned();
                 if let Ok(meta) = serde_json::from_value::<BridgeMeta>(val) {
-                    *state.bridge_meta.write().await = meta;
+                    let mut clients = state.bridge_clients.write().unwrap();
+                    if let Some(c) = clients.get_mut(&id) {
+                        c.meta = meta;
+                    } else if id.is_empty() && clients.len() == 1 {
+                        clients.values_mut().next().unwrap().meta = meta;
+                    }
                 }
             }
             json_response(StatusCode::OK, &json!({ "ok": true }))
@@ -603,7 +719,7 @@ async fn handle_path(
 
 // ==================== MCP JSON-RPC 2.0 协议分发 ====================
 
-async fn process_jsonrpc(msg: Value, state: &McpState) -> Option<Value> {
+async fn process_jsonrpc(msg: Value, state: &Arc<McpState>) -> Option<Value> {
     let id = msg.get("id").cloned();
     let method = msg.get("method").and_then(|m| m.as_str()).unwrap_or("");
     let params = msg.get("params").cloned().unwrap_or_else(|| json!({}));
@@ -629,11 +745,21 @@ async fn process_jsonrpc(msg: Value, state: &McpState) -> Option<Value> {
                     "name": "FigCN-MCP",
                     "version": env!("CARGO_PKG_VERSION")
                 },
-                "instructions": "FigCN 本地 Figma MCP 服务：支持实时读取当前打开的 Figma 设计稿精简结构、设计变量与截图，也支持在画布中创建画板/文本、批量修改文案和按字符改色。批量替换文本颜色先用 figma_replace_text_color 预览。所有写入操作均支持 Figma 原生撤销。"
+                "instructions": "FigCN 本地 Figma MCP 服务：支持实时读取当前打开的 Figma 设计稿精简结构、设计变量与截图，也支持在画布中创建画板/文本、批量修改文案和按字符改色。批量替换文本颜色先用 figma_replace_text_color 预览。默认读写用户指定的活跃文件。操作前用 figma_get_status 确认，连续操作可用 bridgeId 锁定目标。所有写入操作均支持 Figma 原生撤销。"
             }))
         }
         "ping" => Ok(json!({})),
-        "tools/list" => Ok(json!({ "tools": crate::pack::current().tools })),
+        "tools/list" => {
+            let mut tools = crate::pack::current().tools;
+            for tool in &mut tools {
+                tool["inputSchema"]["properties"]["bridgeId"] = json!({"type":"string","minLength":1,
+                    "description":"可选。默认使用活跃文件，指定 bridgeId 可防止操作中途切换目标。"});
+                if tool["name"] == "figma_get_status" {
+                    tool["description"]=json!("无参数列出所有 Bridge 的文件、页面、选区数量和 bridgeId。active 表示活跃文件，传入 ID 可查看单个文件详情。");
+                }
+            }
+            Ok(json!({"tools":tools}))
+        }
         "resources/list" => Ok(json!({ "resources": [] })),
         "prompts/list" => Ok(json!({ "prompts": [] })),
         "tools/call" => {
@@ -661,23 +787,36 @@ async fn process_jsonrpc(msg: Value, state: &McpState) -> Option<Value> {
     })
 }
 
-async fn handle_tool_call(tool_name: &str, args: Value, state: &McpState) -> Value {
-    if tool_name == "figma_get_status" {
-        if !state.has_bridge() {
-            return json!({
-                "content": [{
-                    "type": "text",
-                    "text": serde_json::to_string_pretty(&json!({
-                        "connected": false,
-                        "hint": state.version_status(), "packVersion":crate::pack::current().version, "bridgeVersion":state.running_version(), "coreVersion":env!("CARGO_PKG_VERSION")
-                    })).unwrap_or_default()
-                }],
-                "isError": false
-            });
+async fn handle_tool_call(tool_name: &str, args: Value, state: &Arc<McpState>) -> Value {
+    let result = if tool_name == "figma_get_status" && args.get("bridgeId").is_none() {
+        let expected = crate::pack::current().version;
+        let (ids, compatible) = {
+            let clients = state.bridge_clients.read().unwrap();
+            (
+                clients.keys().cloned().collect::<Vec<_>>(),
+                clients.values().any(|c| c.version == expected),
+            )
+        };
+        match ids.len() {
+            0 | 1 if !compatible => {
+                let health = state.health_json().await;
+                Ok(
+                    json!({"connected":false,"hint":health["versionStatus"],"bridgeVersion":health["bridgeVersion"]}),
+                )
+            }
+            1 => {
+                state
+                    .invoke_bridge(tool_name, json!({"bridgeId":ids[0]}), BRIDGE_TIMEOUT_SECS)
+                    .await
+            }
+            _ => Ok(state.list_bridges(ids).await),
         }
-    }
-
-    match state.invoke_bridge(tool_name, args).await {
+    } else {
+        state
+            .invoke_bridge(tool_name, args, BRIDGE_TIMEOUT_SECS)
+            .await
+    };
+    match result {
         Ok(mut data) => {
             if tool_name == "figma_get_status" && data.is_object() {
                 data["coreVersion"] = json!(env!("CARGO_PKG_VERSION"));
@@ -726,6 +865,71 @@ async fn handle_tool_call(tool_name: &str, args: Value, state: &McpState) -> Val
 mod schema_tests {
     use super::*;
     use std::collections::HashSet;
+
+    #[tokio::test]
+    async fn discovery_isolates_outdated_and_unresponsive_bridges() {
+        let state = McpState::new(0);
+        let version = crate::pack::current().version;
+        let connect = |id: &str, version: &str| {
+            let (sender, rx) = mpsc::unbounded_channel();
+            state.bridge_clients.write().unwrap().insert(
+                id.into(),
+                Bridge {
+                    sender,
+                    active: false,
+                    activation_key: String::new(),
+                    version: version.into(),
+                    meta: BridgeMeta::default(),
+                },
+            );
+            rx
+        };
+        let mut live = connect("a", &version);
+        let mut old = connect("b", "0.0.1");
+        let _silent = connect("c", &version);
+        let respond = async {
+            let frame = live.recv().await.unwrap();
+            let cmd: Value = serde_json::from_str(
+                std::str::from_utf8(&frame)
+                    .unwrap()
+                    .split_once("data: ")
+                    .unwrap()
+                    .1,
+            )
+            .unwrap();
+            assert_eq!(cmd["tool"], "figma_get_status");
+            let (_, tx) = state
+                .pending_calls
+                .remove(cmd["callId"].as_str().unwrap())
+                .unwrap();
+            tx.send(Ok(json!({"fileName":"R1","readOnly":true})))
+                .unwrap();
+        };
+        let (result, ()) = tokio::join!(
+            handle_tool_call("figma_get_status", json!({}), &state),
+            respond
+        );
+        let status: Value =
+            serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        let files = &status["bridges"];
+        assert_eq!(status["connected"], true);
+        assert_eq!(files[0]["fileName"], "R1");
+        assert_eq!(files[0]["readOnly"], true);
+        assert!(files[1]["error"].as_str().unwrap().contains("更新"));
+        assert!(files[2]["error"].as_str().unwrap().contains("超时"));
+        assert!(state.pending_calls.is_empty());
+        for args in [
+            json!({}),
+            json!({"bridgeId":"b"}),
+            json!({"bridgeId":"unknown"}),
+        ] {
+            assert!(state
+                .invoke_bridge("figma_update_node", args, 1)
+                .await
+                .is_err());
+        }
+        assert!(old.try_recv().is_err() && live.try_recv().is_err());
+    }
 
     #[test]
     fn every_tool_has_a_bridge_handler_and_label() {

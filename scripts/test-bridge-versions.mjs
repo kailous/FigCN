@@ -7,7 +7,7 @@ const elements = new Map();
 let events,endpoint,message;
 const window = {};
 const document = {getElementById(id) {
-  const item = {style:{},classList:{add(){},remove(){}},addEventListener(){}};
+  const item = {dataset:{},style:{},classList:{add(){},remove(){}},addEventListener(name,fn){this[name]=fn;}};
   elements.set(id,item);
   return item;
 }};
@@ -15,7 +15,11 @@ class EventSource {
   constructor(url) { endpoint = new URL(url); events = {}; }
   addEventListener(name, fn) { events[name] = fn; }
 }
-const env = {window,document,EventSource,fetch:async()=>({}),parent:{postMessage(m){message=m.pluginMessage;}}};
+let activation;
+const env = {window,document,EventSource,AbortSignal,fetch:async(url,options)=>{
+  if(url.endsWith('/activate')) activation=JSON.parse(options.body);
+  return {ok:true};
+},parent:{postMessage(m){message=m.pluginMessage;}}};
 vm.runInNewContext(pack.ui.match(/<script>([\s\S]+?)<\/script>/)[1],env);
 assert.equal(message.type,'request-meta');
 window.onmessage({data:{pluginMessage:{type:'meta-update',bridgeVersion:pack.version,protocol:1}}});
@@ -26,7 +30,22 @@ events.connected({data:'{}'});
 assert.equal(label(),'版本不匹配');
 events.connected({data:JSON.stringify({protocol:1,packVersion:pack.version})});
 assert.equal(label(),'已连接');
+const active = elements.get('activeFile');
+assert.equal(active.hidden,true);
+events.connected({data:JSON.stringify({protocol:1,packVersion:pack.version,clientId:'a',activationKey:'test'})});
+const update=(count,active)=>events.active({data:JSON.stringify({count,active})});
+update(1,true);
+assert.equal(active.hidden,true);
+update(2,false);
+assert.equal(active.hidden,false);
+await active.click();
+assert.deepEqual(activation,{clientId:'a',activationKey:'test'});
+update(2,true);
+assert.ok(active.disabled && active.textContent.includes('当前为活跃文件'));
+update(1,false);
+assert.ok(!active.hidden && !active.disabled);
 events.version({data:'9.9.9'});
+assert.equal(active.hidden,true);
 assert.equal(label(),'版本不匹配');
 events.version({data:pack.version});
 assert.equal(label(),'已连接');

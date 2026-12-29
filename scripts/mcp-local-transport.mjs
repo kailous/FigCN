@@ -100,6 +100,7 @@ export async function startTransport(core, figma) {
   figma.ui.postMessage = msg => {
     if (msg.type === 'mcp-result') return post('/bridge/result', msg);
   };
+  let firstInfo, secondInfo, firstState, secondState;
   const pump = (async () => {
     let buffer = '';
     for await (const chunk of stream.body.pipeThrough(new TextDecoderStream())) {
@@ -108,6 +109,8 @@ export async function startTransport(core, figma) {
         const end = buffer.indexOf('\n\n');
         const event = buffer.slice(0, end);
         buffer = buffer.slice(end + 2);
+        if (event.startsWith('event: connected')) firstInfo = JSON.parse(event.split('data: ')[1]);
+        if (event.startsWith('event: active')) firstState = JSON.parse(event.split('data: ')[1]);
         if (event.startsWith('event: command')) {
           const cmd = JSON.parse(event.split('data: ')[1]);
           await figma.ui.onmessage({ ...cmd, type: 'mcp-command', readOnly });
@@ -115,7 +118,60 @@ export async function startTransport(core, figma) {
       }
     }
   })().catch(e => { if (!controller.signal.aborted) throw e; });
-  assert.ok((await call('get_status')).capabilities.includes('components'));
+  const primary = await call('get_status');
+  assert.ok(primary.capabilities.includes('components'));
+  assert.ok(primary.bridgeId && tools.every(t => t.inputSchema.properties.bridgeId.type === 'string'));
+  // Same file name, different page. Calls must stay pinned to the selected connection.
+  const other = new AbortController();
+  const second = await fetch(base + '/bridge/events?bridge='+version+'&ui='+version+'&protocol=1', {signal:other.signal});
+  const writes = [];
+  const serveSecond = (async () => {
+    const lines = createInterface({input: (await import('node:stream')).Readable.fromWeb(second.body)});
+    for await (const line of lines) {
+      if (!line.startsWith('data: {')) continue;
+      const cmd = JSON.parse(line.slice(6));
+      if (cmd.clientId) secondInfo = cmd;
+      if ('active' in cmd) secondState = cmd;
+      if (!cmd.callId) continue;
+      assert.ok(!('bridgeId' in cmd.args));
+      if (cmd.tool !== 'figma_get_status') writes.push(cmd.args.nodeId);
+      await post('/bridge/result', {callId:cmd.callId,ok:true,data:{
+        connected:true, fileName:primary.fileName, pageName:'Second',bridgeVersion:version,
+        readOnly:false,selectionCount:2
+      }});
+    }
+  })().catch(e => { if (!other.signal.aborted) throw e; });
+  const health = async () => (await fetch(base+'/health')).json();
+  assert.equal((await health()).bridgeConnected,true);
+  assert.equal((await health()).activeBridgeId,primary.bridgeId);
+  const listing = await call('get_status');
+  assert.equal(listing.bridges.length,2);
+  const target = listing.bridges.find(b => b.pageName === 'Second');
+  assert.notEqual(target.bridgeId,primary.bridgeId);
+  assert.equal((await call('get_status',{bridgeId:primary.bridgeId})).pageName,primary.pageName);
+  assert.equal(listing.activeBridgeId,primary.bridgeId);
+  assert.ok(firstState.active && !secondState.active);
+  await assert.rejects(call('update_node',{bridgeId:target.bridgeId}),/活跃文件/);
+  assert.equal((await post('/bridge/activate',{clientId:secondInfo.clientId,activationKey:firstInfo.activationKey})).ok,false);
+  assert.ok((await post('/bridge/activate',secondInfo)).ok);
+  assert.equal((await health()).activeBridgeId,target.bridgeId);
+  assert.equal((await call('get_status')).activeBridgeId,target.bridgeId);
+  assert.ok(!firstState.active && secondState.active);
+  await assert.rejects(call('update_node',{bridgeId:primary.bridgeId}),/活跃文件/);
+  await call('update_node',{nodeId:'default'});
+  await assert.rejects(call('update_node',{bridgeId:null}),/bridgeId/);
+  await call('update_node',{bridgeId:target.bridgeId,nodeId:'target'});
+  assert.deepEqual(writes,['default','target']);
+  other.abort();
+  await serveSecond;
+  for(let i=0;i<100 && (await health()).bridgeClients!==1;i++) await new Promise(r=>setTimeout(r,10));
+  assert.equal((await health()).bridgeClients,1);
+  await assert.rejects(call('update_node',{bridgeId:target.bridgeId,nodeId:'stale'}),/断开/);
+  await assert.rejects(call('update_node',{nodeId:'no-fallback'}),/活跃文件/);
+  assert.equal((await post('/bridge/activate',secondInfo)).ok,false);
+  assert.ok((await post('/bridge/activate',firstInfo)).ok);
+  assert.equal((await call('get_status')).active,true);
+  console.log('Multi-Bridge discovery, scoped write and stale target rejection passed');
   return { call, async close() {
     clearTimeout(timeout);
     process.off('exit', cleanup);

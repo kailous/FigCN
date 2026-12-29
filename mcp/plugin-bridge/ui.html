@@ -83,6 +83,26 @@
       margin-top: 1px;
     }
 
+    .active-file {
+      margin-top: 4px;
+      padding: 3px 9px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--text);
+      background: var(--bg-card);
+      font-weight: 500; line-height: 16px;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .active-file:hover:not(:disabled) { background: var(--bg-hover); }
+    .active-file:disabled { cursor: default; }
+    .active-file[data-active="true"] {
+      background: var(--green-soft);
+      border-color: var(--green-border);
+      color: var(--figma-color-text-success, #4ade80);
+    }
     .status-pill {
       display: inline-flex;
       align-items: center;
@@ -486,8 +506,9 @@
         </svg>
       </div>
       <div class="hero-title-group">
-        <div class="hero-title">FigCN Bridge 1.0.1</div>
+        <div class="hero-title">FigCN Bridge 1.0.2</div>
         <div id="heroSub" class="hero-sub">正在连接本地 FigCN 助手…</div>
+        <button id="activeFile" class="active-file" type="button" hidden aria-live="polite">设为活跃文件</button>
       </div>
       <div class="hero-actions">
         <span id="statusPill" class="status-pill connecting">
@@ -550,7 +571,7 @@
 
   <script>
     // 纯本地回环通道（零云端中转，不触碰 figma.com 域名）
-    const UI_VERSION = '1.0.1';
+    const UI_VERSION = '1.0.2';
     let bridgeVersion = '';
     const ENDPOINTS = [
       'http://localhost:18456/bridge',
@@ -615,7 +636,45 @@
     const recentLogs = [];
     let latestMeta = { fileName: '', pageName: '', selectionCount: 0, readOnly: false };
 
+    const activeButton = document.getElementById('activeFile');
+    let connection = null;
+    let routing = null;
+    let online = false;
+
+    function renderActive() {
+      const visible = online && connection?.activationKey && routing && (routing.count > 1 || !routing.active);
+      activeButton.hidden = !visible;
+      heroSubEl.hidden = !!visible;
+      if (!visible) return;
+      activeButton.disabled = routing.active;
+      activeButton.dataset.active = String(routing.active);
+      activeButton.textContent = routing.active ? '✓ 当前为活跃文件' : '设为活跃文件';
+      activeButton.title = routing.active ? 'AI 将操作此文件' : '让 AI 操作此文件，其他窗口将同步取消活跃状态';
+    }
+
+    activeButton.addEventListener('click', async () => {
+      if (!online || activeButton.hidden || activeButton.disabled) return;
+      const current = connection;
+      activeButton.disabled = true;
+      activeButton.textContent = '正在切换…';
+      try {
+        const res = await fetch(activeBase + '/activate', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({clientId:current.clientId, activationKey:current.activationKey}),
+          signal: AbortSignal.timeout(5000)
+        });
+        if (!res.ok) throw Error();
+        // The server broadcasts the authoritative state to all windows.
+      } catch {
+        if (current !== connection || routing?.active) return;
+        activeButton.disabled = false;
+        activeButton.textContent = '切换失败，重试';
+      }
+    });
+
     function setVisualState(state) {
+      online = state === 'connected';
+      renderActive();
       if (state === 'connected') {
         heroEl.classList.add('is-connected');
         statusPillEl.className = 'status-pill ok';
@@ -679,11 +738,12 @@
     }
 
     function postHello() {
+      if (!connection) return;
       latestMeta.readOnly = !!readOnlyEl.checked;
       fetch(`${activeBase}/hello`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(latestMeta),
+        body: JSON.stringify({...latestMeta,clientId:connection.clientId}),
       }).catch(() => {});
     }
 
@@ -692,6 +752,7 @@
         try { es.close(); } catch {}
         es = null;
       }
+      connection = routing = null;
       endpointIndex = idx;
       activeBase = ENDPOINTS[idx];
       setVisualState('connecting');
@@ -710,15 +771,24 @@
         heroSubEl.textContent = version ? '需要 ' + version + '，请更新插件后重开' : '请升级 FigCN 至 4.2.0 或更高版本';
         miniStatusEl.textContent = '请更新';
       }
-      source.addEventListener('version', ev => checkVersion(ev.data, 1));
+      source.addEventListener('active', ev => {
+        if (es !== source) return;
+        routing = JSON.parse(ev.data);
+        renderActive();
+      });
+      source.addEventListener('version', ev => { if (es === source) checkVersion(ev.data, 1); });
       source.addEventListener('connected', ev => {
+        if (es !== source) return;
         opened = true;
         const info = JSON.parse(ev.data);
+        connection = info;
+        routing = null;
         checkVersion(info.packVersion, info.protocol);
         postHello();
       });
 
       source.addEventListener('command', (ev) => {
+        if (es !== source || !online) return;
         try {
           const cmd = JSON.parse(ev.data);
           parent.postMessage({
@@ -735,6 +805,8 @@
       });
 
       source.onerror = () => {
+        if (es !== source) return;
+        connection = routing = null;
         if (!opened && endpointIndex + 1 < ENDPOINTS.length) {
           source.close();
           connectTo(endpointIndex + 1);
