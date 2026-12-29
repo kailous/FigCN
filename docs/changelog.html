@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigCN 更新日志 — v4.2.0 MCP 独立更新与 Windows 代理恢复</title>
-  <meta name="description" content="MCP 能力包与 Bridge 支持独立更新和版本检查，新增描边、渐变和效果编辑。Windows 改进上游代理断线恢复。升级后请重开 Bridge 并刷新工具列表。" />
+  <title>FigCN 更新日志 — v4.2.2 在对话中选择 Figma 文件</title>
+  <meta name="description" content="现在可以在对话中选择 Figma 文件。多个 Bridge 同时连接时，未指定目标的操作会暂停并提示 AI 询问。请升级 FigCN、重开 Bridge 1.0.4 并刷新客户端工具列表，共 25 个 MCP 工具。" />
   <meta name="keywords" content="FigCN 更新日志,常用插件侧边栏,FigCN MCP,FigCN 下载,Figma 汉化最新版本,Figma 智能加速,Figma 中文搜插件,Figma UI3" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
@@ -24,8 +24,8 @@
   <meta property="og:site_name" content="FigCN" />
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/changelog.html" />
-  <meta property="og:title" content="FigCN 更新日志 — v4.2.0 MCP 独立更新与 Windows 代理恢复" />
-  <meta property="og:description" content="MCP 能力包与 Bridge 支持独立更新和版本检查，新增描边、渐变和效果编辑。Windows 改进上游代理断线恢复。升级后请重开 Bridge 并刷新工具列表。" />
+  <meta property="og:title" content="FigCN 更新日志 — v4.2.2 在对话中选择 Figma 文件" />
+  <meta property="og:description" content="现在可以在对话中选择 Figma 文件。多个 Bridge 同时连接时，未指定目标的操作会暂停并提示 AI 询问。请升级 FigCN、重开 Bridge 1.0.4 并刷新客户端工具列表，共 25 个 MCP 工具。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
   <link rel="stylesheet" href="./style.css" />
@@ -224,11 +224,32 @@
       </div>
 
       <div class="release-list">
-        <article class="release-card latest" id="v4.2.0">
+        <article class="release-card latest" id="v4.2.2">
+          <div class="release-head">
+            <div class="release-ver">
+              <h2>v4.2.2</h2>
+              <span class="badge-latest">最新版</span>
+            </div>
+            <time class="release-date" datetime="2026-12-29">2026-12-29</time>
+          </div>
+          <ul>
+            <li>多份设计稿可同时打开 Bridge。首次操作未指定目标时，FigCN 会暂停画布操作并提示 AI 列出文件、页面与选区，等你选择。具体提问方式取决于 AI 客户端。</li>
+            <li>新增 figma_list_files 和 figma_switch_file，共 25 个 MCP 工具。可直接说「切换到 R2 并检查选区」。同名时需要确认，分享链接仅用于推荐候选。</li>
+            <li>支持在 Bridge 点击「设为活跃文件」。新连接不会替换已确认的目标，目标断开后需重新选择剩余文件。</li>
+            <li>请安装 FigCN 4.2.2，重开各窗口的 Bridge 1.0.4 并刷新工具列表。仅升级插件无法启用多文件切换。欢迎通过 <a class="inline-link" href="https://github.com/kailous/FigCN/issues">GitHub Issues</a> 反馈 Windows 实机和多窗口体验。</li>
+          </ul>
+          <div class="release-links">
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.2/FigCN-mac-arm64.zip" download>下载 macOS 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.2/FigCN-win-x64.zip" download>下载 Windows 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.2/FigCN-Bridge.zip" download>下载 Bridge 插件</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/tag/v4.2.2" target="_blank" rel="noopener noreferrer">查看 Release 说明 →</a>
+          </div>
+        </article>
+
+        <article class="release-card" id="v4.2.0">
           <div class="release-head">
             <div class="release-ver">
               <h2>v4.2.0</h2>
-              <span class="badge-latest">最新版</span>
             </div>
             <time class="release-date" datetime="2026-12-29">2026-12-29</time>
           </div>
