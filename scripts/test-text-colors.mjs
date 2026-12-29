@@ -26,7 +26,7 @@ const figma = {
 };
 const context = vm.createContext({ figma, __html__: '' });
 const bundle = process.argv[2];
-const bridge = bundle ? bundle + '/Contents/Resources/plugin-bridge/code.js' : new URL('../plugin-bridge/code.js', import.meta.url);
+const bridge = bundle ? bundle + '/Contents/Resources/plugin-bridge/code.js' : new URL('../mcp/plugin-bridge/code.js', import.meta.url);
 vm.runInContext(readFileSync(bridge, 'utf8'), context);
 const transport = bundle && await (await import('./mcp-local-transport.mjs')).startTransport(bundle + '/Contents/MacOS/figcn-core', figma);
 const call = transport ? transport.call : (name, args, ro) => context.executeTool('figma_' + name, args, ro);

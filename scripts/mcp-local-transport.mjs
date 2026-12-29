@@ -1,6 +1,6 @@
 // Run only against a child process on a fresh loopback port, never the user's running Bridge.
-import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, mkdirSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
@@ -14,6 +14,15 @@ export async function startTransport(core, figma) {
   const port = probe.address().port;
   await new Promise(resolve => probe.close(resolve));
   const home = mkdtempSync(join(tmpdir(), 'figcn-mcp-test-'));
+  const env = { ...process.env, HOME: home };
+  const manage = (...args) => execFileSync(core, ['mcp-pack', ...args], { env, encoding:'utf8' });
+  const previous = process.env.FIGCN_PREVIOUS_PACK;
+  if (previous) {
+    assert.equal(process.platform, 'darwin');
+    const dir = join(home, '.figcn', 'plugin-bridge');
+    mkdirSync(dir, {recursive:true});
+    copyFileSync(previous, join(dir, 'mcp-pack.json'));
+  }
   const child = spawn(core, ['serve', '--port', '0', '--mcp', '--mcp-port', String(port),
     '--ca-dir', join(home, 'ca'), '--cache-dir', join(home, 'cache')],
     { env: { ...process.env, HOME: home }, stdio: ['ignore','pipe','inherit'] });
@@ -48,11 +57,46 @@ export async function startTransport(core, figma) {
     return JSON.parse(result.content[0].text);
   };
   await rpc('initialize', {});
-  const tools = (await rpc('tools/list', {})).tools;
-  assert.equal(new Set(tools.map(t => t.name)).size, 23);
-  assert.equal((await call('get_status')).connected, false);
+  const catalog = async () => (await rpc('tools/list', {})).tools;
+  if (previous) {
+    const events = await fetch(base+'/mcp',{signal:AbortSignal.timeout(9000)});
+    const changes = events.body.pipeThrough(new TextDecoderStream()).getReader();
+    const before = await catalog();
+    assert.match(manage('check','docs/mcp-version.json'), /可更新/);
+    manage('install','docs/mcp-pack.json');
+    let event = '';
+    while (!event.includes('notifications/tools/list_changed')) {
+      const part = await changes.read();
+      assert.ok(!part.done);
+      event += part.value;
+    }
+    await changes.cancel();
+    const after = await catalog();
+    assert.notDeepEqual(before, after);
+    assert.throws(() => manage('install',previous));
+    manage('rollback');
+    assert.deepEqual(await catalog(),before);
+    manage('install','docs/mcp-pack.json');
+    assert.deepEqual(await catalog(),after);
+    console.log('Live install, downgrade rejection and rollback passed');
+  }
+  const tools = await catalog();
+  assert.equal(new Set(tools.map(t => t.name)).size, tools.length);
+  const status = await call('get_status');
+  assert.equal(status.connected, false);
   await assert.rejects(call('get_components'), /Bridge/);
-  const stream = await fetch(base + '/bridge/events', {signal: controller.signal});
+  const version = status.packVersion;
+  for (const suffix of ['', '?bridge=0.0.1&ui=0.0.1&protocol=1', '?bridge='+version+'&ui=legacy&protocol=1', '?bridge='+version+'&ui='+version+'&protocol=2']) {
+    const invalid = await fetch(base + '/bridge/events'+suffix);
+    assert.equal((await call('get_status')).connected,false);
+    await assert.rejects(call('update_node', {nodeId:'invalid'}), /Bridge/);
+    await invalid.body.cancel();
+    for (let i=0;i<100;i++) {
+      if ((await (await fetch(base+'/health')).json()).bridgeClients === 0) break;
+      await new Promise(resolve => setTimeout(resolve,10));
+    }
+  }
+  const stream = await fetch(base + '/bridge/events?bridge='+version+'&ui='+version+'&protocol=1', {signal: controller.signal});
   figma.ui.postMessage = msg => {
     if (msg.type === 'mcp-result') return post('/bridge/result', msg);
   };
@@ -77,6 +121,6 @@ export async function startTransport(core, figma) {
     process.off('exit', cleanup);
     cleanup();
     await pump;
-    console.log('Local release HTTP + Bridge SSE passed, 23 tools, ' + id + ' RPC calls');
+    console.log('Local release HTTP + Bridge SSE passed, ' + tools.length + ' tools, ' + id + ' RPC calls');
   }};
 }

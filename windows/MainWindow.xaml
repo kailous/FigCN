@@ -339,9 +339,39 @@
                         <DockPanel>
                         <Button DockPanel.Dock="Right" x:Name="OpenBridgePluginButton" Content="打开目录" Click="OnOpenBridgePluginClick"/>
                         <Button DockPanel.Dock="Right" x:Name="SyncBridgeButton" Content="更新插件" Background="#1268BB" Margin="0,0,8,0" Click="OnSyncBridgeClick"/>
-                        <TextBlock x:Name="BridgeState" Text="Figma 桥接插件" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="BridgeState" Text="MCP 能力包" VerticalAlignment="Center" TextWrapping="Wrap"/>
                         </DockPanel>
-                        <TextBlock Style="{StaticResource Hint}" Text="在 Figma 的「插件 → 开发」中导入 manifest.json。更新后重新运行插件即可。"/>
+                        <DockPanel Margin="0,6,0,0">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                                <StackPanel.Resources>
+                                    <Style TargetType="Button">
+                                        <Setter Property="FontSize" Value="12"/>
+                                        <Setter Property="Foreground" Value="#B5B5BD"/>
+                                        <Setter Property="Cursor" Value="Hand"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border Background="Transparent" Padding="4,0" MinHeight="24">
+                                                        <ContentPresenter VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="White"/></Trigger>
+                                                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="White"/></Trigger>
+                                                        <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value="0.5"/></Trigger>
+                                                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </StackPanel.Resources>
+                                <Button x:Name="PackCheck" Content="检查更新" Click="OnPackCheckClick"/>
+                                <Border Width="1" Height="12" Background="#55555A" Margin="6,0"/>
+                                <Button x:Name="PackRollback" Content="回退上版" Click="OnPackRollbackClick"/>
+                            </StackPanel>
+                            <TextBlock x:Name="PackVersions" Style="{StaticResource Hint}" Margin="0" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="首次从固定目录导入 manifest.json。更新或回退后请重开 Bridge 并刷新工具列表。"/>
                         </StackPanel></Border><TextBlock Text="快速接入 AI 客户端" Margin="2,0,0,8" Foreground="#C4C4CB" FontWeight="SemiBold"/>
                         <Border Style="{StaticResource Card}"><StackPanel>
                         <ListBox x:Name="Preset" SelectionChanged="OnPresetChanged" Background="#222225"

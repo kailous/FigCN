@@ -424,20 +424,28 @@ struct SettingsView: View {
                         icon: "arrow.triangle.2.circlepath",
                         disabled: state.isUpdatingBridgePlugin
                     ) {
-                        state.updateBridgePluginFromRepo()
+                        state.managePack("install")
                     }
                     PillActionButton(
                         title: "打开目录",
-                        icon: "folder"
+                        icon: "folder",
+                        disabled: state.isUpdatingBridgePlugin
                     ) {
                         state.openBridgePluginFolder()
                     }
                 }
 
-                Text("固定路径：~/.figcn/plugin-bridge/manifest.json · 在 Figma「插件 → 开发 → 导入清单中的插件…」导入一次即可，后续升级自动同步，免重新导入。")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                BridgeVersionRow(
+                    version: state.mcpServerOnline ? state.mcpVersions : "服务启动后核对运行版本",
+                    check: { state.managePack("check") },
+                    rollback: { state.managePack("rollback") }
+                )
+                .disabled(state.isUpdatingBridgePlugin)
+                if !state.packStatus.isEmpty {
+                    Text(state.packStatus).font(.system(size: 11)).foregroundStyle(.secondary)
+                }
+                Text("首次从固定目录导入 manifest.json。更新或回退后请重开 Bridge 并刷新工具列表。")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
             }
 
             settingsSection(title: "快速接入 AI 客户端") {
@@ -788,6 +796,42 @@ private struct SidebarNavRow: View {
 private enum PillButtonStyleKind {
     case primary
     case secondary
+}
+
+private struct BridgeVersionRow: View {
+    let version: String
+    let check: () -> Void
+    let rollback: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(version).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                Button("检查更新", action: check)
+                Divider().frame(height: 11)
+                Button("回退上版", action: rollback)
+            }
+            .buttonStyle(BridgeTextActionStyle())
+            .fixedSize()
+        }
+        .font(.system(size: 11))
+    }
+}
+
+private struct BridgeTextActionStyle: ButtonStyle {
+    @State private var hovered = false
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(hovered && enabled ? Color.primary : Color.secondary)
+            .padding(.horizontal, 4)
+            .frame(height: 24)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed || !enabled ? 0.5 : 1)
+            .onHover { hovered = $0 }
+    }
 }
 
 private struct PillActionButton: View {

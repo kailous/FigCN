@@ -1,4 +1,5 @@
 using System.IO;
+using FigCN.Services;
 using System.Net.Http;
 using System.Text.Json;
 using System.Windows;
@@ -95,6 +96,7 @@ public partial class MainWindow
         CertMessage.Text = _warningAt.HasValue ? "证书被拒绝，请重新安装并重启 Figma" : "根证书尚未受信任";
         CertBanner.Visibility = !_trusted || _warningAt.HasValue ? Visibility.Visible : Visibility.Collapsed;
         QuickCert.Content = _trusted ? "重新安装" : "安装证书";
+        if (!_online) PackVersions.Text = "服务启动后核对运行版本";
         McpState.Text = !_config.McpEnabled ? "MCP 服务未开启" : !_isRunning ? "等待启动 FigCN 主服务" :
             !_online ? "等待本地服务响应" : _connected ? "已连接 Figma" : "服务已就绪，请在 Figma 运行 FigCN Bridge";
         McpAddress.Text = $"http://127.0.0.1:{McpPort}/mcp   ·   /sse";
@@ -110,6 +112,7 @@ public partial class MainWindow
         {
             using var doc = JsonDocument.Parse(await HealthHttp.GetStringAsync($"http://127.0.0.1:{McpPort}/health"));
             _online = doc.RootElement.GetProperty("server").GetString() == "figcn-mcp";
+            PackVersions.Text = doc.RootElement.TryGetProperty("versionStatus", out var status) ? status.GetString() : "请升级 FigCN 内核";
             _connected = _online && doc.RootElement.GetProperty("bridgeConnected").GetBoolean();
         }
         catch { _online = _connected = false; }
@@ -138,6 +141,18 @@ public partial class MainWindow
 
     private void HandleCoreLog(string line)
     {
+        if (ProxyRecovery.IsConnectFailure(line))
+        {
+            var result = _recovery.Observe(Environment.TickCount64);
+            if (result.suppressed > 0) AppendLog($"[上游] 已合并 {result.suppressed} 条重复连接错误");
+            if (result.log) AppendLog(line);
+            if (result.check && _isRunning && _config.UpstreamEnabled)
+            {
+                AppendLog("[上游] 连接连续失败，正在复检代理");
+                _ = RecoverAsync(false, true);
+            }
+            return;
+        }
         if (line.StartsWith("[FigCN] UPDATED ", StringComparison.Ordinal))
             Dispatcher.InvokeAsync(() => RecordUpdates(line));
         if (!line.StartsWith("[FigCN] MITM 处理失败 (www.figma.com):", StringComparison.Ordinal) ||

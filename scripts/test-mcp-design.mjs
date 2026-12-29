@@ -55,7 +55,7 @@ const figma = { mixed: text.fills, showUI() {}, on() {}, ui: { postMessage() {} 
   viewport: { center: { x: 1, y: 2 }, scrollAndZoomIntoView: n => { zoom = n; } } };
 const ctx = vm.createContext({ figma, __html__: '' });
 const bundle = process.argv[2];
-const bridge = bundle ? bundle + '/Contents/Resources/plugin-bridge/code.js' : new URL('../plugin-bridge/code.js', import.meta.url);
+const bridge = bundle ? bundle + '/Contents/Resources/plugin-bridge/code.js' : new URL('../mcp/plugin-bridge/code.js', import.meta.url);
 vm.runInContext(readFileSync(bridge, 'utf8'), ctx);
 const transport = bundle && await (await import('./mcp-local-transport.mjs')).startTransport(bundle + '/Contents/MacOS/figcn-core', figma);
 const call = transport ? transport.call : (name, args = {}, ro = false) => ctx.executeTool('figma_' + name, args, ro);
@@ -120,5 +120,16 @@ await mode({ modeId: 'dark' });
 assert.equal(frame.explicitVariableModes.a, 'dark');
 await mode({ inherit: true });
 assert.equal(frame.explicitVariableModes.a, undefined);
+frame.strokes = [solid];
+frame.effects = [];
+const updateStyle = args => call('update_node', { nodeId:'f', ...args });
+await assert.rejects(updateStyle({ strokeOpacity: 2 }));
+await updateStyle({ strokeColor:'#FFFFFF', strokeOpacity:0.1, linearGradient:['#111111','#222222'],
+  layerBlur:3, shadow:{x:0,y:4,radius:8,color:'#00000040'} });
+assert.equal(frame.strokes[0].opacity,0.1);
+assert.equal(frame.strokes[0].color.b,1);
+assert.equal(frame.effects.length,2);
+assert.equal(frame.fills[0].gradientStops.length,2);
+await assert.rejects(updateStyle({ layerBlur: 3 }));
 console.log('Design MCP tests passed');
 await transport?.close();

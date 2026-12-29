@@ -3,6 +3,7 @@ mod enhance;
 mod lang;
 mod mcp;
 mod netopt;
+mod pack;
 mod proxy;
 mod upstream;
 
@@ -20,6 +21,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    McpPack { action: String, file: Option<PathBuf> },
     /// 启动本地代理服务
     Serve {
         #[arg(long, default_value = "127.0.0.1")]
@@ -107,6 +109,9 @@ async fn main() -> Result<()> {
     let base = default_base_dir();
 
     match cli.command {
+        Commands::McpPack { action, file } => {
+            println!("{}", pack::manage(&base, &action, file.as_deref())?);
+        }
         Commands::Serve {
             host,
             port,

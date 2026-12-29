@@ -30,13 +30,15 @@ final class AppState: ObservableObject {
     @Published var isInstallingUpdate: Bool = false
     @Published var updateProgressText: String?
     @Published var mcpServerOnline: Bool = false
+    @Published var mcpVersions = ""
+    @Published var packStatus = ""
     @Published var mcpBridgeConnected: Bool = false
     @Published var mcpBridgeFileName: String = ""
     @Published var mcpBridgeReadOnly: Bool = false
     @Published var isUpdatingBridgePlugin: Bool = false
 
     var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.1.9"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.2.0"
     }
 
     private let coreManager = CoreProcessManager()
@@ -68,7 +70,7 @@ final class AppState: ObservableObject {
     init() {
         loadConfig()
         config.launchAtLogin = LaunchAtLoginManager.isEnabled
-        syncBundledBridgePlugin()
+        managePack("ensure")
         loadCachedSpeedSummary()
         checkLeftoverBackupOnLaunch()
         startProxyWatcher()
@@ -202,6 +204,7 @@ final class AppState: ObservableObject {
 
     func checkForUpdates(manual: Bool = false) {
         guard !isCheckingUpdate, !isInstallingUpdate else { return }
+        managePack("check")
         if manual { manualUpdateResult = nil }
         isCheckingUpdate = true
         let currentVer = appVersion
@@ -961,6 +964,7 @@ final class AppState: ObservableObject {
                 let decoded = try JSONDecoder().decode(McpHealthResponse.self, from: data)
                 await MainActor.run {
                     self.mcpServerOnline = decoded.ok
+                    self.mcpVersions = decoded.versionStatus ?? "请升级 FigCN 内核"
                     self.mcpBridgeConnected = decoded.bridgeConnected
                     self.mcpBridgeFileName = decoded.bridgeInfo?.fileName ?? ""
                     self.mcpBridgeReadOnly = decoded.bridgeInfo?.readOnly ?? false
@@ -993,9 +997,9 @@ final class AppState: ObservableObject {
             return res
         }
         let candidates = [
-            URL(fileURLWithPath: fm.currentDirectoryPath).appendingPathComponent("plugin-bridge"),
-            URL(fileURLWithPath: fm.currentDirectoryPath).deletingLastPathComponent().appendingPathComponent("plugin-bridge"),
-            URL(fileURLWithPath: "/Users/kailous/Documents/Repos/FigCN/plugin-bridge"),
+            URL(fileURLWithPath: fm.currentDirectoryPath).appendingPathComponent("mcp/plugin-bridge"),
+            URL(fileURLWithPath: fm.currentDirectoryPath).deletingLastPathComponent().appendingPathComponent("mcp/plugin-bridge"),
+            URL(fileURLWithPath: "/Users/kailous/Documents/Repos/FigCN/mcp/plugin-bridge"),
         ]
         for url in candidates where fm.fileExists(atPath: url.appendingPathComponent("manifest.json").path) {
             return url
@@ -1018,30 +1022,32 @@ final class AppState: ObservableObject {
         return BridgeFiles.valid(BridgeFiles.read(dest)) ? dest : nil
     }
 
-    /// 直接从 GitHub 仓库拉取最新 FigCN Bridge 插件文件到固定目录 ~/.figcn/plugin-bridge
-    func updateBridgePluginFromRepo() {
+    func managePack(_ action: String) {
         guard !isUpdatingBridgePlugin else { return }
         isUpdatingBridgePlugin = true
-        let dest = bridgePluginInstallDir
-        appendLog("[MCP] 正在从 GitHub 仓库同步最新 FigCN Bridge 插件到 \(dest.path)…")
-
         Task {
             defer { isUpdatingBridgePlugin = false }
             do {
-                let files = try await BridgeFiles.download { appendLog("[MCP] " + $0) }
-                try BridgeFiles.install(files, to: dest)
-                appendLog("[MCP] 已校验并同步 Bridge 到 \(dest.path)")
-                showFeedback(.success, "FigCN Bridge 已同步到最新版（免重新导入）")
+                let message = try await Task.detached {
+                    var args = ["mcp-pack", action]
+                    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                    defer { try? FileManager.default.removeItem(at: file) }
+                    if action == "install" || action == "check" {
+                        let resource = action == "check" ? "mcp-version.json" : "mcp-pack.json"
+                        let url = URL(string: "https://figcn.rainforest.org.cn/" + resource)!
+                        let (data, response) = try await URLSession.shared.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15))
+                        guard (response as? HTTPURLResponse)?.statusCode == 200, data.count < 4000000 else { throw URLError(.badServerResponse) }
+                        try data.write(to: file, options: .atomic)
+                        args.append(file.path)
+                    }
+                    return try CoreProcessManager.runOneShot(args)
+                }.value
+                packStatus = message
+                if action == "install" || action == "rollback" { showFeedback(.success, message) }
             } catch {
-                appendLog("[MCP] 远端插件同步失败：\(error.localizedDescription)")
-                if BridgeFiles.valid(BridgeFiles.read(dest)) {
-                    showFeedback(.info, "同步失败，已保留现有插件")
-                } else if syncBundledBridgePlugin() != nil {
-                    showFeedback(.info, "同步失败，已恢复内置插件")
-                } else {
-                    showFeedback(.error, "Bridge 文件不完整，请重新安装 FigCN")
-                }
+                packStatus = "能力包操作失败，已保留本地文件。"+error.localizedDescription
             }
+            appendLog("[MCP] " + packStatus)
         }
     }
 

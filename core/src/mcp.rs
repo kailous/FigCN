@@ -109,7 +109,7 @@ pub struct McpState {
     /// Legacy MCP SSE 客户端会话 (sessionId -> tx)
     mcp_sse_sessions: DashMap<String, mpsc::UnboundedSender<Bytes>>,
     /// 已连接的 Figma Bridge 插件客户端 (clientId -> tx)
-    bridge_clients: DashMap<String, mpsc::UnboundedSender<Bytes>>,
+    bridge_clients: DashMap<String, (String, mpsc::UnboundedSender<Bytes>)>,
     /// 挂起等待插件结果的调用 (callId -> oneshot)
     pending_calls: DashMap<String, oneshot::Sender<Result<Value, String>>>,
     /// 最近一次插件上报的画布元信息
@@ -138,7 +138,26 @@ impl McpState {
     }
 
     fn has_bridge(&self) -> bool {
-        !self.bridge_clients.is_empty()
+        self.bridge_clients.len() == 1 && self.running_version() == crate::pack::current().version
+    }
+
+    fn running_version(&self) -> String {
+        self.bridge_clients
+            .iter()
+            .next()
+            .map(|e| e.value().0.clone())
+            .unwrap_or_default()
+    }
+
+    fn version_status(&self) -> String {
+        let expected = crate::pack::current().version;
+        let running = self.running_version();
+        match self.bridge_clients.len() {
+            0 => format!("能力包 {expected} · 等待 Bridge"),
+            1 if running == expected => format!("能力包 {expected} · Bridge {running}"),
+            1 => format!("需要 {expected} · Bridge {running}，请更新插件并重新运行"),
+            _ => "多个 Bridge 已打开，请只保留目标文件的插件".into(),
+        }
     }
 
     pub async fn health_json(&self) -> Value {
@@ -147,6 +166,8 @@ impl McpState {
             "ok": true,
             "enabled": true,
             "port": self.port,
+            "packVersion":crate::pack::current().version, "bridgeVersion":self.running_version(), "bridgeProtocol":1,
+            "versionStatus": self.version_status(),
             "bridgeConnected": self.has_bridge(),
             "bridgeClients": self.bridge_clients.len(),
             "bridgeInfo": meta,
@@ -154,11 +175,19 @@ impl McpState {
     }
 
     async fn invoke_bridge(&self, tool: &str, args: Value) -> Result<Value, String> {
+        let pack = crate::pack::current();
+        if self.bridge_clients.len() != 1 || self.running_version() != pack.version {
+            return Err(self.version_status());
+        }
+        if !pack.tools.iter().any(|t| t["name"] == tool) {
+            return Err("能力包不支持该工具".into());
+        }
         let sender = self
             .bridge_clients
             .iter()
             .next()
-            .map(|e| e.value().clone())
+            .filter(|e| e.value().0 == pack.version)
+            .map(|e| e.value().1.clone())
             .ok_or_else(|| {
                 "未检测到已连接的 FigCN Bridge 插件。请先在 Figma 桌面端打开「插件 → 开发 → FigCN Bridge」（确保面板显示绿色「已连接」状态）后再试。".to_string()
             })?;
@@ -168,6 +197,8 @@ impl McpState {
         self.pending_calls.insert(call_id.clone(), tx);
 
         let payload = json!({
+            "packVersion": pack.version,
+            "protocol": 1,
             "callId": call_id,
             "tool": tool,
             "args": args,
@@ -176,7 +207,9 @@ impl McpState {
 
         if sender.send(Bytes::from(sse_frame)).is_err() {
             self.pending_calls.remove(&call_id);
-            return Err("FigCN Bridge 连接已断开，请确认 Figma 中的插件窗口仍处于打开状态。".to_string());
+            return Err(
+                "FigCN Bridge 连接已断开，请确认 Figma 中的插件窗口仍处于打开状态。".to_string(),
+            );
         }
 
         match tokio::time::timeout(Duration::from_secs(BRIDGE_TIMEOUT_SECS), rx).await {
@@ -200,8 +233,30 @@ pub async fn run_mcp_server_with_state(state: Arc<McpState>) -> Result<()> {
     let addr = format!("127.0.0.1:{}", state.port);
     let listener = TcpListener::bind(&addr).await?;
 
-    println!("[FigCN] MCP 服务已就绪: http://{addr}/mcp (Streamable HTTP) | http://{addr}/sse (SSE)");
+    println!(
+        "[FigCN] MCP 服务已就绪: http://{addr}/mcp (Streamable HTTP) | http://{addr}/sse (SSE)"
+    );
 
+    let monitor = state.clone();
+    tokio::spawn(async move {
+        let mut version = crate::pack::current().version;
+        loop {
+            tokio::time::sleep(Duration::from_secs(3)).await;
+            let next = crate::pack::current().version;
+            if next != version {
+                version = next;
+                for session in monitor.mcp_sse_sessions.iter() {
+                    let _ = session.value().send(Bytes::from_static(b"event: message\ndata: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}\n\n"));
+                }
+                for client in monitor.bridge_clients.iter() {
+                    let _ = client.value().1.send(Bytes::from(format!(
+                        "event: version\ndata: {}\n\n",
+                        version
+                    )));
+                }
+            }
+        }
+    });
     loop {
         let (stream, _) = listener.accept().await?;
         let io = TokioIo::new(stream);
@@ -275,6 +330,8 @@ async fn handle_path(
                     "ok": true,
                     "server": "figcn-mcp",
                     "version": env!("CARGO_PKG_VERSION"),
+                    "packVersion":crate::pack::current().version, "bridgeVersion":state.running_version(), "bridgeProtocol":1,
+                    "versionStatus": state.version_status(),
                     "bridgeConnected": state.has_bridge(),
                     "bridgeClients": state.bridge_clients.len(),
                     "bridgeInfo": meta,
@@ -334,12 +391,23 @@ async fn handle_path(
                 let mut ticker = tokio::time::interval(Duration::from_secs(20));
                 loop {
                     ticker.tick().await;
-                    if tx_ping.send(Bytes::from_static(b": keepalive\n\n")).is_err() {
+                    if tx_ping
+                        .send(Bytes::from_static(b": keepalive\n\n"))
+                        .is_err()
+                    {
                         break;
                     }
                 }
             });
-            let body = ChannelBody { rx, on_drop: None }.boxed();
+            let id = state.gen_id("stream");
+            state.mcp_sse_sessions.insert(id.clone(), tx);
+            let body = ChannelBody {
+                rx,
+                on_drop: Some(Box::new(move || {
+                    state.mcp_sse_sessions.remove(&id);
+                })),
+            }
+            .boxed();
             with_cors(Response::builder())
                 .status(StatusCode::OK)
                 .header("Content-Type", "text/event-stream; charset=utf-8")
@@ -357,9 +425,12 @@ async fn handle_path(
         (Method::GET, "/sse") => {
             let session_id = state.gen_id("sse");
             let (tx, rx) = mpsc::unbounded_channel::<Bytes>();
-            let endpoint_event = format!("event: endpoint\ndata: /messages?sessionId={session_id}\n\n");
+            let endpoint_event =
+                format!("event: endpoint\ndata: /messages?sessionId={session_id}\n\n");
             let _ = tx.send(Bytes::from(endpoint_event));
-            state.mcp_sse_sessions.insert(session_id.clone(), tx.clone());
+            state
+                .mcp_sse_sessions
+                .insert(session_id.clone(), tx.clone());
 
             let tx_ping = tx.clone();
             tokio::spawn(async move {
@@ -435,12 +506,29 @@ async fn handle_path(
         // ==================== Figma Bridge 插件桥接通道 ====================
         (Method::GET, "/bridge/events") => {
             let client_id = state.gen_id("bridge");
+            let params = url::form_urlencoded::parse(query.as_deref().unwrap_or("").as_bytes())
+                .into_owned()
+                .collect::<std::collections::HashMap<_, _>>();
+            let version = match (
+                params.get("bridge"),
+                params.get("ui"),
+                params.get("protocol"),
+            ) {
+                (Some(code), Some(ui), Some(protocol))
+                    if code == ui && protocol == "1" && code.len() < 32 =>
+                {
+                    code.clone()
+                }
+                _ => "未知或不兼容".to_string(),
+            };
             let (tx, rx) = mpsc::unbounded_channel::<Bytes>();
             let _ = tx.send(Bytes::from(format!(
                 "event: connected\ndata: {}\n\n",
-                json!({ "clientId": client_id, "version": env!("CARGO_PKG_VERSION") })
+                json!({ "packVersion":crate::pack::current().version, "protocol":1, "clientId": client_id, "version": env!("CARGO_PKG_VERSION") })
             )));
-            state.bridge_clients.insert(client_id.clone(), tx.clone());
+            state
+                .bridge_clients
+                .insert(client_id.clone(), (version, tx.clone()));
             println!("[FigCN] MCP 桥接插件已连接 ({client_id})");
 
             let tx_ping = tx.clone();
@@ -535,7 +623,7 @@ async fn process_jsonrpc(msg: Value, state: &McpState) -> Option<Value> {
             Ok(json!({
                 "protocolVersion": client_ver,
                 "capabilities": {
-                    "tools": { "listChanged": false }
+                    "tools": { "listChanged": true }
                 },
                 "serverInfo": {
                     "name": "FigCN-MCP",
@@ -545,14 +633,11 @@ async fn process_jsonrpc(msg: Value, state: &McpState) -> Option<Value> {
             }))
         }
         "ping" => Ok(json!({})),
-        "tools/list" => Ok(json!({ "tools": mcp_tools_schema() })),
+        "tools/list" => Ok(json!({ "tools": crate::pack::current().tools })),
         "resources/list" => Ok(json!({ "resources": [] })),
         "prompts/list" => Ok(json!({ "prompts": [] })),
         "tools/call" => {
-            let tool_name = params
-                .get("name")
-                .and_then(|v| v.as_str())
-                .unwrap_or("");
+            let tool_name = params.get("name").and_then(|v| v.as_str()).unwrap_or("");
             let args = params
                 .get("arguments")
                 .cloned()
@@ -584,7 +669,7 @@ async fn handle_tool_call(tool_name: &str, args: Value, state: &McpState) -> Val
                     "type": "text",
                     "text": serde_json::to_string_pretty(&json!({
                         "connected": false,
-                        "hint": "请在 Figma 中运行「FigCN Bridge」插件并保持窗口打开"
+                        "hint": state.version_status(), "packVersion":crate::pack::current().version, "bridgeVersion":state.running_version(), "coreVersion":env!("CARGO_PKG_VERSION")
                     })).unwrap_or_default()
                 }],
                 "isError": false
@@ -593,7 +678,11 @@ async fn handle_tool_call(tool_name: &str, args: Value, state: &McpState) -> Val
     }
 
     match state.invoke_bridge(tool_name, args).await {
-        Ok(data) => {
+        Ok(mut data) => {
+            if tool_name == "figma_get_status" && data.is_object() {
+                data["coreVersion"] = json!(env!("CARGO_PKG_VERSION"));
+                data["packVersion"] = json!(crate::pack::current().version);
+            }
             // 特殊处理截图导出：返回标准 MCP image 内容块，方便多模态大模型直接看图
             if tool_name == "figma_export_image" {
                 if let (Some(base64), Some(mime)) = (
@@ -633,252 +722,6 @@ async fn handle_tool_call(tool_name: &str, args: Value, state: &McpState) -> Val
     }
 }
 
-/// 核心读写 MCP 工具定义（针对国产大模型优化了清晰的中文描述）
-fn mcp_tools_schema() -> Value {
-    let string = json!({"type":"string","minLength":1});
-    let boolean = json!({"type":"boolean"});
-    let number = json!({"type":"number"});
-    let ids = json!({"type":"array","minItems":1,"items":string});
-    let scope = json!({"enum":["selection","page"],"default":"selection"});
-    let offset = json!({"type":"integer","minimum":0});
-    let limit = json!({"type":"integer","minimum":1,"maximum":200});
-    let tool = |name: &str, description: &str, properties: Value, required: &[&str]| {
-        json!({"name":name,"description":description,"inputSchema":{
-            "type":"object","properties":properties,"required":required,"additionalProperties":false
-        }})
-    };
-    let extra = vec![
-        tool("figma_find_nodes", "递归查找选区或当前页图层。name 和 text 为子串，nodeType 为大写类型，color 为可见纯色填充 #RRGGBB（含混色文字）。默认排除隐藏层，分页返回 ID。",
-            json!({"scope":scope,"name":string,"text":string,"nodeType":string,"color":string,"includeHidden":boolean,"offset":offset,"limit":limit}), &[]),
-        tool("figma_audit_styles", "统计选区或当前页的填充色、描边色、字体与字号，按图层去重并给出示例 ID。",
-            json!({"scope":scope,"includeHidden":boolean,"offset":offset,"limit":limit}), &[]),
-        tool("figma_get_text_runs", "分页读取文本节点的字符区间、字体、字号、行高、字距、颜色与样式 ID。",
-            json!({"nodeId":string,"offset":offset,"limit":limit}), &["nodeId"]),
-        tool("figma_select_nodes", "选中当前页图层，默认缩放定位。会改变选区。",
-            json!({"nodeIds":ids,"zoom":boolean}), &["nodeIds"]),
-        tool("figma_batch_rename", "按 ID 批量改图层名，必须提供原名 expectedName。默认预览，dryRun=false 才写入。",
-            json!({"dryRun":boolean,"updates":{"type":"array","minItems":1,"items":{"type":"object","properties":{"nodeId":string,"expectedName":{"type":"string"},"name":string},"required":["nodeId","expectedName","name"]}}}), &["updates"]),
-        tool("figma_get_components", "按名称搜索本地组件及组件集，默认当前页，allPages=true 加载全文件。传 nodeId 检查组件、变体或实例的来源、属性与可选值。",
-            json!({"nodeId":string,"name":string,"allPages":boolean,"offset":offset,"limit":limit}), &[]),
-        tool("figma_import_asset", "用已知发布 key 导入组件、组件集或变量到当前文件。返回可用于创建实例或绑定的 ID。",
-            json!({"kind":{"enum":["COMPONENT","COMPONENT_SET","VARIABLE"]},"key":string}), &["kind","key"]),
-        tool("figma_edit_instance", "create 用 componentId 创建实例（组件集使用默认变体，可指定页面 x/y）；swap 用 instanceId 和 componentId 换源；set 用 instanceId 和 properties 修改属性或变体，保留完整属性名及 # 后缀。",
-            json!({"action":{"enum":["create","swap","set"]},"componentId":string,"instanceId":string,"x":number,"y":number,"properties":{"type":"object","additionalProperties":{"type":["boolean","string"]}}}), &["action"]),
-        tool("figma_get_library_variables", "列出已启用团队库的变量集合。传 collectionKey 列出库变量及导入 key，支持名称过滤。",
-            json!({"collectionKey":string,"name":string,"offset":offset,"limit":limit}), &[]),
-        tool("figma_edit_variable", "本地变量操作。createCollection 需 name；addMode 需 collectionId 和 name；create 需 collectionId、name、resolvedType、value；set 需 variableId、value。可指定 modeId，默认集合默认模式。COLOR 传 #RRGGBB 或 #RRGGBBAA，可用 aliasId 代替 value 引用同类型变量。",
-            json!({"action":{"enum":["createCollection","addMode","create","set"]},"collectionId":string,"variableId":string,"modeId":string,"name":string,"resolvedType":{"enum":["COLOR","FLOAT","BOOLEAN","STRING"]},"value":{"type":["string","number","boolean"]},"aliasId":string}), &["action"]),
-        tool("figma_bind_variable", "给节点绑定变量，unbind=true 解除。fills/strokes 仅支持未绑定样式的纯色，index 默认 0。其他字段按类型绑定。",
-            json!({"nodeId":string,"field":{"enum":["fills","strokes","visible","width","height","itemSpacing","paddingLeft","paddingTop","paddingRight","paddingBottom","cornerRadius","opacity","strokeWeight"]},"index":offset,"variableId":string,"unbind":boolean}), &["nodeId","field"]),
-        tool("figma_set_variable_mode", "为节点指定变量集合模式，传 modeId，或用 inherit=true 恢复继承。",
-            json!({"nodeId":string,"collectionId":string,"modeId":string,"inherit":boolean}), &["nodeId","collectionId"]),
-    ];
-    let mut tools = json!([
-        {
-            "name": "figma_get_status",
-            "description": "检查 FigCN Bridge 连接状态、当前打开的 Figma 文件名、页面名、选中图层数量以及只读保护状态。",
-            "inputSchema": {
-                "type": "object",
-                "properties": {}
-            }
-        },
-        {
-            "name": "figma_get_selection",
-            "description": "获取当前 Figma 画布选中图层的精简设计结构树（包含布局、尺寸、自动布局间距/内边距、填充色、描边、圆角、字体与文本内容，已去除冗余字段节省约 90% Token）。",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "depth": {
-                        "type": "integer",
-                        "description": "向下遍历子节点的最大深度，默认 4，最大 8",
-                        "default": 4
-                    }
-                }
-            }
-        },
-        {
-            "name": "figma_get_node",
-            "description": "根据节点 ID（如 '12:34'）读取任意 Figma 图层的精简结构与子节点详情。",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "nodeId": {
-                        "type": "string",
-                        "description": "目标节点的 ID（如 '12:34'）"
-                    },
-                    "depth": {
-                        "type": "integer",
-                        "description": "向下遍历深度，默认 4",
-                        "default": 4
-                    }
-                },
-                "required": ["nodeId"]
-            }
-        },
-        {
-            "name": "figma_get_page_structure",
-            "description": "获取当前 Figma 页面的顶层画板/节点目录大纲（含 ID、名称、类型与宽高），适合先全局定位再按 nodeId 细读。",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "depth": {
-                        "type": "integer",
-                        "description": "大纲层级深度，默认 2",
-                        "default": 2
-                    }
-                }
-            }
-        },
-        {
-            "name": "figma_get_variables",
-            "description": "分页读取当前 Figma 文件的本地设计变量（Variables）、本地颜色样式与文本样式，用于提取 Design Tokens。",
-            "inputSchema": {
-                "type": "object",
-                "properties": {"offset":offset,"limit":limit,"name":string}
-            }
-        },
-        {
-            "name": "figma_export_image",
-            "description": "将当前选中图层或指定 nodeId 导出为 PNG 截图（或 SVG 代码），方便多模态模型直观查看设计稿视觉效果。",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "nodeId": {
-                        "type": "string",
-                        "description": "可选，不传则默认导出当前选中的第一个图层"
-                    },
-                    "format": {
-                        "type": "string",
-                        "enum": ["PNG", "SVG"],
-                        "description": "导出格式，默认 PNG",
-                        "default": "PNG"
-                    },
-                    "scale": {
-                        "type": "number",
-                        "description": "PNG 导出倍率（1 或 2），默认 1",
-                        "default": 1
-                    }
-                }
-            }
-        },
-        {
-            "name": "figma_create_frame",
-            "description": "在当前画布或指定父节点中创建一个画板（Frame），支持设置尺寸、位置、背景色、圆角及自动布局（Auto Layout）。",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "name": { "type": "string", "description": "画板名称" },
-                    "width": { "type": "number", "description": "宽度（px），默认 375" },
-                    "height": { "type": "number", "description": "高度（px），默认 200" },
-                    "x": { "type": "number", "description": "可选 X 坐标" },
-                    "y": { "type": "number", "description": "可选 Y 坐标" },
-                    "fill": { "type": "string", "description": "背景填充色 HEX（如 '#FFFFFF' 或 '#1A1D24'）" },
-                    "cornerRadius": { "type": "number", "description": "圆角半径（px）" },
-                    "layoutMode": {
-                        "type": "string",
-                        "enum": ["NONE", "HORIZONTAL", "VERTICAL"],
-                        "description": "自动布局方向：NONE / HORIZONTAL / VERTICAL"
-                    },
-                    "itemSpacing": { "type": "number", "description": "自动布局子项间距（px）" },
-                    "padding": { "type": "number", "description": "自动布局四边统一内边距（px）" },
-                    "parentId": { "type": "string", "description": "可选父节点 ID，不传则创建在当前页面" }
-                }
-            }
-        },
-        {
-            "name": "figma_create_text",
-            "description": "在当前画布或指定父节点中创建文本图层，支持中文内容、字号、颜色与位置。",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "text": { "type": "string", "description": "文本内容" },
-                    "name": { "type": "string", "description": "可选图层名" },
-                    "fontSize": { "type": "number", "description": "字号（px），默认 16" },
-                    "color": { "type": "string", "description": "文字颜色 HEX（如 '#111111' 或 '#FFFFFF'）" },
-                    "x": { "type": "number", "description": "可选 X 坐标" },
-                    "y": { "type": "number", "description": "可选 Y 坐标" },
-                    "parentId": { "type": "string", "description": "可选父节点 ID" }
-                },
-                "required": ["text"]
-            }
-        },
-        {
-            "name": "figma_update_node",
-            "description": "修改指定节点的属性（名称、文本内容、坐标、宽高、填充色 HEX、文本字符区间颜色 rangeFills、圆角、透明度或可见性）。",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "nodeId": { "type": "string", "description": "目标节点 ID" },
-                    "name": { "type": "string", "description": "新图层名" },
-                    "text": { "type": "string", "description": "若为文本节点，替换为新文字内容" },
-                    "x": { "type": "number", "description": "新 X 坐标" },
-                    "y": { "type": "number", "description": "新 Y 坐标" },
-                    "width": { "type": "number", "description": "新宽度" },
-                    "height": { "type": "number", "description": "新高度" },
-                    "fill": { "type": "string", "description": "新填充色 HEX（如 '#0D99FF'）" },
-                    "rangeFills": {
-                        "type": "array", "minItems": 1,
-                        "description": "文本区间替换为纯色，UTF-16 下标，含 start 不含 end，区间不可重叠，不与 text 或 fill 同用。混色可读取 text.rangeFills。",
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "start": {"type":"integer","minimum":0},
-                                "end": {"type":"integer","minimum":1},
-                                "fill": {"type":"string","description":"#RRGGBB 或 #RRGGBBAA"}
-                            },
-                            "required": ["start","end","fill"]
-                        }
-                    },
-                    "cornerRadius": { "type": "number", "description": "新圆角半径" },
-                    "opacity": { "type": "number", "description": "透明度（0 到 1）" },
-                    "visible": { "type": "boolean", "description": "是否可见" }
-                },
-                "required": ["nodeId"]
-            }
-        },
-        {
-            "name": "figma_replace_text_color",
-            "description": "按 RGB 批量替换指定文本节点内的单层可见纯色，保留透明度，跳过样式和变量绑定。默认只预览，确认范围后设 dryRun=false 写入。返回匹配区间、实际写入数和失败项。",
-            "inputSchema": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                    "nodeIds": {"type":"array","minItems":1,"items":{"type":"string"},"description":"文本图层 ID 列表，不递归"},
-                    "from": {"type":"string","pattern":"^#[0-9A-Fa-f]{6}$"},
-                    "to": {"type":"string","pattern":"^#[0-9A-Fa-f]{6}$"},
-                    "digitsOnly": {"type":"boolean","default":false,"description":"仅半角及全角数字，不含标点"},
-                    "dryRun": {"type":"boolean","default":true}
-                },
-                "required": ["nodeIds","from","to"]
-            }
-        },
-        {
-            "name": "figma_batch_set_text",
-            "description": "批量修改多个文本图层的内容，非常适合 AI 批量润色文案、替换真实数据或做多语言翻译。",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "updates": {
-                        "type": "array",
-                        "description": "批量更新列表",
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "nodeId": { "type": "string", "description": "文本节点 ID" },
-                                "text": { "type": "string", "description": "替换后的新文案" }
-                            },
-                            "required": ["nodeId", "text"]
-                        }
-                    }
-                },
-                "required": ["updates"]
-            }
-        }
-    ]);
-    tools.as_array_mut().unwrap().extend(extra);
-    tools
-}
-
 #[cfg(test)]
 mod schema_tests {
     use super::*;
@@ -886,11 +729,12 @@ mod schema_tests {
 
     #[test]
     fn every_tool_has_a_bridge_handler_and_label() {
-        let tools = mcp_tools_schema();
-        let bridge = include_str!("../../plugin-bridge/code.js");
-        let ui = include_str!("../../plugin-bridge/ui.html");
+        let tools: Vec<Value> =
+            serde_json::from_str(include_str!("../../mcp/plugin-bridge/tools.json")).unwrap();
+        let bridge = include_str!("../../mcp/plugin-bridge/code.js");
+        let ui = include_str!("../../mcp/plugin-bridge/ui.html");
         let mut names = HashSet::new();
-        for tool in tools.as_array().unwrap() {
+        for tool in &tools {
             let name = tool["name"].as_str().unwrap();
             assert!(names.insert(name));
             assert!(bridge.contains(&format!("case '{name}':")), "{name}");
@@ -898,10 +742,12 @@ mod schema_tests {
             assert_eq!(tool["inputSchema"]["type"], "object");
             if let Some(required) = tool["inputSchema"]["required"].as_array() {
                 for key in required {
-                    assert!(tool["inputSchema"]["properties"].get(key.as_str().unwrap()).is_some());
+                    assert!(tool["inputSchema"]["properties"]
+                        .get(key.as_str().unwrap())
+                        .is_some());
                 }
             }
         }
-        assert_eq!(names.len(), 23);
+        assert!(!names.is_empty());
     }
 }

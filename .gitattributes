@@ -1,0 +1,4 @@
+mcp/plugin-bridge/* text eol=lf
+mcp/plugin-bridge/*.png binary
+docs/mcp-*.json text eol=lf
+core/src/mcp-public.bin binary

@@ -175,6 +175,7 @@ struct McpHealthBridgeInfo: Codable {
 
 struct McpHealthResponse: Codable {
     let ok: Bool
+    let versionStatus: String?
     let bridgeConnected: Bool
     let bridgeClients: Int?
     let bridgeInfo: McpHealthBridgeInfo?

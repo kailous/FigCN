@@ -113,7 +113,13 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _proxyWatchTimer;
     private readonly DispatcherTimer _feedbackTimer;
     private readonly DispatcherTimer _updateCheckTimer;
-    private static readonly HttpClient UpdateHttp = new() { Timeout = TimeSpan.FromSeconds(8) };
+    private Uri? _activeListener;
+    private int _generation;
+    private bool _recovering;
+    private int _restoreEpoch;
+    private ProxyRecovery _recovery = new();
+    private HttpClient UpdateClient(int seconds = 8) =>
+        ProxyRecovery.UpdateClient(_activeListener, TimeSpan.FromSeconds(seconds));
     private AppConfig _config = new();
     private bool _isLoadingConfig = true;
     private bool _isRunning;
@@ -130,7 +136,7 @@ public partial class MainWindow : Window
     private string? _availableUpdateVersion;
     private string _availableUpdateUrl = "https://figcn.rainforest.org.cn/";
     private string? _availablePackageUrl;
-    private string _currentVersion = "4.1.9";
+    private string _currentVersion = "4.2.0";
     private readonly List<DateTime> _guardAttempts = new();
     private bool _guardPaused;
     private bool _proxyHijacked;
@@ -176,6 +182,7 @@ public partial class MainWindow : Window
         AboutVersion.Text = $"FigCN v{_currentVersion}";
         CheckResult.Text = "Windows x64 · 测试版";
         BridgeState.Text = BridgeFiles.IsReady(BridgeDirectory) ? "本地插件已就绪" : "首次使用请打开目录";
+        _ = ManagePackAsync("ensure");
         LoadCachedSpeedSummary();
         UpdateFastDirectHint();
         RefreshBanners();
@@ -328,8 +335,9 @@ public partial class MainWindow : Window
         HijackBanner.Visibility = _isRunning && _proxyHijacked ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void EvaluateProxyOwnership()
+    private async void EvaluateProxyOwnership()
     {
+        if (_recovering) return;
         if (!_isRunning)
         {
             ClearHijackState(logRecovery: false);
@@ -368,7 +376,10 @@ public partial class MainWindow : Window
                 if (_guardAttempts.Count < 3)
                 {
                     _guardAttempts.Add(now);
-                    if (ReclaimSystemProxy(automatic: true)) return;
+                    var generation = _generation;
+                    var epoch = _restoreEpoch;
+                    if (await RecoverAsync(reclaim: true, automatic: true) || generation != _generation ||
+                        epoch != _restoreEpoch || !_isRunning || _isShuttingDown) return;
                 }
                 else
                 {
@@ -438,12 +449,65 @@ public partial class MainWindow : Window
         }
     }
 
+    // Serialize watch timer, tray and repeated tunnel failures. Ignore late
+    // detector results after a stop, restart, manual restore or shutdown.
+    private async Task<bool> RecoverAsync(bool reclaim, bool automatic)
+    {
+        if (!_isRunning || _isBusy || _recovering || _isShuttingDown) return false;
+        var generation = _generation;
+        var epoch = _restoreEpoch;
+        _recovering = true;
+        try
+        {
+            if (_config.UpstreamEnabled)
+            {
+                var saved = _config.Upstream;
+                var args = new[] { "detect-upstream", "--self-host", _config.ListenHost,
+                    "--self-port", _config.Port.ToString(), _upstreamAutomatic ? "--previous" : "--verify", saved };
+                var result = JsonSerializer.Deserialize<DetectResult>(await CoreProcessManager.RunOneShotAsync(args));
+                if (!_isRunning || _isShuttingDown || generation != _generation || epoch != _restoreEpoch) return false;
+                if (string.IsNullOrWhiteSpace(result?.upstream))
+                    throw new InvalidOperationException("上游不可用，请停止汉化后检查代理工具和端口，再重新启动");
+                _upstreamHint = UpstreamLabel(result.client_name);
+                RefreshStatus();
+                if (_upstreamAutomatic && saved != result.upstream)
+                {
+                    if (!reclaim && !SystemProxyManager.IsSystemProxyPointingTo(_config.ListenHost, _config.Port))
+                        return false;
+                    FillUpstream(result.upstream);
+                    _upstreamHint = UpstreamLabel(result.client_name);
+                    AppendLog("[上游] 已验证新地址 " + _upstreamHint + "，正在切换内核");
+                    _generation++;
+                    _proxyWatchTimer.Stop();
+                    _isRunning = false;
+                    _activeListener = null;
+                    _core.Stop();
+                    StartProxy(switching: true, reclaim: reclaim);
+                    return true;
+                }
+            }
+            return !reclaim || ReclaimSystemProxy(automatic);
+        }
+        catch (Exception ex)
+        {
+            if (generation != _generation || _isShuttingDown) return false;
+            var reason = ex is InvalidOperationException && ex.Message.StartsWith("上游不可用")
+                ? ex.Message : "上游复检失败，请停止汉化后检查代理设置并重试";
+            _upstreamHint = reason;
+            RefreshStatus();
+            AppendLog("[上游] " + reason);
+            ShowFeedback(FeedbackTone.Error, reason);
+            return false;
+        }
+        finally { _recovering = false; }
+    }
+
     private bool ReclaimSystemProxy(bool automatic = false)
     {
         if (!_isRunning || _isBusy) return false;
         try
         {
-            SystemProxyManager.SetSystemProxy(_config.ListenHost, _config.Port);
+            SystemProxyManager.SetSystemProxy(_config.ListenHost, _config.Port, reclaim: true);
             if (!SystemProxyManager.IsSystemProxyPointingTo(_config.ListenHost, _config.Port))
                 throw new InvalidOperationException("系统代理仍未指向 FigCN");
             ClearHijackState(logRecovery: false);
@@ -460,7 +524,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnReclaimProxyClick(object sender, RoutedEventArgs e) => ReclaimSystemProxy();
+    private async void OnReclaimProxyClick(object sender, RoutedEventArgs e) => await RecoverAsync(true, false);
 
     private void OnIgnoreHijackClick(object sender, RoutedEventArgs e)
     {
@@ -533,7 +597,7 @@ public partial class MainWindow : Window
     {
         Dispatcher.Invoke(() =>
         {
-            LogBox.AppendText(line + Environment.NewLine);
+            LogBox.AppendText(ProxyRecovery.Sanitize(line) + Environment.NewLine);
             LogBox.ScrollToEnd();
         });
     }
@@ -747,14 +811,17 @@ public partial class MainWindow : Window
 
     public void TriggerStartFromTray() => Dispatcher.Invoke(() => { if (!_isRunning && !_isBusy) StartProxy(); });
     public void TriggerStopFromTray() => Dispatcher.Invoke(() => { if (_isRunning && !_isBusy) StopProxy(); });
-    public void TriggerReclaimFromTray() => Dispatcher.Invoke(() => { if (_isRunning && !_isBusy) ReclaimSystemProxy(); });
+    public void TriggerReclaimFromTray() => Dispatcher.Invoke(() => { if (_isRunning && !_isBusy) _ = RecoverAsync(true, false); });
     public void TriggerRestoreFromTray() => Dispatcher.Invoke(RestoreSystemProxy);
 
-    private async void StartProxy()
+    private async void StartProxy(bool switching = false, bool reclaim = false)
     {
         if (_isRunning || _isBusy || _detectingUpstream) return;
         SaveConfig();
-        if (_config.UpstreamEnabled && !await DetectUpstreamAsync(startAfter: true)) return;
+        if (!switching && _config.UpstreamEnabled && !await DetectUpstreamAsync(startAfter: true)) return;
+        if (_isShuttingDown) return;
+        var generation = ++_generation;
+        if (!switching) _recovery = new ProxyRecovery();
         _isBusy = true;
         UpdateInputEnabledState();
         ResetFailures();
@@ -779,10 +846,13 @@ public partial class MainWindow : Window
                 _config.EnhancePluginSidebar,
                 _config.McpEnabled,
                 _config.McpPort is >= 1024 and <= 65535 ? _config.McpPort : 18456,
-                onLog: HandleCoreLog,
+                onLog: line => Dispatcher.InvokeAsync(() =>
+                {
+                    if (generation == _generation && !_isShuttingDown) HandleCoreLog(line);
+                }),
                 onReady: actualPort => Dispatcher.Invoke(() =>
                 {
-                    if (!_isBusy) return;
+                    if (!_isBusy || generation != _generation || _isShuttingDown) return;
                     try
                     {
                         if (actualPort != port)
@@ -791,10 +861,16 @@ public partial class MainWindow : Window
                             SaveConfig();
                             ShowFeedback(FeedbackTone.Success, $"端口 {port} 不可用，已切换到 {actualPort}");
                         }
-                        SystemProxyManager.SetSystemProxy(host, actualPort);
+                        if (switching && !reclaim && !SystemProxyManager.IsSystemProxyPointingTo(host, port))
+                            throw new InvalidOperationException("切换期间其他工具已接管，已保留其代理设置");
+                        SystemProxyManager.SetSystemProxy(host, actualPort, reclaim);
                         _isBusy = false;
-                        _guardAttempts.Clear();
-                        _guardPaused = false;
+                        _activeListener = new UriBuilder("http", host is "0.0.0.0" or "localhost" ? "127.0.0.1" : host, actualPort).Uri;
+                        if (!switching)
+                        {
+                            _guardAttempts.Clear();
+                            _guardPaused = false;
+                        }
                         _isRunning = true;
                         ClearHijackState(logRecovery: false);
                         _proxyWatchTimer.Start();
@@ -808,7 +884,9 @@ public partial class MainWindow : Window
                     {
                         _isBusy = false;
                         _isRunning = false;
+                        _activeListener = null;
                         _core.Stop();
+                        RestoreAfterExit();
                         SetStatus("异常", "#E74C3C");
                         AppendLog($"[系统代理] 设置失败: {ex.Message}");
                         UpdateInputEnabledState();
@@ -816,8 +894,11 @@ public partial class MainWindow : Window
                 }),
                 onExit: code => Dispatcher.Invoke(() =>
                 {
+                    if (generation != _generation || _isShuttingDown) return;
                     if (_isRunning || _isBusy)
                     {
+                        _activeListener = null;
+                        RestoreAfterExit();
                         _proxyWatchTimer.Stop();
                         _isRunning = false;
                         _isBusy = false;
@@ -834,13 +915,28 @@ public partial class MainWindow : Window
         {
             _isBusy = false;
             SetStatus("异常", "#E74C3C");
+            if (switching) RestoreAfterExit();
             AppendLog($"[启动失败] {ex.Message}");
             UpdateInputEnabledState();
         }
     }
 
+    private void RestoreAfterExit()
+    {
+        try
+        {
+            if (SystemProxyManager.HasBackupFile &&
+                SystemProxyManager.IsSystemProxyPointingTo(_config.ListenHost, _config.Port))
+                SystemProxyManager.RestoreSystemProxy();
+        }
+        catch (Exception ex) { AppendLog("[系统代理] 自动恢复失败，请点击恢复系统代理。" + ex.Message); }
+        RefreshBanners();
+    }
+
     private void StopProxy()
     {
+        _generation++;
+        _activeListener = null;
         _isBusy = true;
         _proxyWatchTimer.Stop();
         UpdateInputEnabledState();
@@ -854,8 +950,8 @@ public partial class MainWindow : Window
         {
             try
             {
-                SystemProxyManager.RestoreSystemProxy();
-                AppendLog("[系统代理] 已恢复此前备份的系统代理。");
+                var restored = SystemProxyManager.ReleaseIfOwned(_config.ListenHost, _config.Port);
+                AppendLog(restored ? "[系统代理] 已恢复此前备份的系统代理。" : "[系统代理] 已保留其他工具当前设置。");
             }
             catch (Exception ex)
             {
@@ -983,6 +1079,8 @@ public partial class MainWindow : Window
 
     private void RestoreSystemProxy()
     {
+        if (_isBusy) return;
+        _restoreEpoch++;
         if (!SystemProxyManager.HasBackupFile)
         {
             AppendLog("[系统代理] 当前没有可恢复的系统代理备份。");
@@ -1056,7 +1154,7 @@ public partial class MainWindow : Window
             var zipPath = Path.Combine(tempDir, "FigCN-update.zip");
             var extractDir = Path.Combine(tempDir, "extracted");
 
-            using (var dlClient = new HttpClient { Timeout = TimeSpan.FromMinutes(3) })
+            using (var dlClient = UpdateClient(180))
             {
                 dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("FigCN-Windows");
                 using var resp = await dlClient.GetAsync(_availablePackageUrl, HttpCompletionOption.ResponseHeadersRead);
@@ -1142,6 +1240,7 @@ public partial class MainWindow : Window
     private async Task CheckForUpdatesAsync(bool manual)
     {
         if (_isCheckingUpdate || _isInstallingUpdate) return;
+        _ = ManagePackAsync("check");
         _isCheckingUpdate = true;
         CheckUpdateButton.Content = "检查中…";
         CheckUpdateButton.IsEnabled = InstallUpdateButton.IsEnabled = false;
@@ -1207,13 +1306,14 @@ public partial class MainWindow : Window
         }
     }
 
-    private static async Task<(string? version, string? url, string? pkgUrl, string? notes)> FetchLatestVersionAsync()
+    private async Task<(string? version, string? url, string? pkgUrl, string? notes)> FetchLatestVersionAsync()
     {
         try
         {
             using var req = new HttpRequestMessage(HttpMethod.Get, "https://figcn.rainforest.org.cn/version.json");
             req.Headers.UserAgent.ParseAdd("FigCN-Windows");
-            using var resp = await UpdateHttp.SendAsync(req);
+            using var client = UpdateClient();
+            using var resp = await client.SendAsync(req);
             if (resp.IsSuccessStatusCode)
             {
                 var json = await resp.Content.ReadAsStringAsync();
@@ -1237,7 +1337,8 @@ public partial class MainWindow : Window
         using var ghReq = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/kailous/FigCN/releases/latest");
         ghReq.Headers.UserAgent.ParseAdd("FigCN-Windows");
         ghReq.Headers.Accept.ParseAdd("application/vnd.github+json");
-        using var ghResp = await UpdateHttp.SendAsync(ghReq);
+        using var fallback = UpdateClient();
+        using var ghResp = await fallback.SendAsync(ghReq);
         ghResp.EnsureSuccessStatusCode();
         var ghJson = await ghResp.Content.ReadAsStringAsync();
         var release = JsonSerializer.Deserialize<GitHubReleaseInfo>(ghJson);
@@ -1285,33 +1386,40 @@ public partial class MainWindow : Window
     private static string BridgeDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".figcn", "plugin-bridge");
 
-    private async void OnSyncBridgeClick(object sender, RoutedEventArgs e)
+    private async void OnSyncBridgeClick(object sender, RoutedEventArgs e) => await ManagePackAsync("install");
+    private async void OnPackCheckClick(object sender, RoutedEventArgs e) => await ManagePackAsync("check");
+    private async void OnPackRollbackClick(object sender, RoutedEventArgs e) => await ManagePackAsync("rollback");
+
+    private async Task ManagePackAsync(string action)
     {
-        SyncBridgeButton.IsEnabled = OpenBridgePluginButton.IsEnabled = false;
-        SyncBridgeButton.Content = "同步中…";
-        BridgeState.Text = "正在下载插件…";
+        if (!SyncBridgeButton.IsEnabled) return;
+        PackCheck.IsEnabled = PackRollback.IsEnabled = SyncBridgeButton.IsEnabled = OpenBridgePluginButton.IsEnabled = false;
+        string? file = null;
         try
         {
-            await BridgeFiles.SyncAsync(UpdateHttp, BridgeDirectory, line => AppendLog("[MCP] " + line));
-            BridgeState.Text = "已同步最新版";
-            AppendLog("[MCP] 已校验并同步 FigCN Bridge");
-            ShowFeedback(FeedbackTone.Success, "插件已更新，请在 Figma 中重新运行");
+            var args = new List<string> { "mcp-pack", action };
+            if (action is "install" or "check")
+            {
+                var resource = action == "check" ? "mcp-version.json" : "mcp-pack.json";
+                using var client = UpdateClient();
+                var data = await client.GetByteArrayAsync("https://figcn.rainforest.org.cn/" + resource);
+                if (data.Length >= 4000000) throw new InvalidDataException("能力包过大");
+                file = Path.GetTempFileName();
+                await File.WriteAllBytesAsync(file, data);
+                args.Add(file);
+            }
+            BridgeState.Text = await CoreProcessManager.RunOneShotAsync(args.ToArray());
+            if (action is "install" or "rollback") ShowFeedback(FeedbackTone.Success, BridgeState.Text);
         }
         catch (Exception ex)
         {
-            AppendLog("[MCP] 远端插件同步失败：" + ex.Message);
-            if (BridgeFiles.IsReady(BridgeDirectory)) BridgeState.Text = "同步失败，保留现有插件";
-            else
-            {
-                try { EnsureFixedBridgePluginDir(); BridgeState.Text = "已恢复内置插件"; }
-                catch (Exception fallback) { BridgeState.Text = "请完整解压安装包"; AppendLog("[MCP] " + fallback.Message); }
-            }
-            ShowFeedback(FeedbackTone.Error, "在线同步失败，" + BridgeState.Text);
+            BridgeState.Text = "能力包操作失败，已保留本地文件。" + ex.Message;
         }
         finally
         {
-            SyncBridgeButton.Content = "更新插件";
-            SyncBridgeButton.IsEnabled = OpenBridgePluginButton.IsEnabled = true;
+            PackCheck.IsEnabled = PackRollback.IsEnabled = SyncBridgeButton.IsEnabled = OpenBridgePluginButton.IsEnabled = true;
+            if (file != null) try { File.Delete(file); } catch (IOException) { }
+            AppendLog("[MCP] " + BridgeState.Text);
         }
     }
 
@@ -1324,7 +1432,7 @@ public partial class MainWindow : Window
         {
             Path.Combine(procDir, "plugin-bridge"),
             Path.Combine(AppContext.BaseDirectory, "plugin-bridge"),
-            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "plugin-bridge"))
+            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "mcp", "plugin-bridge"))
         };
         var srcDir = candidates.FirstOrDefault(BridgeFiles.IsReady);
         if (srcDir != null)
@@ -1363,14 +1471,15 @@ public partial class MainWindow : Window
     public void ShutdownCleanup()
     {
         _isShuttingDown = true;
+        _generation++;
         _proxyWatchTimer.Stop();
         _updateCheckTimer.Stop();
-        if (_isRunning)
+        if (_isRunning || _isBusy)
         {
             _core.Stop();
             if (SystemProxyManager.HasBackupFile)
             {
-                try { SystemProxyManager.RestoreSystemProxy(); } catch { }
+                try { SystemProxyManager.ReleaseIfOwned(_config.ListenHost, _config.Port); } catch { }
             }
         }
     }

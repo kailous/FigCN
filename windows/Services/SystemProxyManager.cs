@@ -42,25 +42,16 @@ public static class SystemProxyManager
         var enabled = Convert.ToInt32(key.GetValue("ProxyEnable", 0)) == 1;
         if (!enabled) return false;
         var server = key.GetValue("ProxyServer")?.ToString() ?? "";
-        var target = $"{NormalizeHost(host)}:{port}";
-        foreach (var seg in server.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            var addr = seg.Contains('=') ? seg[(seg.IndexOf('=') + 1)..].Trim() : seg;
-            if (addr.Equals(target, StringComparison.OrdinalIgnoreCase) ||
-                addr.Equals($"{host}:{port}", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-        return false;
+        return ProxyRecovery.OwnsEndpoint(server, host, port);
     }
 
-    public static void SetSystemProxy(string host, int port)
+    public static void SetSystemProxy(string host, int port, bool reclaim = false)
     {
         using var key = Registry.CurrentUser.OpenSubKey(InternetSettingsKey, true)
             ?? throw new InvalidOperationException("无法打开 Windows 代理注册表项。");
 
-        if (!HasBackupFile)
+        // After another proxy takes ownership, restore its new settings on stop.
+        if (!HasBackupFile || (reclaim && !IsSystemProxyPointingTo(host, port)))
         {
             var backup = new SystemProxyBackup(
                 ProxyEnable: Convert.ToInt32(key.GetValue("ProxyEnable", 0)),
@@ -70,7 +61,9 @@ public static class SystemProxyManager
                 AutoDetect: key.GetValue("AutoDetect") is object ad ? Convert.ToInt32(ad) : null
             );
             Directory.CreateDirectory(Path.GetDirectoryName(BackupFilePath)!);
-            File.WriteAllText(BackupFilePath, JsonSerializer.Serialize(backup));
+            var temp = BackupFilePath + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(backup));
+            File.Move(temp, BackupFilePath, overwrite: true);
         }
 
         key.SetValue("ProxyEnable", 1, RegistryValueKind.DWord);
@@ -82,6 +75,20 @@ public static class SystemProxyManager
         }
 
         RefreshWinInet();
+    }
+
+    public static bool ReleaseIfOwned(string host, int port)
+    {
+        if (!HasBackupFile) return false;
+        if (IsSystemProxyPointingTo(host, port))
+        {
+            RestoreSystemProxy();
+            return true;
+        }
+        // External settings are already active. Retire the stale backup without
+        // replaying it or leaving the next launch in crash-recovery mode.
+        File.Move(BackupFilePath, BackupFilePath + ".previous", overwrite: true);
+        return false;
     }
 
     public static void RestoreSystemProxy()

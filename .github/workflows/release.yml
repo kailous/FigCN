@@ -30,12 +30,13 @@ jobs:
 
       - name: 编译并打包 FigCN.app
         run: |
+          node scripts/test-bridge-versions.mjs
           (cd core && cargo test --locked)
           bash scripts/build-macos-app.sh
           cd dist-swift
           lipo FigCN.app/Contents/MacOS/FigCN -verify_arch arm64
           lipo FigCN.app/Contents/MacOS/figcn-core -verify_arch arm64
-          diff -qr ../plugin-bridge FigCN.app/Contents/Resources/plugin-bridge
+          diff -qr ../mcp/plugin-bridge FigCN.app/Contents/Resources/plugin-bridge
           test "$(FigCN.app/Contents/MacOS/figcn-core --version)" = "figcn-core $(plutil -extract CFBundleShortVersionString raw FigCN.app/Contents/Info.plist)"
           ditto -c -k --keepParent FigCN.app FigCN-mac-arm64.zip
 
@@ -70,11 +71,12 @@ jobs:
       - name: 发布 Windows 产物
         shell: bash
         run: |
+          dotnet run --project scripts/tests/windows-recovery/Recovery.csproj
           dotnet publish windows/FigCN.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o dist-win/FigCN-win-x64
           cp -f core/target/release/figcn-core.exe dist-win/FigCN-win-x64/figcn-core.exe
-          cp -R plugin-bridge dist-win/FigCN-win-x64/plugin-bridge
+          cp -R mcp/plugin-bridge dist-win/FigCN-win-x64/plugin-bridge
           test -f dist-win/FigCN-win-x64/figcn-core.exe
-          diff -qr plugin-bridge dist-win/FigCN-win-x64/plugin-bridge
+          diff -qr mcp/plugin-bridge dist-win/FigCN-win-x64/plugin-bridge
           VERSION=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' windows/FigCN.csproj)
           test "$(dist-win/FigCN-win-x64/figcn-core.exe --version)" = "figcn-core $VERSION"
           ls -lh dist-win/FigCN-win-x64
