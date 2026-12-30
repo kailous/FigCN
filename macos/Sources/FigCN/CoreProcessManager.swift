@@ -172,8 +172,9 @@ final class CoreProcessManager {
         proc.standardOutput = outPipe
         proc.standardError = errPipe
         try proc.run()
-        proc.waitUntilExit()
+        // Drain large template responses before waiting for the child to exit.
         let out = String(data: outPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        proc.waitUntilExit()
         if proc.terminationStatus != 0 {
             let err = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
             throw NSError(

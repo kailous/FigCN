@@ -38,7 +38,7 @@ final class AppState: ObservableObject {
     @Published var isUpdatingBridgePlugin: Bool = false
 
     var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.2.2"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.2.3"
     }
 
     private let coreManager = CoreProcessManager()
@@ -67,10 +67,15 @@ final class AppState: ObservableObject {
         return appSupport.appendingPathComponent("FigCN/config.json")
     }
 
+    @Published var prompt: PromptUpdate?
+    @Published var promptNote = ""
+    @Published var promptBusy = false
+
     init() {
         loadConfig()
         config.launchAtLogin = LaunchAtLoginManager.isEnabled
         managePack("ensure")
+        refreshPrompt()
         loadCachedSpeedSummary()
         checkLeftoverBackupOnLaunch()
         startProxyWatcher()
@@ -204,6 +209,7 @@ final class AppState: ObservableObject {
 
     func checkForUpdates(manual: Bool = false) {
         guard !isCheckingUpdate, !isInstallingUpdate else { return }
+        refreshPrompt()
         managePack("check")
         if manual { manualUpdateResult = nil }
         isCheckingUpdate = true
@@ -979,7 +985,7 @@ final class AppState: ObservableObject {
     }
 
     func copyMcpConfig(for preset: McpClientPreset) {
-        let text = preset.configSnippet(port: config.mcpPort)
+        let text = preset.configSnippet(port: config.mcpPort, template: prompt?.template)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
         showFeedback(.success, "已复制 \(preset.rawValue) 配置")

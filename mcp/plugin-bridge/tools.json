@@ -43,12 +43,28 @@
     "name": "figma_get_node"
   },
   {
-    "description": "获取当前 Figma 页面的顶层画板/节点目录大纲（含 ID、名称、类型与宽高），适合先全局定位再按 nodeId 细读。",
+    "description": "分页读取当前页或 nodeId 容器的精简大纲。depth=0 只列直接子层。顶层或任一子树出现非空 nextOffset 时，用该层 nodeId（子树用 id）与 offset=nextOffset 续读，直到没有更多。详情使用 figma_get_node。",
     "inputSchema": {
       "properties": {
         "depth": {
           "default": 2,
-          "description": "大纲层级深度，默认 2",
+          "maximum": 4,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "limit": {
+          "default": 50,
+          "maximum": 200,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "nodeId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "offset": {
+          "default": 0,
+          "minimum": 0,
           "type": "integer"
         }
       },
@@ -97,7 +113,9 @@
         },
         "scale": {
           "default": 1,
-          "description": "PNG 导出倍率（1 或 2），默认 1",
+          "description": "PNG 导出倍率（0.5 到 2），默认 1",
+          "maximum": 2,
+          "minimum": 0.5,
           "type": "number"
         }
       },
@@ -219,6 +237,20 @@
           "description": "新高度",
           "type": "number"
         },
+        "layerBlur": {
+          "description": "新增图层模糊半径",
+          "minimum": 0,
+          "type": "number"
+        },
+        "linearGradient": {
+          "description": "从左到右两色 HEX，覆盖单层填充",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
         "name": {
           "description": "新图层名",
           "type": "string"
@@ -258,6 +290,41 @@
           "minItems": 1,
           "type": "array"
         },
+        "shadow": {
+          "description": "追加投影，颜色可带 alpha",
+          "properties": {
+            "color": {
+              "type": "string"
+            },
+            "radius": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "radius",
+            "color"
+          ],
+          "type": "object"
+        },
+        "strokeColor": {
+          "description": "已有单层纯色描边 #RRGGBB",
+          "type": "string"
+        },
+        "strokeOpacity": {
+          "description": "描边自身不透明度，独立于节点 opacity",
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
         "text": {
           "description": "若为文本节点，替换为新文字内容",
           "type": "string"
@@ -277,55 +344,6 @@
         "y": {
           "description": "新 Y 坐标",
           "type": "number"
-        },
-        "strokeColor": {
-          "type": "string",
-          "description": "已有单层纯色描边 #RRGGBB"
-        },
-        "strokeOpacity": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1,
-          "description": "描边自身不透明度，独立于节点 opacity"
-        },
-        "linearGradient": {
-          "type": "array",
-          "minItems": 2,
-          "maxItems": 2,
-          "items": {
-            "type": "string"
-          },
-          "description": "从左到右两色 HEX，覆盖单层填充"
-        },
-        "shadow": {
-          "type": "object",
-          "description": "追加投影，颜色可带 alpha",
-          "properties": {
-            "x": {
-              "type": "number"
-            },
-            "y": {
-              "type": "number"
-            },
-            "radius": {
-              "type": "number",
-              "minimum": 0
-            },
-            "color": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "x",
-            "y",
-            "radius",
-            "color"
-          ]
-        },
-        "layerBlur": {
-          "type": "number",
-          "minimum": 0,
-          "description": "新增图层模糊半径"
         }
       },
       "required": [
@@ -607,7 +625,7 @@
     "name": "figma_get_components"
   },
   {
-    "description": "用已知发布 key 导入组件、组件集或变量到当前文件。返回可用于创建实例或绑定的 ID。",
+    "description": "用已知发布 key 导入组件、组件集或变量到当前文件。返回可用于创建实例或绑定的 ID。 VARIABLE 需已发布变量自身的 key，不能使用集合 key 或变量 ID。",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -832,5 +850,103 @@
       "type": "object"
     },
     "name": "figma_set_variable_mode"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "readOnlyHint": false
+    },
+    "description": "按 ID 删除当前页图层及其全部子层；父子重复时仅删除父级。默认预览，仅在用户明确授权后传 dryRun=false。检查 deleted、failed 和 skipped，失败时不要盲目重试。",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dryRun": {
+          "default": true,
+          "description": "默认只预览。用户明确授权删除后，传 false 执行。",
+          "type": "boolean"
+        },
+        "expectedName": {
+          "description": "可选，仅适用于单个目标，名称变化时停止。",
+          "type": "string"
+        },
+        "nodeIds": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "nodeIds"
+      ],
+      "type": "object"
+    },
+    "name": "figma_delete_nodes"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "readOnlyHint": false
+    },
+    "description": "删除单个本地变量，可能影响绑定及别名。默认预览，仅在用户明确授权后传 dryRun=false。检查 deleted、failed 和 skipped，失败时不要盲目重试。",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dryRun": {
+          "default": true,
+          "description": "默认只预览。用户明确授权删除后，传 false 执行。",
+          "type": "boolean"
+        },
+        "expectedName": {
+          "description": "可选，仅适用于单个目标，名称变化时停止。",
+          "type": "string"
+        },
+        "variableId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "variableId"
+      ],
+      "type": "object"
+    },
+    "name": "figma_delete_variable"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "readOnlyHint": false
+    },
+    "description": "删除本地集合及其中所有变量，可能影响绑定及别名。默认预览，仅在用户明确授权后传 dryRun=false。检查 deleted、failed 和 skipped，失败时不要盲目重试。",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "collectionId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "dryRun": {
+          "default": true,
+          "description": "默认只预览。用户明确授权删除后，传 false 执行。",
+          "type": "boolean"
+        },
+        "expectedName": {
+          "description": "可选，仅适用于单个目标，名称变化时停止。",
+          "type": "string"
+        }
+      },
+      "required": [
+        "collectionId"
+      ],
+      "type": "object"
+    },
+    "name": "figma_delete_variable_collection"
   }
 ]

@@ -131,5 +131,106 @@ assert.equal(frame.strokes[0].color.b,1);
 assert.equal(frame.effects.length,2);
 assert.equal(frame.fills[0].gradientStops.length,2);
 await assert.rejects(updateStyle({ layerBlur: 3 }));
+const large = Array.from({length:2046},(_,i)=>({type:'FRAME',name:'图层'+i,id:'x'+i,parent:frame}));
+frame.children = large;
+const first = await call('get_page_structure',{limit:1});
+assert.equal(first.nextOffset,1);
+assert.ok(first.children[0].nextOffset > 0);
+assert.equal(first.children[0].nextOffset,first.children[0].children.length);
+const ids = [];
+let offset = 0;
+do {
+  const part = await call('get_page_structure',{nodeId:'f',depth:0,limit:200,offset});
+  assert.equal(part.total,2046);
+  ids.push(...part.children.map(n=>n.id));
+  offset = part.nextOffset;
+} while (offset !== null);
+assert.deepEqual(ids,large.map(n=>n.id));
+await assert.rejects(call('get_page_structure',{limit:201}));
+await assert.rejects(call('get_page_structure',{nodeId:'t'}));
+await assert.rejects(call('get_page_structure',{depth:-1}));
+frame.children = [text];
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
+const svg = Buffer.from('<svg><text>中文</text></svg>');
+frame.exportAsync = async ({format}) => format==='SVG' ? svg : png;
+assert.equal((await call('export_image',{nodeId:'f',format:'SVG'})).svg,svg.toString());
+if (transport) {
+  for (const format of ['PNG','SVG']) {
+    const file = await call('export_image',{nodeId:'f',format,output:'file'});
+    assert.ok(file.path.startsWith(transport.home+'/.figcn/exports/'));
+    assert.deepEqual(readFileSync(file.path),format==='PNG'?png:svg);
+    assert.equal(file.bytes,readFileSync(file.path).length);
+    assert.ok(!file.base64 && !file.svg);
+  }
+  await assert.rejects(call('export_image',{nodeId:'f',output:'custom'}));
+}
+frame.exportAsync = async () => Buffer.from('<svg>'+' '.repeat(60000)+'</svg>');
+if (transport) {
+  const big = await call('export_image',{nodeId:'f',format:'SVG',output:'file'});
+  assert.equal(big.bytes,60011);
+}
+frame.exportAsync = async () => Buffer.alloc(48001);
+await assert.rejects(call('export_image',{nodeId:'f',format:'SVG'}),/output=file/);
+if (transport) await assert.rejects(call('export_image',{nodeId:'f',output:'file'}),/格式无效/);
+api.importVariableByKeyAsync = async () => { throw Error('unpublished'); };
+await assert.rejects(call('import_asset',{kind:'VARIABLE',key:'collection'}),/集合 key/);
+let undoPoints = 0;
+figma.commitUndo = () => undoPoints++;
+for (const name of ['delete_nodes','delete_variable','delete_variable_collection']) {
+  await assert.rejects(call(name,{dryRun:false},true),/只读/);
+}
+const fixture = (id,parent=page) => {
+  const node = {id,name:id,type:'FRAME',children:[],parent,remove(){
+    this.removed = true;
+    nodes.delete(id);
+  }};
+  nodes.set(id,node);
+  return node;
+};
+const group = fixture('group');
+group.children.push(fixture('child',group));
+const deletion = {nodeIds:['child','group','group']};
+const preview = await call('delete_nodes',deletion,true);
+assert.equal(preview.impact.nodeCountIncludingDescendants,2);
+assert.equal(preview.items.length,1);
+assert.equal(preview.dryRun,true);
+await assert.rejects(call('delete_nodes',{...deletion,dryRun:'false'}),/布尔/);
+await assert.rejects(call('delete_nodes',{...deletion,dryRun:false,expectedName:'old'}),/名称/);
+await assert.rejects(call('delete_nodes',{nodeIds:['group','missing'],dryRun:false}));
+group.locked = true;
+await assert.rejects(call('delete_nodes',{...deletion,dryRun:false}),/锁定/);
+group.locked = false;
+fixture('foreign',{type:'PAGE',id:'another'});
+await assert.rejects(call('delete_nodes',{nodeIds:['foreign'],dryRun:false}),/当前页/);
+assert.equal(undoPoints,0);
+assert.ok(nodes.has('group'));
+assert.equal((await call('delete_nodes',{...deletion,expectedName:'group',dryRun:false})).deleted.join(),'group');
+assert.equal(undoPoints,2);
+fixture('ok');
+fixture('denied').remove = () => {throw Error('denied');};
+fixture('later');
+const partial = await call('delete_nodes',{nodeIds:['ok','denied','later'],dryRun:false});
+assert.equal(partial.deleted.join(),'ok');
+assert.equal(partial.failed[0].id,'denied');
+assert.equal(partial.skipped.join(),'later');
+assert.ok(nodes.has('later'));
+assert.equal(undoPoints,4);
+const variable = api.createVariable('temporary',collection,'COLOR');
+variable.remote = true;
+await assert.rejects(call('delete_variable',{variableId:variable.id,dryRun:false}),/远程/);
+variable.remote = false;
+assert.equal((await call('delete_variable',{variableId:variable.id})).impact.variableCount,1);
+assert.ok(vars.has(variable.id));
+await call('delete_variable',{variableId:variable.id,dryRun:false});
+assert.ok(!vars.has(variable.id));
+collection.variableIds = [...vars.keys()];
+collection.remove = () => { vars.clear(); collection = null; };
+const count = vars.size;
+assert.ok(count > 0);
+assert.equal((await call('delete_variable_collection',{collectionId:'a'})).impact.variableCount,count);
+assert.equal(vars.size,count);
+await call('delete_variable_collection',{collectionId:'a',dryRun:false});
+assert.equal(vars.size,0);
+assert.equal(undoPoints,8);
 console.log('Design MCP tests passed');
 await transport?.close();

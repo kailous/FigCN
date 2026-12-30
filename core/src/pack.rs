@@ -20,7 +20,7 @@ pub struct Pack {
     manifest: String,
 }
 
-fn number(v: &str) -> Result<[u32; 3]> {
+pub(crate) fn number(v: &str) -> Result<[u32; 3]> {
     let parts = v
         .split('.')
         .map(str::parse)
@@ -30,7 +30,7 @@ fn number(v: &str) -> Result<[u32; 3]> {
         .map_err(|_| anyhow::anyhow!("能力包版本无效"))
 }
 
-fn signed_payload(data: &[u8]) -> Result<String> {
+pub(crate) fn signed_payload(data: &[u8]) -> Result<String> {
     ensure!(data.len() < 4_000_000, "能力包过大");
     let e: Envelope = serde_json::from_slice(data)?;
     UnparsedPublicKey::new(&ED25519, include_bytes!("mcp-public.bin"))

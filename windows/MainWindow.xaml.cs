@@ -136,7 +136,7 @@ public partial class MainWindow : Window
     private string? _availableUpdateVersion;
     private string _availableUpdateUrl = "https://figcn.rainforest.org.cn/";
     private string? _availablePackageUrl;
-    private string _currentVersion = "4.2.2";
+    private string _currentVersion = "4.2.3";
     private readonly List<DateTime> _guardAttempts = new();
     private bool _guardPaused;
     private bool _proxyHijacked;
@@ -183,6 +183,8 @@ public partial class MainWindow : Window
         CheckResult.Text = "Windows x64 · 测试版";
         BridgeState.Text = BridgeFiles.IsReady(BridgeDirectory) ? "本地插件已就绪" : "首次使用请打开目录";
         _ = ManagePackAsync("ensure");
+        _ = RefreshPromptAsync();
+        _updateCheckTimer.Tick += (_, _) => _ = RefreshPromptAsync();
         LoadCachedSpeedSummary();
         UpdateFastDirectHint();
         RefreshBanners();

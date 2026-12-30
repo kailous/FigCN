@@ -107,8 +107,8 @@ struct BridgeResultPayload {
 
 const CHOOSE_FILE: &str = "FIGCN_FILE_SELECTION_REQUIRED";
 struct Bridge {
-    // None = implicit single file, empty = manual Bridge selection, otherwise MCP session ID.
-    confirmed_by: Option<String>,
+    // Empty = implicit single file. A manual Bridge selection uses the empty string.
+    confirmed_by: Vec<String>,
     new_files: usize,
     active: bool,
     activation_key: String,
@@ -129,8 +129,20 @@ fn broadcast_active(clients: &BTreeMap<String, Bridge>) {
 
 fn activate(clients: &mut BTreeMap<String, Bridge>, id: &str, session: &str) {
     for (key, client) in clients.iter_mut() {
+        // Keep independent confirmations only while the same file remains active.
+        if key != id || !client.active || session.is_empty() {
+            client.confirmed_by.clear();
+        }
         client.active = key == id;
-        client.confirmed_by = client.active.then(|| session.to_owned());
+        if client.active {
+            client
+                .confirmed_by
+                .retain(|owner| owner != session && !owner.is_empty());
+            if client.confirmed_by.len() >= 64 {
+                client.confirmed_by.remove(0);
+            }
+            client.confirmed_by.push(session.to_owned());
+        }
         client.new_files = 0;
     }
     broadcast_active(clients);
@@ -407,6 +419,12 @@ impl McpState {
         session: &str,
     ) -> Result<Value, String> {
         let pack = crate::pack::current();
+        if tool == "figma_export_image"
+            && args["output"] == "file"
+            && !crate::pack::number(&pack.version).is_ok_and(|v| v >= [1, 0, 5])
+        {
+            return Err("保存到本机需要 Bridge 1.0.5 或更高版本".into());
+        }
         if !pack.tools.iter().any(|t| t["name"] == tool) {
             return Err("能力包不支持该工具".into());
         }
@@ -421,7 +439,7 @@ impl McpState {
                 if chosen.is_none()
                     || (clients.len() > 1
                         && !chosen.is_some_and(|c| {
-                            c.confirmed_by.as_deref().is_some_and(|owner| {
+                            c.confirmed_by.iter().any(|owner| {
                                 owner.is_empty()
                                     || (owner == session
                                         && (session != "http:stateless" || target.is_some()))
@@ -464,6 +482,7 @@ impl McpState {
             "packVersion": pack.version,
             "protocol": 1,
             "callId": call_id,
+            "deleteSupported": true,
             "tool": tool,
             "args": args,
         });
@@ -595,6 +614,7 @@ async fn handle_path(
             .unwrap();
     }
 
+    let browser = req.headers().contains_key("origin");
     match (method, path) {
         // 健康检查与连接状态（供 macOS/Windows 客户端轮询显示）
         (Method::GET, "/health") | (Method::GET, "/") => {
@@ -636,7 +656,7 @@ async fn handle_path(
                 }
             };
 
-            match process_jsonrpc(msg, &state, &routing_session).await {
+            match process_jsonrpc(msg, &state, &routing_session, browser).await {
                 Some(resp_val) => {
                     let body = serde_json::to_vec(&resp_val).unwrap_or_else(|_| b"{}".to_vec());
                     with_cors(Response::builder())
@@ -761,7 +781,7 @@ async fn handle_path(
 
             let st = Arc::clone(&state);
             tokio::spawn(async move {
-                if let Some(resp_val) = process_jsonrpc(msg, &st, &sid).await {
+                if let Some(resp_val) = process_jsonrpc(msg, &st, &sid, browser).await {
                     let frame = format!("event: message\ndata: {}\n\n", resp_val);
                     let _ = tx.send(Bytes::from(frame));
                 }
@@ -825,7 +845,7 @@ async fn handle_path(
                 let mut clients = state.bridge_clients.write().unwrap();
                 let active = clients.is_empty();
                 for c in clients.values_mut().filter(|c| c.active) {
-                    if c.confirmed_by.is_none() {
+                    if c.confirmed_by.is_empty() {
                         c.active = false;
                     } else {
                         c.new_files += 1;
@@ -835,7 +855,7 @@ async fn handle_path(
                     client_id.clone(),
                     Bridge {
                         active,
-                        confirmed_by: None,
+                        confirmed_by: Vec::new(),
                         new_files: 0,
                         activation_key,
                         version,
@@ -927,7 +947,12 @@ async fn handle_path(
 
 // ==================== MCP JSON-RPC 2.0 协议分发 ====================
 
-async fn process_jsonrpc(msg: Value, state: &Arc<McpState>, session: &str) -> Option<Value> {
+async fn process_jsonrpc(
+    msg: Value,
+    state: &Arc<McpState>,
+    session: &str,
+    browser: bool,
+) -> Option<Value> {
     let id = msg.get("id").cloned();
     let method = msg.get("method").and_then(|m| m.as_str()).unwrap_or("");
     let params = msg.get("params").cloned().unwrap_or_else(|| json!({}));
@@ -958,10 +983,18 @@ async fn process_jsonrpc(msg: Value, state: &Arc<McpState>, session: &str) -> Op
         }
         "ping" => Ok(json!({})),
         "tools/list" => {
-            let mut tools = crate::pack::current().tools;
+            let pack = crate::pack::current();
+            let supports_file = crate::pack::number(&pack.version).is_ok_and(|v| v >= [1, 0, 5]);
+            let mut tools = pack.tools;
             for tool in &mut tools {
                 tool["inputSchema"]["properties"]["bridgeId"] = json!({"type":"string","minLength":1,
                     "description":"可选。默认使用活跃文件，指定 bridgeId 可防止操作中途切换目标。"});
+                if tool["name"] == "figma_export_image" && !browser && supports_file {
+                    tool["inputSchema"]["properties"]["output"] = json!({
+                        "type":"string","enum":["inline","file"],"default":"inline",
+                        "description":"用户要求保存到本机时用 file，写入 ~/.figcn/exports/，仅返回路径和大小，最大 16 MiB。默认 inline 直接返回图片或 SVG。"
+                    });
+                }
                 if tool["name"] == "figma_get_status" {
                     tool["description"]=json!("无参数列出所有 Bridge 的文件、页面、选区数量和 bridgeId。active 表示活跃文件，传入 ID 可查看单个文件详情。");
                 }
@@ -977,7 +1010,20 @@ async fn process_jsonrpc(msg: Value, state: &Arc<McpState>, session: &str) -> Op
                 .get("arguments")
                 .cloned()
                 .unwrap_or_else(|| json!({}));
-            Ok(handle_tool_call(tool_name, args, state, session).await)
+            if browser && tool_name.starts_with("figma_delete_") && args["dryRun"] == false {
+                Err((-32602, "带 Origin 的客户端仅允许预览删除".into()))
+            } else if tool_name == "figma_export_image"
+                && args.get("output").is_some()
+                && args["output"] != "inline"
+                && (browser || args["output"] != "file")
+            {
+                Err((
+                    -32602,
+                    "请使用 inline，本地文件导出仅支持本机非浏览器客户端的 output=file".into(),
+                ))
+            } else {
+                Ok(handle_tool_call(tool_name, args, state, session).await)
+            }
         }
         _ => Err((-32601, format!("不支持的 MCP 方法: {method}"))),
     };
@@ -1002,6 +1048,7 @@ async fn handle_tool_call(
     state: &Arc<McpState>,
     session: &str,
 ) -> Value {
+    let save_file = tool_name == "figma_export_image" && args["output"] == "file";
     let result = if matches!(tool_name, "figma_list_files" | "figma_switch_file") {
         state
             .file_command(&args, tool_name == "figma_switch_file", session)
@@ -1038,6 +1085,15 @@ async fn handle_tool_call(
         state
             .invoke_bridge(tool_name, args, BRIDGE_TIMEOUT_SECS, session)
             .await
+    };
+    let result = match result {
+        Ok(data) if save_file => tokio::task::spawn_blocking(move || {
+            crate::export::save(&crate::default_base_dir().join("exports"), data)
+                .map_err(|err| format!("本地导出失败：{err}"))
+        })
+        .await
+        .unwrap_or_else(|_| Err("本地导出任务中断".into())),
+        other => other,
     };
     match result {
         Ok(mut data) => {
@@ -1084,7 +1140,7 @@ async fn handle_tool_call(
             } else {
                 0
             };
-            let text = serde_json::to_string_pretty(&data).unwrap_or_else(|_| data.to_string());
+            let text = data.to_string();
             let mut content = vec![json!({"type":"text","text":text})];
             if notice > 0 {
                 content.push(json!({"type":"text","text":format!("新增 {notice} 个 Bridge 连接，已保留原目标。请告知用户。")}));
@@ -1127,7 +1183,7 @@ mod schema_tests {
                 Bridge {
                     sender,
                     active: false,
-                    confirmed_by: None,
+                    confirmed_by: Vec::new(),
                     new_files: 0,
                     activation_key: String::new(),
                     version: version.into(),

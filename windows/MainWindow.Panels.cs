@@ -11,6 +11,17 @@ namespace FigCN;
 
 public partial class MainWindow
 {
+    private static readonly string PromptTemplate = LoadPromptTemplate();
+
+    private static string LoadPromptTemplate()
+    {
+        using var stream = typeof(MainWindow).Assembly.GetManifestResourceStream("FigCN.AISetup.md");
+        if (stream is null)
+            return "请帮我接入本地 FigCN MCP 服务 figcn（Streamable HTTP http://127.0.0.1:{{port}}/mcp），并调用 figma_get_status 验证连接。";
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
     private readonly string[] _subtitles =
     {
         "管理开机自启动、智能加速、上游代理与本地根证书",
@@ -77,6 +88,7 @@ public partial class MainWindow
         PageSubtitle.Text = _subtitles[index];
         PageScroll.ScrollToTop();
         if (opening) ResizePanel(776, 630);
+        if (index == 2) _ = RefreshPromptAsync();
         if (index == 3) LogBox.ScrollToEnd();
     }
 
@@ -119,15 +131,20 @@ public partial class MainWindow
         finally { _polling = false; RefreshStatus(); }
     }
 
-    private void OnPresetChanged(object sender, SelectionChangedEventArgs e)
+    private void OnPresetChanged(object sender, SelectionChangedEventArgs e) => RenderSnippet();
+
+    private void RenderSnippet()
     {
+        PromptBar.Visibility = Preset.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
         var url = $"http://127.0.0.1:{McpPort}";
         var index = Preset.SelectedIndex;
         var entry = new Dictionary<string, string>();
         if (index != 3) entry["type"] = index == 1 ? "streamable-http" : "sse";
         entry["url"] = url + (index == 1 ? "/mcp" : "/sse");
         Snippet.Text = index == 0
-            ? $"请帮我接入本地 FigCN Figma MCP 服务，服务器名为 figcn。\n优先使用 Streamable HTTP {url}/mcp\n若仅支持 SSE 则使用 {url}/sse\n配置完成后，请调用 figma_get_status 验证连接。"
+            ? (_prompt?.template ?? PromptTemplate).Replace("{{port}}", McpPort.ToString())
+                .Replace("{{svg}}", Path.Combine(BridgeDirectory, "icon.svg"))
+                .Replace("{{png}}", Path.Combine(BridgeDirectory, "icon.png"))
             : JsonSerializer.Serialize(new { mcpServers = new { figcn = entry } }, new JsonSerializerOptions { WriteIndented = true });
         CopyMcpConfigButton.Content = index == 0 ? "复制提示词" : "复制配置";
     }

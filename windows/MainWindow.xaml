@@ -402,7 +402,12 @@
                             <TextBlock FontSize="11">Trae / 通义灵码</TextBlock>
                         </ListBox>
                         <Button x:Name="CopyMcpConfigButton" Content="复制配置" HorizontalAlignment="Right" Padding="8,3" Margin="0,8,0,0" Click="OnCopyMcpConfigClick"/>
-                        <TextBox x:Name="Snippet" IsReadOnly="True" Margin="0,10,0,0" FontFamily="Consolas, Microsoft YaHei UI" TextWrapping="Wrap" Padding="9" FontSize="12" Background="#222225"/>
+                        <TextBox x:Name="Snippet" MaxHeight="220" VerticalScrollBarVisibility="Auto" IsReadOnly="True" Margin="0,10,0,0" FontFamily="Consolas, Microsoft YaHei UI" TextWrapping="Wrap" Padding="9" FontSize="12" Background="#222225"/>
+                        <DockPanel x:Name="PromptBar" Margin="0,8,0,0">
+                            <Button x:Name="PromptCheck" DockPanel.Dock="Right" Content="检查更新" Padding="8,3" Click="OnPromptCheck"/>
+                            <Button x:Name="PromptRollback" DockPanel.Dock="Right" Content="回退" Visibility="Collapsed" Padding="8,3" Margin="0,0,6,0" Click="OnPromptRollback"/>
+                            <TextBlock x:Name="PromptStatus" VerticalAlignment="Center" FontSize="11" Foreground="#A0A0A0" Text="提示词 v1.0.0 · 内置版本"/>
+                        </DockPanel>
                         </StackPanel></Border>
                         </StackPanel>
                         <StackPanel Visibility="Collapsed">

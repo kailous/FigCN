@@ -121,15 +121,23 @@ enum McpClientPreset: String, CaseIterable, Identifiable {
         }
     }
 
-    func configSnippet(port: Int) -> String {
+    private static let promptTemplate: String = {
+        let bundle = Bundle.main.bundleURL.pathExtension == "app" ? Bundle.main : Bundle.module
+        guard let url = bundle.url(forResource: "AISetup", withExtension: "md"),
+              let text = try? String(contentsOf: url, encoding: .utf8), !text.isEmpty else {
+            return "请帮我接入本地 FigCN MCP 服务 figcn（Streamable HTTP http://127.0.0.1:{{port}}/mcp），并调用 figma_get_status 验证连接。"
+        }
+        return text
+    }()
+
+    func configSnippet(port: Int, template: String? = nil) -> String {
         switch self {
         case .aiPrompt:
-            return """
-            请帮我接入本地 FigCN Figma MCP 服务（服务器名建议为 figcn）：
-            - 优先使用 Streamable HTTP：http://127.0.0.1:\(port)/mcp
-            - 若仅支持 SSE 则使用：http://127.0.0.1:\(port)/sse
-            配置完成后，请调用 figma_get_status 验证连接是否正常。
-            """
+            let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".figcn/plugin-bridge")
+            return (template ?? Self.promptTemplate)
+                .replacingOccurrences(of: "{{port}}", with: String(port))
+                .replacingOccurrences(of: "{{svg}}", with: dir.appendingPathComponent("icon.svg").path)
+                .replacingOccurrences(of: "{{png}}", with: dir.appendingPathComponent("icon.png").path)
         case .deepseekCursor:
             return """
             {

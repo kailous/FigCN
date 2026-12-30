@@ -12,6 +12,7 @@
   ],
   "documentAccess": "dynamic-page",
   "capabilities": [],
+  "permissions": ["teamlibrary"],
   "enableProposedApi": false,
   "networkAccess": {
     "allowedDomains": [

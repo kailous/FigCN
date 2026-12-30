@@ -506,7 +506,7 @@
         </svg>
       </div>
       <div class="hero-title-group">
-        <div class="hero-title">FigCN Bridge 1.0.4</div>
+        <div class="hero-title">FigCN Bridge 1.0.6</div>
         <div id="heroSub" class="hero-sub">正在连接本地 FigCN 助手…</div>
         <button id="activeFile" class="active-file" type="button" hidden aria-live="polite">设为活跃文件</button>
       </div>
@@ -571,7 +571,7 @@
 
   <script>
     // 纯本地回环通道（零云端中转，不触碰 figma.com 域名）
-    const UI_VERSION = '1.0.4';
+    const UI_VERSION = '1.0.6';
     let bridgeVersion = '';
     const ENDPOINTS = [
       'http://localhost:18456/bridge',
@@ -581,6 +581,9 @@
       figma_find_nodes: '搜索图层',
       figma_audit_styles: '统计颜色与字体',
       figma_get_text_runs: '读取文字排版',
+      figma_delete_nodes: '删除图层',
+      figma_delete_variable: '删除本地变量',
+      figma_delete_variable_collection: '删除变量集合',
       figma_select_nodes: '选中并定位图层',
       figma_batch_rename: '预览或批量重命名',
       figma_get_components: '查找组件与实例',
@@ -797,7 +800,7 @@
             pluginMessage: {
               type: 'mcp-command',
               callId: cmd.callId, packVersion: cmd.packVersion, protocol: cmd.protocol,
-              tool: cmd.tool,
+              tool: cmd.tool, deleteSupported: cmd.deleteSupported === true,
               args: cmd.args || {},
               readOnly: !!readOnlyEl.checked,
               startedAt: Date.now(),

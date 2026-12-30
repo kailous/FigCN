@@ -14,6 +14,7 @@ let package = Package(
         .executableTarget(
             name: "FigCN",
             path: "Sources/FigCN",
+            resources: [.copy("AISetup.md")],
             linkerSettings: [
                 .linkedFramework("SystemConfiguration"),
                 .linkedFramework("Security"),

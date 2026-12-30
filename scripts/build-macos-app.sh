@@ -22,6 +22,7 @@ echo "3. 组装 $APP_NAME.app..."
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 
+cp "$ROOT_DIR/macos/Sources/FigCN/AISetup.md" "$APP_BUNDLE/Contents/Resources/AISetup.md"
 cp "$SWIFT_BIN" "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
 cp "$CORE_BIN" "$APP_BUNDLE/Contents/MacOS/figcn-core"
 cp "$HELPER_BIN" "$APP_BUNDLE/Contents/Resources/figcn-proxy-helper"
@@ -61,9 +62,9 @@ cat > "$APP_BUNDLE/Contents/Info.plist" << 'EOF'
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>4.2.2</string>
+  <string>4.2.3</string>
   <key>CFBundleVersion</key>
-  <string>24</string>
+  <string>25</string>
   <key>LSMinimumSystemVersion</key>
   <string>13.0</string>
   <key>LSUIElement</key>

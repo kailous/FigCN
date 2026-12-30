@@ -503,11 +503,33 @@ struct SettingsView: View {
 
                     Divider().opacity(0.4)
 
-                    Text(selectedMcpPreset.configSnippet(port: state.config.mcpPort))
+                    let snippet = Text(selectedMcpPreset.configSnippet(port: state.config.mcpPort, template: state.prompt?.template))
                         .font(.system(size: 11.5, design: .monospaced))
                         .textSelection(.enabled)
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    if selectedMcpPreset == .aiPrompt {
+                        ScrollView { snippet }.frame(height: 220)
+                        Divider()
+                        HStack {
+                            Text("提示词 v\(state.prompt?.version ?? "1.0.0") · \(state.promptNote)")
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            if state.prompt?.canRollback == true {
+                                Button("回退") { state.refreshPrompt("rollback") }
+                            }
+                            Button(state.prompt?.pinned == true ? "恢复更新" : "检查更新") {
+                                state.refreshPrompt("manual")
+                            }
+                        }
+                        .font(.caption)
+                        .controlSize(.small)
+                        .disabled(state.promptBusy)
+                        .padding(10)
+                        .onAppear { state.refreshPrompt() }
+                    } else {
+                        snippet
+                    }
                 }
                 .background(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)

@@ -1,9 +1,11 @@
 mod ca;
 mod enhance;
+mod export;
 mod lang;
 mod mcp;
 mod netopt;
 mod pack;
+mod prompt;
 mod proxy;
 mod upstream;
 
@@ -21,6 +23,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    Prompt { action: String, file: Option<PathBuf> },
     McpPack { action: String, file: Option<PathBuf> },
     /// 启动本地代理服务
     Serve {
@@ -109,6 +112,9 @@ async fn main() -> Result<()> {
     let base = default_base_dir();
 
     match cli.command {
+        Commands::Prompt { action, file } => {
+            println!("{}", prompt::manage(&base.join("prompts"), &action, file.as_deref())?);
+        }
         Commands::McpPack { action, file } => {
             println!("{}", pack::manage(&base, &action, file.as_deref())?);
         }

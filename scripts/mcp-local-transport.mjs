@@ -46,8 +46,9 @@ export async function startTransport(core, figma) {
     headers: {'Content-Type':'application/json','Mcp-Session-Id':session}, body: JSON.stringify(data)})).json();
   let id = 0, readOnly = false;
   async function rpc(method, params) {
-    const response = await post('/mcp', { jsonrpc: '2.0', id: ++id, method, params });
-    assert.equal(response.id, id);
+    const requestId = ++id;
+    const response = await post('/mcp', { jsonrpc: '2.0', id: requestId, method, params });
+    assert.equal(response.id, requestId);
     assert.ok(response.result, JSON.stringify(response.error));
     return response.result;
   }
@@ -121,7 +122,8 @@ export async function startTransport(core, figma) {
   })().catch(e => { if (!controller.signal.aborted) throw e; });
   const primary = await call('get_status');
   assert.ok(primary.capabilities.includes('components'));
-  assert.equal(tools.length,25);
+  assert.equal(tools.length,28);
+  assert.ok(tools.find(t=>t.name==='figma_export_image').inputSchema.properties.output.enum.includes('file'));
   assert.ok(primary.bridgeId && tools.filter(t=>t.name!=="figma_list_files").every(t => t.inputSchema.properties.bridgeId.type === 'string'));
   // Same file name, different page. Calls must stay pinned to the selected connection.
   const other = new AbortController();
@@ -161,9 +163,11 @@ export async function startTransport(core, figma) {
   session='other-session';
   await assert.rejects(call('get_selection'),/询问用户/);
   await assert.rejects(call('get_selection',{bridgeId:primary.bridgeId}),/询问用户/);
+  await call('switch_file',{bridgeId:primary.bridgeId});
+  const simultaneous = [call('get_selection',{bridgeId:primary.bridgeId})];
   session='test-session';
-  await call('get_selection');
-  await call('get_selection');
+  simultaneous.push(call('get_selection',{bridgeId:primary.bridgeId}),call('get_selection'));
+  await Promise.all(simultaneous);
   await assert.rejects(call('switch_file',{fileName:primary.fileName}),/匹配多个/);
   await assert.rejects(call('switch_file',{fileUrl:'https://example.org/design/SecretR2'}),/有效/);
   await assert.rejects(call('switch_file',{fileUrl:'https://figma.com/design/Unknown/Filename'}),/链接标题/);
@@ -172,6 +176,9 @@ export async function startTransport(core, figma) {
   secondName=primary.fileName+'-R2';
   assert.equal((await call('switch_file',{fileName:'r2'})).bridgeId,target.bridgeId);
   assert.equal((await call('switch_file',{fileName:primary.fileName})).bridgeId,primary.bridgeId);
+  session='other-session';
+  await assert.rejects(call('update_node',{bridgeId:primary.bridgeId}),/询问用户/);
+  session='test-session';
   await assert.rejects(call('switch_file',{fileName:'Fixt'}),/匹配多个/);
   const linkResult=await rpc('tools/call',{name:'figma_switch_file',arguments:{fileUrl:'https://www.figma.com/design/SecretR2/Fixture-R2?node-id=1-2'}});
   assert.ok(linkResult.isError);
@@ -207,7 +214,7 @@ export async function startTransport(core, figma) {
   assert.ok((await post('/bridge/activate',firstInfo)).ok);
   assert.equal((await call('get_status')).active,true);
   console.log('Multi-Bridge discovery, scoped write and stale target rejection passed');
-  return { call, async close() {
+  return { call, home, async close() {
     clearTimeout(timeout);
     process.off('exit', cleanup);
     cleanup();

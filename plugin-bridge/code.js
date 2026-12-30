@@ -1,3 +1,4 @@
+const BRIDGE_VERSION = '1.0.6';
 // FigCN Bridge — 官方 Figma Plugin API 轻量桥接执行器
 const FULL_SIZE = { width: 312, height: 404 };
 const MINI_SIZE = { width: 164, height: 32 };
@@ -31,7 +32,7 @@ const WRITE_TOOLS = new Set([
 
 function pushMeta() {
   figma.ui.postMessage({
-    type: 'meta-update',
+    type: 'meta-update', bridgeVersion: BRIDGE_VERSION, protocol: 1,
     fileName: figma.root ? figma.root.name : '',
     pageName: figma.currentPage ? figma.currentPage.name : '',
     selectionCount: figma.currentPage ? figma.currentPage.selection.length : 0,
@@ -584,17 +585,167 @@ async function bindVariable(args) {
   return { nodeId: node.id, field, variableId: variable ? variable.id : null };
 }
 
+function styleColor(value) {
+  if (typeof value !== 'string' || !/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(value)) throw new Error('颜色需要 #RRGGBB 或 #RRGGBBAA');
+  const paint = parseHexToPaint(value);
+  return Object.assign({}, paint.color, { a: paint.opacity });
+}
+
+function planVisuals(node, args) {
+  const changes = {};
+  if (args.linearGradient !== undefined) {
+    const stops = args.linearGradient;
+    if (!Array.isArray(stops) || stops.length !== 2 || args.fill !== undefined || args.rangeFills !== undefined ||
+        !Array.isArray(node.fills) || node.fills.length > 1 || node.fillStyleId ||
+        node.fills.some(p => p.boundVariables && Object.keys(p.boundVariables).length)) {
+      throw new Error('渐变需要两种颜色，不能与 fill 或 rangeFills 同用，跳过混色、多层或绑定填充');
+    }
+    changes.fills = [{ type: 'GRADIENT_LINEAR', gradientTransform: [[1,0,0],[0,1,0]],
+      gradientStops: stops.map((color, position) => ({ position, color: styleColor(color) })) }];
+  }
+  if (args.shadow !== undefined || args.layerBlur !== undefined) {
+    if (!Array.isArray(node.effects) || node.effectStyleId) throw new Error('节点不支持效果或已绑定效果样式');
+    const effects = node.effects.slice();
+    if (args.shadow !== undefined) {
+      const { x, y, radius, color } = args.shadow;
+      if (![x,y,radius].every(Number.isFinite) || radius < 0) throw new Error('无效阴影参数');
+      effects.push({ type:'DROP_SHADOW', offset:{x,y}, radius, color:styleColor(color), visible:true, blendMode:'NORMAL' });
+    }
+    if (args.layerBlur !== undefined) {
+      const radius = args.layerBlur;
+      if (!Number.isFinite(radius) || radius < 0 || effects.some(e => e.type === 'LAYER_BLUR')) throw new Error('模糊半径无效或已有图层模糊');
+      effects.push({ type:'LAYER_BLUR', blurType:'NORMAL', radius, visible:true });
+    }
+    changes.effects = effects;
+  }
+  return changes;
+}
+
+// Page by direct children. A collapsed branch can be resumed using its ID.
+async function pageStructure(args) {
+  const page = figma.currentPage;
+  const parent = !args.nodeId || args.nodeId === page.id ? page : await figma.getNodeByIdAsync(args.nodeId);
+  let ancestor = parent;
+  while (ancestor && ancestor.type !== 'PAGE') ancestor = ancestor.parent;
+  if (!parent || !ancestor || ancestor.id !== page.id || !('children' in parent)) throw new Error('请指定当前页面内的容器节点');
+  const depth = args.depth === undefined ? 2 : args.depth;
+  if (!Number.isInteger(depth) || depth < 0 || depth > 4) throw new Error('depth 应为 0 到 4');
+  const offset = args.offset === undefined ? 0 : args.offset;
+  const slice = paginate(parent.children, Object.assign({ limit: 50 }, args));
+  let budget = 24000;
+  function outline(n, level) {
+    const children = 'children' in n ? n.children : [];
+    const item = { id: n.id, type: n.type, name: n.name.slice(0, 200), childCount: children.length };
+    for (const [key, field] of [['x','x'],['y','y'],['width','w'],['height','h']]) {
+      if (typeof n[key] === 'number') item[field] = roundNum(n[key]);
+    }
+    if (n.visible === false) item.visible = false;
+    const cost = JSON.stringify(item).length + 16;
+    if (cost > budget) return null;
+    budget -= cost;
+    if (level && children.length) {
+      item.children = [];
+      for (const child of children) {
+        const entry = outline(child, level - 1);
+        if (!entry) { item.nextOffset = item.children.length; break; }
+        item.children.push(entry);
+      }
+    }
+    return item;
+  }
+  const children = [];
+  for (const node of slice.items) {
+    const item = outline(node, depth);
+    if (!item) break;
+    children.push(item);
+  }
+  const end = offset + children.length;
+  return { fileName: figma.root.name, pageId: page.id, pageName: page.name, nodeId: parent.id,
+    total: slice.total, offset, nextOffset: end < slice.total ? end : null, children };
+}
+
+const DELETE_TOOLS = new Set(['figma_delete_nodes', 'figma_delete_variable', 'figma_delete_variable_collection']);
+
+async function deleteTargets(tool, args) {
+  if (args.dryRun !== undefined && typeof args.dryRun !== 'boolean') throw new Error('dryRun 必须为布尔值');
+  const dryRun = args.dryRun !== false;
+  const targets = [];
+  let impact;
+  if (tool === 'figma_delete_nodes') {
+    if (!Array.isArray(args.nodeIds) || !args.nodeIds.length || args.nodeIds.length > 100) {
+      throw new Error('需要 1 到 100 个明确的图层 ID');
+    }
+    const ids = new Set(args.nodeIds);
+    const pageId = figma.currentPage.id;
+    const nodes = await Promise.all(Array.from(ids, id => getTarget(id)));
+    for (const node of nodes) {
+      if (node.removed || node.locked) throw new Error('目标已删除或锁定');
+      let parent = node.parent;
+      let covered = false;
+      while (parent && parent.type !== 'PAGE') {
+        if (ids.has(parent.id)) covered = true;
+        if (parent.locked) throw new Error('父级已锁定');
+        parent = parent.parent;
+      }
+      if (!parent || parent.id !== pageId || figma.currentPage.id !== pageId) throw new Error('只能删除当前页图层');
+      if (!covered) targets.push(node);
+    }
+    let count = 0;
+    const stack = targets.slice();
+    while (stack.length) {
+      const node = stack.pop();
+      count++;
+      if ('children' in node) for (const child of node.children) stack.push(child);
+    }
+    impact = { nodeCountIncludingDescendants: count };
+  } else {
+    const collection = tool === 'figma_delete_variable_collection';
+    const item = collection ? await collectionById(args.collectionId) : await variableById(args.variableId);
+    if (item.remote) throw new Error('不能删除远程库资源');
+    targets.push(item);
+    impact = { variableCount: collection ? item.variableIds.length : 1,
+      warning: '删除可能影响绑定和别名，未扫描跨文件引用' };
+  }
+  const items = targets.map(item => ({id:item.id, name:item.name}));
+  if (args.expectedName !== undefined && (items.length !== 1 || items[0].name !== args.expectedName)) {
+    throw new Error('目标名称不匹配，已取消删除');
+  }
+  const result = { dryRun, items, impact, deleted: [], failed: [] };
+  if (dryRun) return result;
+  // No await between preflight and the final undo boundary.
+  figma.commitUndo();
+  for (let i = 0; i < targets.length; i++) {
+    try {
+      targets[i].remove();
+      result.deleted.push(items[i].id);
+    } catch (error) {
+      result.failed.push({id: items[i].id, error: String(error)});
+      result.skipped = items.slice(i + 1).map(item => item.id);
+      break;
+    }
+  }
+  if (result.deleted.length) {
+    try { figma.commitUndo(); }
+    catch (error) { result.undoWarning = String(error); }
+  }
+  return result;
+}
+
 async function executeTool(tool, args, readOnly) {
   const preview = (tool === 'figma_replace_text_color' || tool === 'figma_batch_rename') && args.dryRun !== false;
-  if (readOnly && WRITE_TOOLS.has(tool) && !preview) {
+  if (readOnly && ((WRITE_TOOLS.has(tool) && !preview) || (DELETE_TOOLS.has(tool) && args.dryRun === false))) {
     throw new Error('当前已开启「只读保护模式」，已拦截写入操作。如需允许 AI 修改画布，请在 FigCN Bridge 面板关闭只读保护。');
   }
 
   switch (tool) {
+    case 'figma_delete_nodes':
+    case 'figma_delete_variable':
+    case 'figma_delete_variable_collection':
+      return deleteTargets(tool, args);
     case 'figma_get_status': {
       return {
-        connected: true,
-        capabilities: ['rangeFills', 'textColorPreview', 'designAudit', 'components', 'variables'],
+        connected: true, bridgeVersion: BRIDGE_VERSION, protocol: 1,
+        capabilities: ['rangeFills', 'textColorPreview', 'designAudit', 'components', 'variables', 'pagePagination'],
         fileName: figma.root.name,
         pageName: figma.currentPage.name,
         pageId: figma.currentPage.id,
@@ -623,15 +774,8 @@ async function executeTool(tool, args, readOnly) {
       return serializeNode(node, depth, 0);
     }
 
-    case 'figma_get_page_structure': {
-      const depth = Math.max(1, Math.min(4, Number(args.depth || 2)));
-      return {
-        fileName: figma.root.name,
-        pageId: figma.currentPage.id,
-        pageName: figma.currentPage.name,
-        children: figma.currentPage.children.map((n) => serializeNode(n, depth, 0)),
-      };
-    }
+    case 'figma_get_page_structure':
+      return pageStructure(args);
 
     case 'figma_find_nodes':
     case 'figma_audit_styles':
@@ -659,9 +803,14 @@ async function executeTool(tool, args, readOnly) {
       return getComponents(args);
     case 'figma_import_asset': {
       const key = requiredString(args.key, 'key');
-      if (args.kind === 'VARIABLE') return variableInfo(await figma.variables.importVariableByKeyAsync(key));
-      if (args.kind === 'COMPONENT') return assetInfo(await figma.importComponentByKeyAsync(key));
-      if (args.kind === 'COMPONENT_SET') return assetInfo(await figma.importComponentSetByKeyAsync(key));
+      try {
+        if (args.kind === 'VARIABLE') return variableInfo(await figma.variables.importVariableByKeyAsync(key));
+        if (args.kind === 'COMPONENT') return assetInfo(await figma.importComponentByKeyAsync(key));
+        if (args.kind === 'COMPONENT_SET') return assetInfo(await figma.importComponentSetByKeyAsync(key));
+      } catch (error) {
+        const hint = args.kind === 'VARIABLE' ? '请使用已发布变量自身的 key，不能使用集合 key 或变量 ID' : '请使用对应类型的已发布资源 key';
+        throw new Error(hint + '，并确认有团队库访问权限。' + String(error));
+      }
       throw new Error('无效的导入类型');
     }
     case 'figma_edit_instance':
@@ -731,32 +880,25 @@ async function executeTool(tool, args, readOnly) {
       if (!node || typeof node.exportAsync !== 'function') {
         throw new Error('请先在 Figma 中选中一个图层，或传入有效的 nodeId');
       }
-      const format = String(args.format || 'PNG').toUpperCase() === 'SVG' ? 'SVG' : 'PNG';
-      if (format === 'SVG') {
-        const bytes = await node.exportAsync({ format: 'SVG' });
-        const svgText = Array.from(bytes, (b) => String.fromCharCode(b)).join('');
-        return {
-          nodeId: node.id,
-          name: node.name,
-          format: 'SVG',
-          mimeType: 'image/svg+xml',
-          svg: svgText,
-        };
+      const format = String(args.format || 'PNG').toUpperCase();
+      if (!['PNG','SVG'].includes(format)) throw new Error('格式应为 PNG 或 SVG');
+      const scale = args.scale === undefined ? 1 : args.scale;
+      if (format === 'PNG' && (!Number.isFinite(scale) || scale < 0.5 || scale > 2)) throw new Error('PNG 倍率应为 0.5 到 2');
+      const bytes = await node.exportAsync(format === 'SVG' ? { format } :
+        { format, constraint: { type: 'SCALE', value: scale } });
+      const file = args.output === 'file';
+      if (bytes.length > 16 * 1024 * 1024) throw new Error('导出超过 16 MiB，请缩小节点范围或降低 PNG 倍率');
+      if (!file && bytes.length > (format === 'SVG' ? 48000 : 512000)) {
+        throw new Error('导出内容过大，请使用支持 output=file 的新版 FigCN 内核保存到本地，或缩小节点范围');
       }
-      const scale = Math.max(0.5, Math.min(2, Number(args.scale || 1)));
-      const bytes = await node.exportAsync({
-        format: 'PNG',
-        constraint: { type: 'SCALE', value: scale },
-      });
-      return {
-        nodeId: node.id,
-        name: node.name,
-        width: 'width' in node ? roundNum(node.width) : undefined,
-        height: 'height' in node ? roundNum(node.height) : undefined,
-        format: 'PNG',
-        mimeType: 'image/png',
-        base64: uint8ToBase64(bytes),
-      };
+      const result = { nodeId: node.id, name: node.name, width: roundNum(node.width),
+        height: roundNum(node.height), format, mimeType: format === 'SVG' ? 'image/svg+xml' : 'image/png' };
+      if (format === 'SVG' && !file) {
+        result.svg = decodeURIComponent(Array.from(bytes, b => '%' + ('0' + b.toString(16)).slice(-2)).join(''));
+      } else {
+        result.base64 = figma.base64Encode ? figma.base64Encode(bytes) : uint8ToBase64(bytes);
+      }
+      return result;
     }
 
     case 'figma_create_frame': {
@@ -843,8 +985,28 @@ async function executeTool(tool, args, readOnly) {
       if (!node) throw new Error(`未找到节点: ${nodeId}`);
 
       const ranges = validateRangeFills(node, args);
-      if (ranges.length) await loadRangeFonts(node, new Map());
+      const changes = planVisuals(node, args);
+      if (args.strokes !== undefined || args.stroke !== undefined) throw new Error('请使用 strokeColor 和 strokeOpacity');
+      if (args.strokeColor !== undefined || args.strokeOpacity !== undefined) {
+        const paints = node.strokes;
+        if (!Array.isArray(paints) || paints.length !== 1 || paints[0].type !== 'SOLID' ||
+            node.strokeStyleId || (paints[0].boundVariables && paints[0].boundVariables.color)) {
+          throw new Error('仅支持已有的单层纯色描边，跳过绑定或样式');
+        }
+        const next = Object.assign({}, paints[0]);
+        if (args.strokeColor !== undefined) {
+          if (typeof args.strokeColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(args.strokeColor)) throw new Error('描边颜色需要 #RRGGBB');
+          next.color = parseHexToPaint(args.strokeColor).color;
+        }
+        if (args.strokeOpacity !== undefined) {
+          if (!Number.isFinite(args.strokeOpacity) || args.strokeOpacity < 0 || args.strokeOpacity > 1) throw new Error('无效描边不透明度');
+          next.opacity = args.strokeOpacity;
+        }
+        changes.strokes = [next];
+      }
+      if (ranges.length || (node.type === 'TEXT' && (changes.fills || changes.strokes))) await loadRangeFonts(node, new Map());
       for (const { start, end, paint } of ranges) node.setRangeFills(start, end, [paint]);
+      for (const field of Object.keys(changes)) node[field] = changes[field];
       if (typeof args.name === 'string') node.name = args.name;
       if (typeof args.visible === 'boolean' && 'visible' in node) node.visible = args.visible;
       if (typeof args.opacity === 'number' && 'opacity' in node) {
@@ -903,6 +1065,7 @@ async function executeTool(tool, args, readOnly) {
 
 figma.ui.onmessage = async (msg) => {
   if (!msg) return;
+  if (msg.type === 'request-meta') return pushMeta();
   if (msg.type === 'ui-resize') {
     if (msg.mini) {
       figma.ui.resize(MINI_SIZE.width, MINI_SIZE.height);
@@ -915,6 +1078,10 @@ figma.ui.onmessage = async (msg) => {
   }
   if (msg.type !== 'mcp-command') return;
   try {
+    if (msg.packVersion !== BRIDGE_VERSION || msg.protocol !== 1) throw new Error('版本不兼容，请同步更新 FigCN 与 Bridge');
+    if (DELETE_TOOLS.has(msg.tool) && msg.args && msg.args.dryRun === false && msg.deleteSupported !== true) {
+      throw new Error('执行删除需要 FigCN 4.2.3 或更高版本，请升级客户端');
+    }
     const data = await executeTool(msg.tool, msg.args || {}, !!msg.readOnly);
     figma.ui.postMessage({
       type: 'mcp-result',
