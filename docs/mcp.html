@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FigCN MCP 能力指南 · 29 个 Figma 工具与可复制指令</title>
-<meta name="description" content="FigCN 4.2.3 与 Bridge 1.0.7 提供 29 个本地 MCP 工具。查看 Figma 多文件选择、分页读取、PNG 和 SVG 导出、变量编辑、删除预览及只读保护示例。">
-<meta property="og:description" content="FigCN 4.2.3 与 Bridge 1.0.7 提供 29 个本地 MCP 工具。查看 Figma 多文件选择、分页读取、PNG 和 SVG 导出、变量编辑、删除预览及只读保护示例。">
+<title>FigCN MCP 能力指南 · 67 个 Figma 工具与可复制指令</title>
+<meta name="description" content="FigCN 4.2.4 与 Bridge 1.1.0提供 67 个本地 MCP 工具。查看 Figma 多文件选择、分页读取、PNG 和 SVG 导出、变量编辑、删除预览及只读保护示例。">
+<meta property="og:description" content="FigCN 4.2.4 与 Bridge 1.1.0提供 67 个本地 MCP 工具。查看 Figma 多文件选择、分页读取、PNG 和 SVG 导出、变量编辑、删除预览及只读保护示例。">
 <link rel="canonical" href="https://figcn.rainforest.org.cn/mcp.html">
 <meta property="og:title" content="FigCN MCP · 用 AI 读写 Figma 画布">
 <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png">
@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="./mcp.css">
 <script defer src="./mcp.js"></script>
 <script defer src="./guide-track.js"></script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "FigCN MCP 能力指南 · 29 个 Figma 工具与可复制指令", "description": "FigCN 4.2.3 与 Bridge 1.0.7 提供 29 个本地 MCP 工具。查看 Figma 多文件选择、分页读取、PNG 和 SVG 导出、变量编辑、删除预览及只读保护示例。", "url": "https://figcn.rainforest.org.cn/mcp.html", "dateModified": "2026-12-30", "inLanguage": "zh-CN", "about": {"@id": "https://figcn.rainforest.org.cn/#software"}, "author": {"@type": "Organization", "name": "FigCN", "url": "https://figcn.rainforest.org.cn/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "FigCN MCP 能力指南 · 67 个 Figma 工具与可复制指令", "description": "FigCN 4.2.4 与 Bridge 1.1.0提供 67 个本地 MCP 工具。查看 Figma 多文件选择、分页读取、PNG 和 SVG 导出、变量编辑、删除预览及只读保护示例。", "url": "https://figcn.rainforest.org.cn/mcp.html", "dateModified": "2026-12-31", "inLanguage": "zh-CN", "about": {"@id": "https://figcn.rainforest.org.cn/#software"}, "author": {"@type": "Organization", "name": "FigCN", "url": "https://figcn.rainforest.org.cn/"}}</script>
 </head>
 <body>
 <header><div class="container nav">
@@ -25,10 +25,10 @@
 <main class="container">
 <section class="intro" aria-labelledby="headline">
 <div>
-<div class="eyeline"><span>FigCN MCP</span> / Bridge 1.0.7</div>
+<div class="eyeline"><span>FigCN MCP</span> / Bridge 1.1.0</div>
 <h1 id="headline">在 Figma 里，<br>让 AI <em>改到细处。</em></h1>
 <p>从一行字里的几个数字，到整个画板的组件和变量。选好范围，把要求告诉你常用的 AI 助手。</p>
-<div class="actions"><a class="primary" href="#tools">浏览 29 个工具 ↓</a><a href="figma-mcp.html">接入指南 ↗</a></div>
+<div class="actions"><a class="primary" href="#tools">浏览 67 个工具 ↓</a><a href="figma-mcp.html">接入指南 ↗</a></div>
 </div>
 <div class="demo">
 <div class="bar"><span>字符改色演示</span><div role="group" aria-label="切换颜色预览"><button aria-pressed="false" data-color="#B11F22">原稿</button><button aria-pressed="true" data-color="#FB530B">改色后</button></div></div>
@@ -43,10 +43,10 @@
 </div>
 </section>
 <section id="tools" aria-labelledby="heading">
-<div class="heading"><div><h2 id="heading">你想在画布上做什么？</h2><p>展开工具，复制示例到已连接 FigCN 的 AI 客户端。</p></div>
+<div class="heading"><div><h2 id="heading">你想在画布上做什么？</h2><p>展开工具即可复制示例。文件夹导入和批量本地保存需要新版内核，动画与着色器需要 Figma 宿主支持。</p></div>
 <input type="search" placeholder="搜索工具、场景或指令" aria-label="搜索工具、场景或指令"></div>
 <div id="filters" role="group" aria-label="工具分类"><button aria-pressed="true">全部</button><button aria-pressed="false">画布</button><button aria-pressed="false">图层</button><button aria-pressed="false">文字</button><button aria-pressed="false">组件</button><button aria-pressed="false">变量</button></div>
-<div class="legend"><span id="count" aria-live="polite">29 个工具</span><span>「可预览」默认先列出改动，确认后再写入。</span></div>
+<div class="legend"><span id="count" aria-live="polite">67 个工具</span><span>「可预览」默认先列出改动，确认后再写入。</span></div>
 <div id="catalog">
 <details data-group="画布"><summary><span>列出已连接文件</span><code>figma_list_files</code><small>只读</small></summary><div class="prompt"><p>列出已打开 Bridge 的设计稿、页面和选区，标明当前活跃文件和只读状态。</p><button class="copy">复制指令</button></div></details>
 <details data-group="画布"><summary><span>切换活跃文件</span><code>figma_switch_file</code><small>切换</small></summary><div class="prompt"><p>切换到文件名包含 R2 的设计稿，告诉我当前页面。若匹配多个，先列出候选让我确认。</p><button class="copy">复制指令</button></div></details>
@@ -54,7 +54,7 @@
 <details data-group="画布"><summary><span>读取当前选区</span><code>figma_get_selection</code><small>只读</small></summary><div class="prompt"><p>读取我选中的画板，按层级列出每个区域的尺寸、内边距和间距。</p><button class="copy">复制指令</button></div></details>
 <details data-group="画布"><summary><span>浏览页面结构</span><code>figma_get_page_structure</code><small>只读</small></summary><div class="prompt"><p>以 depth=0、limit=50 分页读取当前页，按 nextOffset 继续直到读完。列出顶层画板名称、尺寸和 ID，按画布位置从上到下排序。</p><button class="copy">复制指令</button></div></details>
 <details data-group="画布"><summary><span>查看指定节点</span><code>figma_get_node</code><small>只读</small></summary><div class="prompt"><p>先读当前选区，再用第一个画板的 ID 读取四层子节点，整理出布局结构。</p><button class="copy">复制指令</button></div></details>
-<details data-group="画布"><summary><span>导出 PNG 或 SVG</span><code>figma_export_image</code><small>只读</small></summary><div class="prompt"><p>把选中的第一个图层导出为 2 倍 PNG，使用 output=file 保存到本机，返回路径和大小。若工具不支持本地保存，请告知我。</p><button class="copy">复制指令</button></div></details>
+<details data-group="画布"><summary><span>导出 PNG、JPG、SVG 或 PDF</span><code>figma_export_image</code><small>只读</small></summary><div class="prompt"><p>把选中的第一个图层导出为 2 倍 PNG，使用 output=file 保存到本机，返回路径和大小。若工具不支持本地保存，请告知我。</p><button class="copy">复制指令</button></div></details>
 <details data-group="画布"><summary><span>创建自动布局画板</span><code>figma_create_frame</code><small>写入</small></summary><div class="prompt"><p>新建一个宽 375、高 240 的白色画板，使用垂直自动布局，内边距 24，间距 12。</p><button class="copy">复制指令</button></div></details>
 <details data-group="图层"><summary><span>查找图层</span><code>figma_find_nodes</code><small>只读</small></summary><div class="prompt"><p>找出当前页所有包含 #B11F22 填充的文本图层，包含混色文字，按页返回 ID 和文字摘要。</p><button class="copy">复制指令</button></div></details>
 <details data-group="图层"><summary><span>统计颜色和字体</span><code>figma_audit_styles</code><small>只读</small></summary><div class="prompt"><p>统计选区内的填充色、描边色、字体和字号。列出只出现一次的样式和对应图层 ID。</p><button class="copy">复制指令</button></div></details>
@@ -76,7 +76,45 @@
 <details data-group="图层"><summary><span>删除图层</span><code>figma_delete_nodes</code><small>可预览</small></summary><div class="prompt"><p>仅预览删除当前选中图层的影响范围，列出包含子孙在内的图层总数，不执行删除。</p><button class="copy">复制指令</button></div></details>
 <details data-group="变量"><summary><span>删除本地变量</span><code>figma_delete_variable</code><small>可预览</small></summary><div class="prompt"><p>请先询问我要检查的变量名称，定位后仅预览删除，不修改文件。</p><button class="copy">复制指令</button></div></details>
 <details data-group="变量"><summary><span>删除变量集合</span><code>figma_delete_variable_collection</code><small>可预览</small></summary><div class="prompt"><p>请先询问目标集合，仅预览删除该集合涉及的变量数量，不执行删除。</p><button class="copy">复制指令</button></div></details>
-<details data-group="画布"><summary><span>set_image_fill</span><code>figma_set_image_fill</code><small>新工具</small></summary><div class="prompt"><p>请确认我只选中了一个可填充图层。将我提供的 PNG（最多 4 MiB）编码为 Base64，调用 figma_set_image_fill，用 FIT 模式替换该图层的全部填充，保留位置和尺寸。</p><button class="copy">复制指令</button></div></details>
+<details data-group="图层"><summary><span>设置图片填充</span><code>figma_set_image_fill</code><small>写入</small></summary><div class="prompt"><p>用我提供的 PNG 替换选中图层的第一层填充，使用 FIT 完整显示，保留其他填充和原有尺寸。</p><button class="copy">复制指令</button></div></details>
+<details data-group="文字"><summary><span>查找可用字体</span><code>figma_list_fonts</code><small>只读</small></summary><div class="prompt"><p>列出当前可用的思源黑体及字重。找不到时列出苹方，不修改文字。</p><button class="copy">复制指令</button></div></details>
+<details data-group="画布"><summary><span>读取设计上下文</span><code>figma_get_design_context</code><small>只读</small></summary><div class="prompt"><p>以 code 模式读取选区，按父子结构整理布局和 CSS，列出组件、字体和需要导出的图片。</p><button class="copy">复制指令</button></div></details>
+<details data-group="变量"><summary><span>检查变量依赖</span><code>figma_get_variable_defs</code><small>只读</small></summary><div class="prompt"><p>分页列出选区实际用到的样式、变量及别名，整理成表格。</p><button class="copy">复制指令</button></div></details>
+<details data-group="组件"><summary><span>搜索设计系统</span><code>figma_search_design_system</code><small>只读</small></summary><div class="prompt"><p>搜索当前页面组件、本地样式和变量中名称包含 Button 的资源，列出可复用的 ID。</p><button class="copy">复制指令</button></div></details>
+<details data-group="图层"><summary><span>提取图片原文件</span><code>figma_get_image_source</code><small>只读</small></summary><div class="prompt"><p>提取选中图层的第一张未裁剪原图，返回原始宽高。若支持本机保存，使用 output=file。</p><button class="copy">复制指令</button></div></details>
+<details data-group="画布"><summary><span>批量导出图层</span><code>figma_batch_export</code><small>只读</small></summary><div class="prompt"><p>把选中的图层各导出为一张两倍 PNG，逐项列出文件位置或失败原因。</p><button class="copy">复制指令</button></div></details>
+<details data-group="画布"><summary><span>批量导入图片</span><code>figma_import_images</code><small>写入</small></summary><div class="prompt"><p>将我提供的三张图片按原始尺寸从左到右排列，间距 24，按文件名命名。</p><button class="copy">复制指令</button></div></details>
+<details data-group="图层"><summary><span>按名称替换图片</span><code>figma_replace_images</code><small>写入</small></summary><div class="prompt"><p>用我提供的国旗图片替换选中画板里的同名图层。只替换唯一匹配项，汇报未匹配项。</p><button class="copy">复制指令</button></div></details>
+<details data-group="画布"><summary><span>导入可编辑 SVG</span><code>figma_import_svg</code><small>写入</small></summary><div class="prompt"><p>把我提供的 SVG 导入选中画板，保留矢量图层并命名为品牌图标。</p><button class="copy">复制指令</button></div></details>
+<details data-group="图层"><summary><span>绘制基础形状</span><code>figma_create_shape</code><small>写入</small></summary><div class="prompt"><p>在当前画板中创建一个直径 64 的蓝色圆形，命名为头像占位。</p><button class="copy">复制指令</button></div></details>
+<details data-group="图层"><summary><span>绘制矢量路径</span><code>figma_create_vector</code><small>写入</small></summary><div class="prompt"><p>用矢量路径画一个 24 像素的对勾，使用两像素描边和透明填充。</p><button class="copy">复制指令</button></div></details>
+<details data-group="图层"><summary><span>修改自动布局</span><code>figma_set_auto_layout</code><small>写入</small></summary><div class="prompt"><p>把选中的卡片设为纵向自动布局，上下内边距 16，左右 24，子项间距 12，高度适应内容。</p><button class="copy">复制指令</button></div></details>
+<details data-group="图层"><summary><span>对齐和等距分布</span><code>figma_align_nodes</code><small>写入</small></summary><div class="prompt"><p>将选中的三个同级图层顶边对齐，再水平等距分布，保留最左和最右边界。</p><button class="copy">复制指令</button></div></details>
+<details data-group="图层"><summary><span>复制图层</span><code>figma_clone_nodes</code><small>写入</small></summary><div class="prompt"><p>把选中图层复制一份，副本向右移动 240 像素，保留原件。</p><button class="copy">复制指令</button></div></details>
+<details data-group="图层"><summary><span>调整父级和层级</span><code>figma_move_nodes</code><small>写入</small></summary><div class="prompt"><p>将选中图层移到当前父级的最底层，其他图层顺序保持不变。</p><button class="copy">复制指令</button></div></details>
+<details data-group="图层"><summary><span>编组</span><code>figma_group_nodes</code><small>写入</small></summary><div class="prompt"><p>将选中的同级图层编组，命名为商品信息。</p><button class="copy">复制指令</button></div></details>
+<details data-group="图层"><summary><span>解组</span><code>figma_ungroup_nodes</code><small>写入</small></summary><div class="prompt"><p>仅解散选中的最外层组，保留内部嵌套组。</p><button class="copy">复制指令</button></div></details>
+<details data-group="组件"><summary><span>组合组件变体</span><code>figma_create_variants</code><small>写入</small></summary><div class="prompt"><p>将选中的三个本地主组件组合成一个名为 Button 的变体集。</p><button class="copy">复制指令</button></div></details>
+<details data-group="图层"><summary><span>图形布尔运算</span><code>figma_boolean_operation</code><small>写入</small></summary><div class="prompt"><p>将选中的两个图形复制一份，对副本执行相减并保留原件。</p><button class="copy">复制指令</button></div></details>
+<details data-group="图层"><summary><span>设置蒙版</span><code>figma_set_mask</code><small>写入</small></summary><div class="prompt"><p>将选中的圆形设置为透明度蒙版，保持原有层级。</p><button class="copy">复制指令</button></div></details>
+<details data-group="组件"><summary><span>创建主组件</span><code>figma_create_component</code><small>写入</small></summary><div class="prompt"><p>把选中画板转换为本地主组件，命名为商品卡片。</p><button class="copy">复制指令</button></div></details>
+<details data-group="组件"><summary><span>管理组件属性</span><code>figma_edit_component_properties</code><small>写入</small></summary><div class="prompt"><p>给选中的本地主组件添加一个布尔属性「显示图标」，默认值为真。</p><button class="copy">复制指令</button></div></details>
+<details data-group="组件"><summary><span>分离组件实例</span><code>figma_detach_instance</code><small>写入</small></summary><div class="prompt"><p>先复制当前选中的组件实例，仅分离副本，保留原实例。</p><button class="copy">复制指令</button></div></details>
+<details data-group="画布"><summary><span>管理文件页面</span><code>figma_manage_pages</code><small>读写</small></summary><div class="prompt"><p>列出当前文件的所有页面及 ID，标出当前页面，暂不切换。</p><button class="copy">复制指令</button></div></details>
+<details data-group="图层"><summary><span>设置原型交互</span><code>figma_set_reactions</code><small>写入</small></summary><div class="prompt"><p>在选中的按钮上设置点击后立即跳转到详情画板的交互。如果已有交互，先列出来让我确认。</p><button class="copy">复制指令</button></div></details>
+<details data-group="组件"><summary><span>管理本地样式</span><code>figma_edit_style</code><small>写入</small></summary><div class="prompt"><p>创建名为品牌蓝的本地填充样式，再将其应用到选中矩形。</p><button class="copy">复制指令</button></div></details>
+<details data-group="画布"><summary><span>保存命名版本</span><code>figma_save_version</code><small>写入</small></summary><div class="prompt"><p>在开始改稿前保存名为「首页改版前」的历史版本，返回版本信息。</p><button class="copy">复制指令</button></div></details>
+<details data-group="画布"><summary><span>读取 FigJam 关系图</span><code>figma_get_figjam</code><small>只读</small></summary><div class="prompt"><p>列出当前 FigJam 的便签、流程节点和连线端点，整理成步骤清单。</p><button class="copy">复制指令</button></div></details>
+<details data-group="画布"><summary><span>生成 FigJam 流程图</span><code>figma_generate_diagram</code><small>写入</small></summary><div class="prompt"><p>在 FigJam 中从左到右绘制提交、审核、发布三个节点并依次连接。</p><button class="copy">复制指令</button></div></details>
+<details data-group="画布"><summary><span>批量执行操作</span><code>figma_batch_operations</code><small>可预览</small></summary><div class="prompt"><p>预检创建一个纵向画板、添加标题和矩形的操作。使用 ref 引用新画板，保持 dryRun=true。</p><button class="copy">复制指令</button></div></details>
+<details data-group="组件"><summary><span>关联代码组件</span><code>figma_code_mapping</code><small>读写</small></summary><div class="prompt"><p>读取所选实例主组件的 FigCN 本地代码映射，列出源文件、导出名和属性映射。</p><button class="copy">复制指令</button></div></details>
+<details data-group="画布"><summary><span>静态网页转图层</span><code>figma_html_to_figma</code><small>写入</small></summary><div class="prompt"><p>将我提供的内联样式 HTML 片段按 1200 像素宽度转换为可编辑画板和文字，不加载外部资源。</p><button class="copy">复制指令</button></div></details>
+<details data-group="画布"><summary><span>读取动画时间轴</span><code>figma_get_motion_context</code><small>只读</small></summary><div class="prompt"><p>读取选中图层的关键帧轨道、动画样式和时间轴时长，列出可应用的预设。</p><button class="copy">复制指令</button></div></details>
+<details data-group="画布"><summary><span>编辑动画关键帧</span><code>figma_edit_motion</code><small>写入</small></summary><div class="prompt"><p>给选中图层添加一段 0.4 秒的透明度动画，从完全透明过渡到不透明。已有轨道时先让我确认。</p><button class="copy">复制指令</button></div></details>
+<details data-group="画布"><summary><span>查询着色器</span><code>figma_list_shaders</code><small>只读</small></summary><div class="prompt"><p>列出当前文件中可以使用的着色器，区分填充与效果，标记已导入项。</p><button class="copy">复制指令</button></div></details>
+<details data-group="画布"><summary><span>追加着色器</span><code>figma_apply_shader</code><small>写入</small></summary><div class="prompt"><p>先列出可用着色器，等我选择一个，再将它追加到当前图层，保留现有填充和效果。</p><button class="copy">复制指令</button></div></details>
+<details data-group="画布"><summary><span>导出动画</span><code>figma_export_video</code><small>只读</small></summary><div class="prompt"><p>将选中图层所在的顶层动画画板导出为每秒 30 帧的 MP4，使用本机文件输出。</p><button class="copy">复制指令</button></div></details>
+<details data-group="画布"><summary><span>替换视频填充</span><code>figma_set_video_fill</code><small>写入</small></summary><div class="prompt"><p>用我提供的视频替换选中图层的填充，保留原图层尺寸并完整显示视频。</p><button class="copy">复制指令</button></div></details>
 </div>
 <p id="empty" hidden>未找到匹配的工具。<button>清空筛选</button></p>
 </section>
@@ -84,10 +122,10 @@
 <div class="steps">
 <div><h3>01　启动本地服务</h3><p>打开 <a href="./">FigCN</a>，在「设置 → AI MCP」启用服务并启动汉化。复制「AI 接入提示词」发给 AI 助手，或手动添加下方地址。修改过端口时以应用为准。</p>
 <div class="prompt"><p>http://127.0.0.1:18456/mcp</p><button class="copy">复制地址</button></div></div>
-<div><h3>02　运行 Bridge</h3><p>使用 FigCN 4.2.3 或以上版本，在 AI MCP 设置中打开目录，从 Figma 桌面端导入其中的 manifest.json。以后点击「更新插件」即可获取签名能力包，更新后重开各文件的 Bridge。多文件时可在对话中选择目标，也可在插件中点击「设为活跃文件」。分享链接只按标题推荐候选，确认后才切换。</p></div>
+<div><h3>02　运行 Bridge</h3><p>使用 FigCN 4.2.4，在 AI MCP 设置中打开目录，从 Figma 桌面端导入其中的 manifest.json。以后点击「更新插件」即可获取签名能力包，更新后重开各文件的 Bridge。多文件时可在对话中选择目标，也可在插件中点击「设为活跃文件」。分享链接只按标题推荐候选，确认后才切换。</p></div>
 <div><h3>03　先用只读保护</h3><p>刷新客户端工具列表，在 Bridge 开启只读保护，先检查连接和选区。写入前核对范围，关闭保护后再执行。删除默认预览。传入 dryRun=false 时直接执行，Bridge 不再弹窗。删除父层或集合还会移除子层或成员。</p><a href="figma-mcp.html">查看图文接入指南 ↗</a></div>
 </div>
 <p class="note">本页演示不会连接你的文件。支持本地导出的内核会将文件保存到用户主目录的 .figcn/exports/，单文件上限 16 MiB。AI 客户端可能将读取的内容发送给外部模型，请先用无敏感数据的副本测试。团队库资源受文件权限限制，导入远程组件需要已知发布 key。</p>
 </section>
-<footer><a href="./">← FigCN 首页</a><a href="changelog.html#v4.2.3">v4.2.3 更新日志</a><a href="https://github.com/kailous/FigCN">GitHub ↗</a></footer>
+<footer><a href="./">← FigCN 首页</a><a href="changelog.html#v4.2.4">v4.2.4 更新日志</a><a href="https://github.com/kailous/FigCN">GitHub ↗</a></footer>
 </main></body></html>

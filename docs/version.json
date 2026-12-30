@@ -1,8 +1,8 @@
 {
-  "version": "4.2.3",
+  "version": "4.2.4",
   "download_url": "https://figcn.rainforest.org.cn/",
-  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.2.3",
-  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.3/FigCN-mac-arm64.zip",
-  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.3/FigCN-win-x64.zip",
-  "notes": "通用 AI 接入提示词支持独立更新。新增大稿分页、本地图片导出和删除预览。请升级 FigCN，重开 Bridge 1.0.6 并刷新客户端工具列表，共 28 个 MCP 工具。"
+  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.2.4",
+  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.4/FigCN-mac-arm64.zip",
+  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.4/FigCN-win-x64.zip",
+  "notes": "FigCN 4.2.4 内置 Bridge 1.1.0，共 67 个 MCP 工具。新增批量导入和替换本地图片、批量导出、富文本、自动布局、组件变体及静态 HTML 转图层。请完整升级应用，重开 Bridge 并刷新工具列表。"
 }

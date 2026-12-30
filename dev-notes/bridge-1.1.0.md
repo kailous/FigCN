@@ -1,6 +1,6 @@
-# Bridge 1.1.0 开发版
+# Bridge 1.1.0 · FigCN 4.2.4
 
-本地开发版本，未发布。签名包提供 65 个画布工具，Rust 内核追加列出文件和切换文件两个工具。客户端统一发现 67 个。保留协议 1。macOS 和 Windows 使用同一份插件与内核源码。桌面版号仍为 4.2.3，新增本地文件功能须随下一次桌面端构建交付。
+已随 FigCN 4.2.4 发布。签名包提供 65 个画布工具，Rust 内核追加列出文件和切换文件两个工具。客户端统一发现 67 个。保留协议 1。macOS 和 Windows 使用同一份插件与内核源码。新增本地文件功能需要 FigCN 4.2.4。
 
 ## 接入与边界
 
@@ -30,7 +30,7 @@
 
 ## 验证记录与下一步
 
-- macOS Swift 调试构建、Rust 调试构建、Windows WPF 交叉编译、Swift 与 C# 同步及回退测试、Windows 恢复逻辑测试均在 macOS 主机执行。未在 Windows 上运行 GUI 或原生 Rust 二进制。
+- macOS Swift 调试构建、Rust 调试构建、Windows WPF 交叉编译、Swift 与 C# 同步及回退测试、Windows 恢复逻辑测试均在 macOS 主机执行。GitHub Actions 的 macOS 与 Windows 原生构建、Rust 测试及版本检查通过。未在 Windows 实机操作 GUI。
 - 运行 scripts/test-mcp-authoring.mjs、test-mcp-design.mjs、test-text-colors.mjs、test-bridge-versions.mjs。前者使用签名包和模拟 Figma API。HTTP/SSE 测试使用临时 HOME、真实 Rust 进程和模拟 Figma 宿主，覆盖 1.0.7 升级、回退、旧版本拒绝、文件路由、Origin 限制和分块。
 - scripts/test-bridge-html.cjs 需要 Playwright 和 Chrome。在真实浏览器检查共用插件 DOM、静态布局、文本采集、过滤脚本和官网桌面/移动端工具搜索。
-- 发布前优先在 macOS 和 Windows 的真实 Figma 副本检查导入、布局和字体、组件变体、批操作撤销、历史版本、视频、Shader、FigJam。还需构建 Windows 原生内核并核验两端安装包、版本清单、下载链接及发布说明。未做线上发布。
+- 后续优先在 macOS 和 Windows 的真实 Figma 副本检查导入、布局和字体、组件变体、批操作撤销、历史版本、视频、Shader、FigJam。已从 GitHub Release 取回两个原生包与离线插件包，SHA-256、压缩包完整性、双端版本及插件文件校验通过。

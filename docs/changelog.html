@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigCN 更新日志 — v4.2.3 设计稿分页、本地导出与删除预览</title>
-  <meta name="description" content="通用 AI 接入提示词支持独立更新。新增大稿分页、本地图片导出和删除预览。请升级 FigCN，重开 Bridge 1.0.6 并刷新客户端工具列表，共 28 个 MCP 工具。" />
+  <title>FigCN 更新日志 — v4.2.4 批量处理素材与设计图层</title>
+  <meta name="description" content="FigCN 4.2.4 内置 Bridge 1.1.0，共 67 个 MCP 工具。新增批量导入和替换本地图片、批量导出、富文本、自动布局、组件变体及静态 HTML 转图层。请完整升级应用，重开 Bridge 并刷新工具列表。" />
   <meta name="keywords" content="FigCN 更新日志,常用插件侧边栏,FigCN MCP,FigCN 下载,Figma 汉化最新版本,Figma 智能加速,Figma 中文搜插件,Figma UI3" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
@@ -24,8 +24,8 @@
   <meta property="og:site_name" content="FigCN" />
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/changelog.html" />
-  <meta property="og:title" content="FigCN 更新日志 — v4.2.3 设计稿分页、本地导出与删除预览" />
-  <meta property="og:description" content="通用 AI 接入提示词支持独立更新。新增大稿分页、本地图片导出和删除预览。请升级 FigCN，重开 Bridge 1.0.6 并刷新客户端工具列表，共 28 个 MCP 工具。" />
+  <meta property="og:title" content="FigCN 更新日志 — v4.2.4 批量处理素材与设计图层" />
+  <meta property="og:description" content="FigCN 4.2.4 内置 Bridge 1.1.0，共 67 个 MCP 工具。新增批量导入和替换本地图片、批量导出、富文本、自动布局、组件变体及静态 HTML 转图层。请完整升级应用，重开 Bridge 并刷新工具列表。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
   <link rel="stylesheet" href="./style.css" />
@@ -56,7 +56,7 @@
         "name": "FigCN 更新日志",
         "url": "https://figcn.rainforest.org.cn/changelog.html",
         "inLanguage": "zh-CN",
-        "dateModified": "2026-12-30"
+        "dateModified": "2026-12-31"
       }
     ]
   }
@@ -224,11 +224,32 @@
       </div>
 
       <div class="release-list">
-        <article class="release-card latest" id="v4.2.3">
+        <article class="release-card latest" id="v4.2.4">
+          <div class="release-head">
+            <div class="release-ver">
+              <h2>v4.2.4</h2>
+              <span class="badge-latest">最新版</span>
+            </div>
+            <time class="release-date" datetime="2026-12-31">2026-12-31</time>
+          </div>
+          <ul>
+            <li>Bridge 1.1.0 提供 67 个 MCP 工具。新增批量画布操作、富文本、自动布局、组件变体、原型、设计上下文和静态 HTML 转图层。</li>
+            <li>把图片放入用户主目录的 <code>.figcn/imports/</code>，本机非浏览器客户端可按文件名匹配图层，批量替换图片。新增原图提取、可编辑 SVG 导入和批量导出。</li>
+            <li>支持 FigJam 流程图。动画关键帧、着色器和视频导出需要当前 Figma 宿主支持。批量操作默认预检，执行中途失败时已完成步骤会保留，建议先保存历史版本。</li>
+            <li>请升级 macOS 或 Windows 客户端，重新运行各文件的 Bridge 并刷新 AI 客户端工具列表。仅更新插件无法启用本地目录导入、批量保存和大消息分块传输。</li>
+          </ul>
+          <div class="release-links">
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.4/FigCN-mac-arm64.zip" download>下载 macOS 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.4/FigCN-win-x64.zip" download>下载 Windows 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.4/FigCN-Bridge.zip" download>Bridge 离线备用包</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/tag/v4.2.4" target="_blank" rel="noopener noreferrer">查看 Release 说明 →</a>
+          </div>
+        </article>
+
+        <article class="release-card" id="v4.2.3">
           <div class="release-head">
             <div class="release-ver">
               <h2>v4.2.3</h2>
-              <span class="badge-latest">最新版</span>
             </div>
             <time class="release-date" datetime="2026-12-30">2026-12-30</time>
           </div>

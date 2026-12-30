@@ -8,7 +8,9 @@ FigCN 是一款免费的开源工具，让 Figma 官方桌面端和网页版显�
 
 ## 下载
 
-**[FigCN 4.2.3](https://github.com/kailous/FigCN/releases/tag/v4.2.3)** 内置 Bridge 1.0.6。通过「设置 → AI MCP → 更新插件」升级至 Bridge 1.0.7 后支持 PNG 图片填充，共有 [29 个 MCP 工具与示例](https://figcn.rainforest.org.cn/mcp.html)。支持大型设计稿分页读取、导出 PNG / SVG 到本机，以及预览删除图层和变量的影响范围。
+**[FigCN 4.2.4](https://github.com/kailous/FigCN/releases/tag/v4.2.4)** 内置 Bridge 1.1.0，提供 [67 个 MCP 工具与示例](https://figcn.rainforest.org.cn/mcp.html)。支持批量操作、图片和 SVG 导入、富文本、自动布局、组件变体、原型、设计上下文、静态 HTML 转图层和 FigJam 流程图。动画、着色器和视频工具需要 Figma 宿主支持。升级后请重新运行 Bridge 并刷新 AI 客户端工具列表。
+
+非浏览器客户端可把图片放在用户主目录的 `.figcn/imports/` 下。例如放入 `.figcn/imports/flags/cn.png`，调用 `figma_replace_images` 时传 `folder="flags"`，按文件主名匹配唯一同名图层。使用 `parentId` 限定搜索范围。先在副本上检查结果。
 
 | 系统 | 最新版 | 运行环境 |
 | --- | --- | --- |
@@ -72,7 +74,7 @@ FigCN Bridge 把当前设计文件连接到本机的 MCP 服务。可以使用�
 
 ### 更新 Bridge 与提示词
 
-从旧版升级时，请先安装 FigCN 4.2.3，重开各文件的 Bridge 并刷新 AI 客户端工具列表。仅更新插件无法启用本地文件导出或执行删除。
+从旧版升级时，请先安装 FigCN 4.2.4，重开各文件的 Bridge 并刷新 AI 客户端工具列表。仅更新插件无法启用本地目录导入、批量保存和大消息分块传输。
 
 - **Bridge 热更新**　在「设置 → AI MCP」点击「更新插件」获取签名能力包，然后重开 Bridge。正常使用无需另下 ZIP，Release 中的独立 Bridge 包仅供离线备用。
 - **提示词更新**　FigCN 每 24 小时最多自动检查一次，也可以手动检查。更新后重新复制即可使用，无需重启。离线时使用本地缓存或内置提示词。
@@ -80,7 +82,7 @@ FigCN Bridge 把当前设计文件连接到本机的 MCP 服务。可以使用�
 ### 处理大型设计稿
 
 - 读取大纲时，先用 `depth=0` 列出直接子层，再按 `nextOffset` 续读。多个文件同时连接时，先选定目标，用 `bridgeId` 固定后续操作。
-- 通过 `figma_export_image` 传入 `output=file`，可将 PNG 或 SVG 保存到用户主目录的 `.figcn/exports/`，单文件最大 16 MiB。携带 Origin 的客户端仅支持内联导出。
+- 通过 `figma_export_image` 传入 `output=file`，可将 PNG、JPG、PDF 或 SVG 保存到用户主目录的 `.figcn/exports/`，单文件最大 16 MiB。携带 Origin 的客户端仅支持内联导出。
 - **删除默认只预览**。关闭只读保护后，AI 客户端传入 `dryRun=false` 就会执行，Bridge 不再弹窗确认。删除父图层会连同子层删除，删除集合会移除全部成员并可能影响变量绑定。建议先在副本中验证。
 
 **收起与断开**　开启常用插件侧边栏后，点击 Bridge 的 × 会收起面板并保持连接。要断开连接，右键侧边栏图标，选择「停止 FigCN Bridge」。其他插件点 × 仍会正常关闭。
