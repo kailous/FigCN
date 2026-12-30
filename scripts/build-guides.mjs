@@ -47,6 +47,7 @@ const link=i=>'<a href="'+file(i)+'">'+guides[i][2]+'</a>'
 function page(name,title,desc,body,image='figma-figcn.png'){
 const url=site+name
 const schema={'@context':'https://schema.org','@type':name==='guides.html'?'CollectionPage':'TechArticle',headline:title,description:desc,url,inLanguage:'zh-CN',image:site+image,author:{'@type':'Organization',name:'FigCN',url:site}}
+if (['figma-mcp.html','figma-deepseek.html','figma-upstream-proxy.html'].includes(name)) schema.dateModified='2026-12-30'
 fs.writeFileSync(name,`<!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
