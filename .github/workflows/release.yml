@@ -31,6 +31,8 @@ jobs:
       - name: 编译并打包 FigCN.app
         run: |
           node scripts/test-bridge-versions.mjs
+          node scripts/test-mcp-authoring.mjs
+          node scripts/test-mcp-design.mjs
           (cd core && cargo test --locked)
           bash scripts/build-macos-app.sh
           cd dist-swift
@@ -59,6 +61,9 @@ jobs:
       - name: 编译 figcn-core.exe
         shell: bash
         run: |
+          node scripts/test-bridge-versions.mjs
+          node scripts/test-mcp-authoring.mjs
+          node scripts/test-mcp-design.mjs
           cd core
           cargo test --locked
           cargo build --release --locked
@@ -98,6 +103,11 @@ jobs:
       - build-windows
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - name: 打包离线 Bridge
+        run: |
+          mkdir -p release-assets
+          (cd mcp && zip -qr ../release-assets/FigCN-Bridge.zip plugin-bridge)
       - name: 下载 macOS 产物
         uses: actions/download-artifact@v4
         with:
@@ -115,6 +125,8 @@ jobs:
         run: |
           TAG="${{ github.event.inputs.tag || github.ref_name }}"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          NOTES="dev-notes/release-${TAG#v}.md"
+          if [[ -f "$NOTES" ]]; then echo "notes=$NOTES" >> "$GITHUB_OUTPUT"; fi
           if [[ "$TAG" == *beta* || "$TAG" == *alpha* || "$TAG" == *rc* ]]; then
             echo "prerelease=true" >> "$GITHUB_OUTPUT"
           else
@@ -127,7 +139,9 @@ jobs:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: FigCN ${{ steps.meta.outputs.tag }}
           prerelease: ${{ steps.meta.outputs.prerelease }}
-          generate_release_notes: true
+          body_path: ${{ steps.meta.outputs.notes }}
+          generate_release_notes: ${{ !steps.meta.outputs.notes }}
+          fail_on_unmatched_files: true
           files: |
             release-assets/*.zip
         env:

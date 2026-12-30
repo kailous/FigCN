@@ -53,3 +53,8 @@ events.command({data:JSON.stringify({tool:'figma_get_status',packVersion:pack.ve
 assert.equal(message.packVersion,pack.version);
 assert.equal(message.protocol,1);
 console.log('Bridge UI version handshake and live change passed');
+
+const largeCommand = JSON.stringify({tool:'figma_set_image_fill',callId:'upload',args:{imageBase64:'ABCD'}});
+events['command-part']({data:JSON.stringify({id:'upload',value:largeCommand.slice(0,20)})});
+events.command({data:JSON.stringify({chunkId:'upload',tail:largeCommand.slice(20)})});
+assert.equal(message.args.imageBase64,'ABCD');

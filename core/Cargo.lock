@@ -269,7 +269,7 @@ dependencies = [
 
 [[package]]
 name = "figcn-core"
-version = "4.2.3"
+version = "4.2.4"
 dependencies = [
  "anyhow",
  "base64",

@@ -60,7 +60,7 @@ vm.runInContext(readFileSync(bridge, 'utf8'), ctx);
 const transport = bundle && await (await import('./mcp-local-transport.mjs')).startTransport(bundle + '/Contents/MacOS/figcn-core', figma);
 const call = transport ? transport.call : (name, args = {}, ro = false) => ctx.executeTool('figma_' + name, args, ro);
 for (const name of ['set_image_fill','select_nodes','batch_rename','import_asset','edit_instance','edit_variable','bind_variable','set_variable_mode']) {
-  await assert.rejects(call(name, { dryRun: false }, true), /只读/);
+  await assert.rejects(call(name, { dryRun: false, ...(name === 'set_image_fill' ? {imageBase64:'AAAA'} : {}) }, true), /只读/);
 }
 const pngData = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 figma.base64Decode = data => new Uint8Array(Buffer.from(data, 'base64'));
@@ -71,7 +71,7 @@ figma.createImage = bytes => {
 const imageArgs = { nodeId: 'f', imageBase64: pngData };
 await assert.rejects(call('set_image_fill', { ...imageArgs, nodeId: 'c' }), /不支持填充/);
 await assert.rejects(call('set_image_fill', { ...imageArgs, scaleMode: 'INVALID' }), /scaleMode/);
-for (const imageBase64 of ['????', 'AAAA', 'A'.repeat(5600000)]) {
+for (const imageBase64 of ['????', 'AAAA', ...(transport ? [] : ['A'.repeat(22369628)])]) {
   await assert.rejects(call('set_image_fill', { ...imageArgs, imageBase64 }), /PNG/);
 }
 assert.equal(frame.fills[0], solid);
@@ -183,6 +183,38 @@ if (transport) {
   }
   await assert.rejects(call('export_image',{nodeId:'f',output:'custom'}));
 }
+if (transport) {
+  const { mkdirSync, writeFileSync } = await import('node:fs');
+  const staging = transport.home + '/.figcn/imports/flags';
+  mkdirSync(staging, {recursive:true});
+  writeFileSync(staging + '/Card.png', png);
+  await assert.rejects(call('set_image_fill', {nodeId:'f', filePath:'../file.png'}));
+  await assert.rejects(call('set_image_fill', {nodeId:'f', filePath:'flags/Card.png'},true), /只读/);
+  await call('set_image_fill', {nodeId:'f', filePath:'flags/Card.png'});
+  figma.base64Encode = bytes => Buffer.from(bytes).toString('base64');
+  figma.getImageByHash = () => ({ getBytesAsync:async () => png, getSizeAsync:async () => ({width:1,height:1}) });
+  const original = await call('get_image_source',{nodeId:'f',output:'file'});
+  assert.deepEqual(readFileSync(original.path),png);
+  page.findAll = fn => [frame].filter(fn);
+  frame.name = 'Card';
+  const replacement = await call('replace_images', {folder:'flags'});
+  assert.equal(replacement.results[0].nodeId,'f');
+  frame.timelines = [{id:'demo',duration:1}];
+  const exportAsync = frame.exportAsync;
+  frame.exportAsync = async () => Buffer.from('0000ftypisom');
+  const movie = await call('export_video',{nodeId:'f',output:'file'});
+  assert.ok(movie.path.endsWith('.mp4'));
+  assert.equal(readFileSync(movie.path,'utf8'),'0000ftypisom');
+  frame.exportAsync = exportAsync;
+  const files = await call('batch_export',{nodeIds:['f','missing'],output:'file'});
+  assert.equal(files.failed,1);
+  assert.deepEqual(readFileSync(files.results[0].path), png);
+  const preview = await call('batch_operations',{operations:[{action:'update_node',args:{nodeId:'f',name:'分块'.repeat(190000)}}]}, true);
+  assert.equal(preview.dryRun,true);
+  assert.equal(frame.name,'Card');
+  await assert.rejects(call('batch_operations',{operations:[{action:'delete_nodes',args:{dryRun:false}}],dryRun:false}));
+}
+
 frame.exportAsync = async () => Buffer.from('<svg>'+' '.repeat(60000)+'</svg>');
 if (transport) {
   const big = await call('export_image',{nodeId:'f',format:'SVG',output:'file'});

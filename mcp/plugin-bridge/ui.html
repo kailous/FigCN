@@ -506,7 +506,7 @@
         </svg>
       </div>
       <div class="hero-title-group">
-        <div class="hero-title">FigCN Bridge 1.0.7</div>
+        <div class="hero-title">FigCN Bridge 1.1.0</div>
         <div id="heroSub" class="hero-sub">正在连接本地 FigCN 助手…</div>
         <button id="activeFile" class="active-file" type="button" hidden aria-live="polite">设为活跃文件</button>
       </div>
@@ -571,7 +571,7 @@
 
   <script>
     // 纯本地回环通道（零云端中转，不触碰 figma.com 域名）
-    const UI_VERSION = '1.0.7';
+    const UI_VERSION = '1.1.0';
     let bridgeVersion = '';
     const ENDPOINTS = [
       'http://localhost:18456/bridge',
@@ -587,6 +587,44 @@
       figma_select_nodes: '选中并定位图层',
       figma_batch_rename: '预览或批量重命名',
       figma_get_components: '查找组件与实例',
+      figma_code_mapping: '组件代码映射',
+      figma_html_to_figma: '静态 HTML 转图层',
+      figma_get_motion_context: '读取动画时间轴',
+      figma_edit_motion: '编辑动画关键帧',
+      figma_list_shaders: '查询可用着色器',
+      figma_apply_shader: '追加着色器',
+      figma_export_video: '导出动画',
+      figma_set_video_fill: '替换视频填充',
+      figma_list_fonts: '查询可用字体',
+      figma_get_design_context: '读取设计上下文',
+      figma_get_variable_defs: '读取选区变量和样式依赖',
+      figma_search_design_system: '搜索当前页面组件、本地样式和变量',
+      figma_get_image_source: '读取未裁剪原图',
+      figma_batch_export: '批量导出图层',
+      figma_import_images: '批量导入图片',
+      figma_replace_images: '批量替换图片',
+      figma_import_svg: '导入可编辑 SVG',
+      figma_create_shape: '创建基础图形',
+      figma_create_vector: '创建矢量路径',
+      figma_set_auto_layout: '调整自动布局',
+      figma_align_nodes: '对齐或等距分布',
+      figma_clone_nodes: '复制图层',
+      figma_move_nodes: '移动图层和调整层级',
+      figma_group_nodes: '编组',
+      figma_ungroup_nodes: '解组',
+      figma_create_variants: '组合组件变体',
+      figma_boolean_operation: '布尔运算',
+      figma_set_mask: '设置蒙版',
+      figma_create_component: '转换为主组件',
+      figma_edit_component_properties: '新增或修改组件属性',
+      figma_detach_instance: '分离实例',
+      figma_manage_pages: '管理文件页面',
+      figma_set_reactions: '替换原型交互',
+      figma_edit_style: '创建、修改或批量应用样式',
+      figma_save_version: '保存命名历史版本',
+      figma_get_figjam: '读取 FigJam 图形和连线',
+      figma_generate_diagram: '创建 FigJam 流程图',
+      figma_batch_operations: '批量执行画布操作',
       figma_set_image_fill: '设置图片填充',
       figma_import_asset: '导入库资源',
       figma_edit_instance: '编辑组件实例',
@@ -635,6 +673,68 @@
 
     let activeBase = ENDPOINTS[0];
     let endpointIndex = 0;
+    // Parse inert markup and lay out a copy of supported elements. Never attach supplied HTML.
+    function measureHTML(html, width) {
+      if (typeof html !== 'string' || !html.trim() || html.length > 500000) throw Error('需要 500000 字符以内的静态 HTML');
+      if (!Number.isFinite(width) || width < 1 || width > 10000) throw Error('无效网页宽度');
+      const template = document.createElement('template');
+      template.innerHTML = html;
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;contain:strict;height:10000px;width:' + width + 'px';
+      const root = document.createElement('div');
+      root.style.cssText = 'color:black;background:white;font:16px sans-serif;display:flow-root';
+      host.attachShadow({mode:'closed'}).appendChild(root);
+      const allowed = new Set('div article main header footer nav section aside p span a button h1 h2 h3 h4 h5 h6 ul li ol strong b em i small label code pre br'.split(' '));
+      const properties = ('width height min-width min-height max-width max-height box-sizing display flex flex-direction flex-wrap align-items justify-content gap row-gap column-gap grid-template-columns grid-template-rows margin padding color background-color border-radius font-size font-weight line-height letter-spacing text-align white-space position left right top bottom opacity').split(' ');
+      let count = 0;
+      function copy(src, dst, depth) {
+        if (depth > 24 || ++count > 400) throw Error('HTML 超过 400 项或 24 层，请拆分');
+        if (src.nodeType === 3) {
+          if (!src.textContent.trim()) return;
+          const span = document.createElement('span');
+          span.textContent = src.textContent;
+          span.dataset.run = 'true';
+          dst.appendChild(span);
+          return;
+        }
+        if (!allowed.has(src.localName)) return;
+        const node = document.createElement(src.localName);
+        node.dataset.label = src.id || src.localName;
+        for (const key of properties) {
+          const value = src.style.getPropertyValue(key);
+          if (value && !/url\(|var\(|fixed|sticky/i.test(value)) node.style.setProperty(key, value);
+        }
+        for (const child of src.childNodes) copy(child, node, depth + 1);
+        dst.appendChild(node);
+      }
+      const body = template.content.querySelector('body') || template.content;
+      for (const child of body.childNodes) copy(child, root, 0);
+      const layers = [];
+      function paint(value) {
+        const rgb = value.match(/[\d.]+/g);
+        if (!rgb || rgb.length < 3 || !/^rgba?\(/.test(value)) return [];
+        const [r,g,b,a=1] = rgb.map(Number);
+        return a ? [{type:'SOLID',color:{r:r/255,g:g/255,b:b/255},opacity:a}] : [];
+      }
+      function visit(node, parent, offset) {
+        const box = node.getBoundingClientRect(), style = getComputedStyle(node);
+        if (!box.width || !box.height || style.display === 'none') return;
+        const run = node.dataset.run;
+        const index = layers.length;
+        layers.push({ parent, name:node.dataset.label || (run ? 'Text' : 'HTML'), x:box.left-offset.left, y:box.top-offset.top,
+          width:box.width, height:box.height, fills:paint(run ? style.color : style.backgroundColor), opacity:Number(style.opacity),
+          cornerRadius:parseFloat(style.borderTopLeftRadius) || 0, text:run ? node.textContent : undefined,
+          fontSize:parseFloat(style.fontSize), bold:Number(style.fontWeight) >= 600, lineHeight:parseFloat(style.lineHeight) || undefined });
+        for (const child of node.children) visit(child,index,box);
+      }
+      try {
+        document.body.appendChild(host);
+        visit(root,-1,root.getBoundingClientRect());
+        if (layers.length < 2) throw Error('没有可转换的内容，请提供含内联样式的 HTML 片段');
+        return layers;
+      } finally { host.remove(); }
+    }
+
     let es = null;
     let totalCalls = 0;
     const recentLogs = [];
@@ -793,10 +893,33 @@
         postHello();
       });
 
+      const chunks = new Map();
+      source.addEventListener('command-part', ev => {
+        if (es !== source || !online) return;
+        const part = JSON.parse(ev.data);
+        const value = (chunks.get(part.id) || '') + part.value;
+        if (value.length <= 32 * 1024 * 1024) chunks.set(part.id, value);
+      });
       source.addEventListener('command', (ev) => {
         if (es !== source || !online) return;
         try {
-          const cmd = JSON.parse(ev.data);
+          let cmd = JSON.parse(ev.data);
+          if (cmd.chunkId) {
+            const prefix = chunks.get(cmd.chunkId);
+            chunks.delete(cmd.chunkId);
+            if (!prefix) return;
+            cmd = JSON.parse(prefix + cmd.tail);
+          }
+          if (cmd.tool === 'figma_html_to_figma' && !readOnlyEl.checked) {
+            try {
+              const args = cmd.args || {};
+              cmd.args = { name:args.name, parentId:args.parentId, x:args.x, y:args.y, layers:measureHTML(args.html, args.width || 1200) };
+            } catch (error) {
+              fetch(activeBase + '/result', { method:'POST', headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({callId:cmd.callId,ok:false,error:String(error.message || error)}) }).catch(() => {});
+              return;
+            }
+          }
           parent.postMessage({
             pluginMessage: {
               type: 'mcp-command',
@@ -811,6 +934,7 @@
       });
 
       source.onerror = () => {
+        chunks.clear();
         if (es !== source) return;
         connection = routing = null;
         if (!opened && endpointIndex + 1 < ENDPOINTS.length) {

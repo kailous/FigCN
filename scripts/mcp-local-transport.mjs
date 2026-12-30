@@ -9,6 +9,7 @@ import { createInterface } from 'node:readline';
 import assert from 'node:assert/strict';
 
 export async function startTransport(core, figma) {
+  const pieces = new Map();
   const probe = createServer().listen(0, '127.0.0.1');
   await once(probe, 'listening');
   const port = probe.address().port;
@@ -113,8 +114,16 @@ export async function startTransport(core, figma) {
         buffer = buffer.slice(end + 2);
         if (event.startsWith('event: connected')) firstInfo = JSON.parse(event.split('data: ')[1]);
         if (event.startsWith('event: active')) firstState = JSON.parse(event.split('data: ')[1]);
-        if (event.startsWith('event: command')) {
-          const cmd = JSON.parse(event.split('data: ')[1]);
+        if (event.startsWith('event: command-part')) {
+          const {id,value} = JSON.parse(event.slice(event.indexOf('data: ') + 6));
+          pieces.set(id,(pieces.get(id) || '') + value);
+        } else if (event.startsWith('event: command')) {
+          let cmd = JSON.parse(event.slice(event.indexOf('data: ') + 6));
+          if (cmd.chunkId) {
+            const prefix = pieces.get(cmd.chunkId);
+            pieces.delete(cmd.chunkId);
+            cmd = JSON.parse(prefix + cmd.tail);
+          }
           await figma.ui.onmessage({ ...cmd, type: 'mcp-command', readOnly });
         }
       }
@@ -122,7 +131,18 @@ export async function startTransport(core, figma) {
   })().catch(e => { if (!controller.signal.aborted) throw e; });
   const primary = await call('get_status');
   assert.ok(primary.capabilities.includes('components'));
-  assert.equal(tools.length,29);
+  assert.equal(tools.length,67);
+  const schema=(list,name)=>list.find(t=>t.name==='figma_'+name).inputSchema.properties;
+  assert.ok(schema(tools,'import_images').folder && schema(tools,'set_image_fill').filePath);
+  const browserRPC=async(method,params)=>(await fetch(base+'/mcp',{method:'POST',
+    headers:{'Content-Type':'application/json',Origin:'https://example.org'},
+    body:JSON.stringify({jsonrpc:'2.0',id:++id,method,params})})).json();
+  const browserTools=(await browserRPC('tools/list',{})).result.tools;
+  assert.ok(!schema(browserTools,'import_images').folder && !schema(browserTools,'set_image_fill').filePath);
+  for (const name of ['batch_export','export_video','get_image_source']) {
+    assert.ok(!schema(browserTools,name).output);
+    assert.ok((await browserRPC('tools/call',{name:'figma_'+name,arguments:{output:'file'}})).error);
+  }
   for (const name of ['figma_set_image_fill','figma_list_files','figma_switch_file']) {
     assert.ok(tools.some(tool => tool.name === name), name);
   }

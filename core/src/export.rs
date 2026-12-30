@@ -18,6 +18,11 @@ pub fn save(dir: &Path, data: Value) -> Result<Value> {
     ensure!(bytes.len() <= MAX_BYTES, "文件超过 16 MiB");
     let ext = match data["format"].as_str() {
         Some("PNG") if bytes.starts_with(b"\x89PNG\r\n\x1a\n") => "png",
+        Some("JPG") if bytes.starts_with(b"\xff\xd8\xff") => "jpg",
+        Some("GIF") if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") => "gif",
+        Some("MP4") if bytes.get(4..8) == Some(b"ftyp") => "mp4",
+        Some("WEBM") if bytes.starts_with(b"\x1a\x45\xdf\xa3") => "webm",
+        Some("PDF") if bytes.starts_with(b"%PDF-") => "pdf",
         Some("SVG")
             if std::str::from_utf8(&bytes)?
                 .trim_start()
@@ -48,4 +53,32 @@ pub fn save(dir: &Path, data: Value) -> Result<Value> {
         json!({"path":path,"bytes":bytes.len(),"format":data["format"],"nodeId":data["nodeId"],
         "width":data["width"],"height":data["height"]}),
     )
+}
+
+pub fn save_batch(dir: &Path, mut data: Value) -> Result<Value> {
+    let items = data
+        .get_mut("results")
+        .and_then(Value::as_array_mut)
+        .context("批量导出响应无效")?;
+    ensure!(items.len() <= 50, "批量导出数量无效");
+    let mut failed = 0;
+    for item in items {
+        if item.get("error").is_none() {
+            let source = item.take();
+            let id = source["nodeId"].clone();
+            let name = source["name"].clone();
+            *item = match save(dir, source) {
+                Ok(mut out) => {
+                    out["name"] = name;
+                    out
+                }
+                Err(err) => json!({"nodeId":id,"error":err.to_string()}),
+            };
+        }
+        if item.get("error").is_some() {
+            failed += 1;
+        }
+    }
+    data["failed"] = json!(failed);
+    Ok(data)
 }

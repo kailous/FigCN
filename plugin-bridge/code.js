@@ -1,4 +1,4 @@
-const BRIDGE_VERSION = '1.0.7';
+const BRIDGE_VERSION = '1.1.0';
 // FigCN Bridge — 官方 Figma Plugin API 轻量桥接执行器
 const FULL_SIZE = { width: 312, height: 404 };
 const MINI_SIZE = { width: 164, height: 32 };
@@ -16,6 +16,34 @@ function dockToTopRight() {
 }
 
 const WRITE_TOOLS = new Set([
+  'figma_edit_motion',
+  'figma_apply_shader',
+  'figma_set_video_fill',
+  'figma_html_to_figma',
+  'figma_code_mapping',
+  'figma_import_images',
+  'figma_replace_images',
+  'figma_import_svg',
+  'figma_create_shape',
+  'figma_create_vector',
+  'figma_set_auto_layout',
+  'figma_align_nodes',
+  'figma_clone_nodes',
+  'figma_move_nodes',
+  'figma_group_nodes',
+  'figma_ungroup_nodes',
+  'figma_create_variants',
+  'figma_boolean_operation',
+  'figma_set_mask',
+  'figma_create_component',
+  'figma_edit_component_properties',
+  'figma_detach_instance',
+  'figma_manage_pages',
+  'figma_set_reactions',
+  'figma_edit_style',
+  'figma_save_version',
+  'figma_generate_diagram',
+  'figma_batch_operations',
   'figma_select_nodes',
   'figma_batch_rename',
   'figma_set_image_fill',
@@ -520,6 +548,7 @@ async function collectionById(id) {
 async function editVariable(args) {
   checkActionFields(args, {
     createCollection: ['name'],
+    renameMode: ['collectionId','modeId','name'],
     addMode: ['collectionId', 'name'],
     create: ['collectionId', 'name', 'resolvedType', 'modeId', 'value', 'aliasId'],
     set: ['variableId', 'modeId', 'value', 'aliasId'],
@@ -531,6 +560,11 @@ async function editVariable(args) {
   const existing = args.action === 'set' ? await variableById(args.variableId) : null;
   const collection = await collectionById(existing ? existing.variableCollectionId : args.collectionId);
   if (collection.remote || (existing && existing.remote)) throw new Error('不能修改远程库变量');
+  if (args.action === 'renameMode') {
+    check(collection.modes.some(m => m.modeId === args.modeId), '无效模式');
+    collection.renameMode(args.modeId, requiredString(args.name,'name'));
+    return collectionInfo(collection);
+  }
   if (args.action === 'addMode') {
     return { modeId: collection.addMode(requiredString(args.name, 'name')), collectionId: collection.id };
   }
@@ -732,8 +766,746 @@ async function deleteTargets(tool, args) {
   return result;
 }
 
-async function executeTool(tool, args, readOnly) {
-  const preview = (tool === 'figma_replace_text_color' || tool === 'figma_batch_rename') && args.dryRun !== false;
+// Keep the writable surface explicit. Never dispatch a caller-supplied method or property.
+function check(ok, message) {
+  if (!ok) throw new Error(message);
+}
+function list(value, max = 100) {
+  check(Array.isArray(value) && value.length && value.length <= max, '需要 1 到 ' + max + ' 项');
+  return value;
+}
+function pickFields(input, keys) {
+  const out = {};
+  for (const key of keys.split(' ')) {
+    const value = input[key];
+    if (value !== undefined && value !== figma.mixed) out[key] = value;
+  }
+  return out;
+}
+async function containerFor(id) {
+  const parent = !id || id === figma.currentPage.id ? figma.currentPage : await figma.getNodeByIdAsync(id);
+  check(parent && typeof parent.appendChild === 'function' && !['DOCUMENT','INSTANCE'].includes(parent.type), '无效或不可编辑的父级');
+  return parent;
+}
+async function targets(ids, sameParent = false) {
+  check(new Set(list(ids)).size === ids.length, '图层 ID 重复');
+  const nodes = await Promise.all(ids.map(id => getTarget(id)));
+  if (sameParent) check(nodes.every(n => n.parent === nodes[0].parent), '只能操作同一父级的图层');
+  for (const node of nodes) {
+    for (let p = node.parent; p; p = p.parent) check(!nodes.includes(p), '不能同时操作祖先和后代');
+  }
+  return nodes;
+}
+const layoutKeys = 'layoutMode layoutWrap primaryAxisSizingMode counterAxisSizingMode primaryAxisAlignItems counterAxisAlignItems counterAxisAlignContent itemSpacing counterAxisSpacing paddingTop paddingRight paddingBottom paddingLeft clipsContent layoutPositioning layoutSizingHorizontal layoutSizingVertical layoutGrow layoutAlign minWidth minHeight maxWidth maxHeight';
+const visualKeys = 'rotation locked isMask maskType constraints topLeftRadius topRightRadius bottomRightRadius bottomLeftRadius strokeWeight strokeAlign blendMode dashPattern fills effects';
+const typeKeys = 'fontSize lineHeight letterSpacing paragraphSpacing textAlignHorizontal textAlignVertical textAutoResize textTruncation maxLines textDecoration textCase';
+const rangeKeys = 'fontSize lineHeight letterSpacing textDecoration textCase';
+
+function layoutPatch(args) {
+  const patch = pickFields(args, layoutKeys);
+  if (args.padding !== undefined) {
+    for (const k of ['paddingTop','paddingRight','paddingBottom','paddingLeft']) {
+      if (patch[k] === undefined) patch[k] = args.padding;
+    }
+  }
+  return patch;
+}
+function typedFields(args, keys) {
+  const patch = pickFields(args, keys);
+  for (const key of ['lineHeight','letterSpacing']) {
+    if (Number.isFinite(patch[key])) patch[key] = { value: patch[key], unit: 'PIXELS' };
+  }
+  return patch;
+}
+async function prepareTypography(node, args, characters) {
+  const patch = typedFields(args, typeKeys);
+  const ranges = args.textStyles === undefined ? [] : list(args.textStyles);
+  if (!Object.keys(patch).length && !ranges.length && !args.fontName) return () => {};
+  check(node.type === 'TEXT', '排版属性仅适用于文字节点');
+  await loadFontsForTextNode(node);
+  if (args.fontName) {
+    await figma.loadFontAsync(args.fontName);
+  }
+  const plans = [];
+  for (const range of ranges) {
+    const { start, end } = range;
+    check(Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end > start && end <= characters.length, '富文本区间越界');
+    check(!/[\uDC00-\uDFFF]/.test(characters[start]) && !/[\uDC00-\uDFFF]/.test(characters[end]), '不能拆分代理对');
+    const fields = typedFields(range, rangeKeys);
+    if (range.fontName) {
+      await figma.loadFontAsync(range.fontName);
+      fields.fontName = range.fontName;
+    }
+    if (range.color) {
+      const paint = parseHexToPaint(range.color);
+      check(paint, '无效的文字颜色');
+      fields.fills = [paint];
+    }
+    check(Object.keys(fields).length, '富文本属性为空');
+    plans.push({ start, end, fields });
+  }
+  return () => {
+    if (args.fontName) node.fontName = args.fontName;
+    Object.assign(node, patch);
+    for (const { start, end, fields } of plans) {
+      for (const k of Object.keys(fields)) {
+        node['setRange' + k[0].toUpperCase() + k.slice(1)](start, end, fields[k]);
+      }
+    }
+  };
+}
+function planProperties(node, args) {
+  const patch = Object.assign(layoutPatch(args), pickFields(args, visualKeys));
+  if (args.strokePaints !== undefined) patch.strokes = args.strokePaints;
+  if (patch.fills !== undefined) check(!args.fill && !args.linearGradient && !args.rangeFills, '填充参数冲突');
+  if (patch.effects !== undefined) check(!args.shadow && args.layerBlur === undefined, '效果参数冲突');
+  if (patch.strokes !== undefined) check(!args.strokeColor && args.strokeOpacity === undefined, '描边参数冲突');
+  for (const k of Object.keys(patch)) {
+    check(k in node, '当前图层不支持 ' + k);
+    if (['fills','effects','strokes'].includes(k)) check(Array.isArray(patch[k]), '需要数组 ' + k);
+  }
+  return () => {
+    Object.assign(node, patch);
+    if (args.flipHorizontal || args.flipVertical) {
+      const [[a,b,x],[c,d,y]] = node.relativeTransform;
+      const h = args.flipHorizontal ? -1 : 1, v = args.flipVertical ? -1 : 1;
+      const dx = h < 0 ? node.width : 0, dy = v < 0 ? node.height : 0;
+      node.relativeTransform = [[a*h,b*v,x+a*dx+b*dy],[c*h,d*v,y+c*dx+d*dy]];
+    }
+  };
+}
+async function createGraphic(args, factory) {
+  const parent = await containerFor(args.parentId);
+  const node = factory();
+  try {
+    parent.appendChild(node);
+    if (args.name) node.name = args.name;
+    if (args.width !== undefined || args.height !== undefined) {
+      const w = args.width === undefined ? node.width : args.width;
+      const h = args.height === undefined ? node.height : args.height;
+      check(w > 0 && (h > 0 || (h === 0 && node.type === 'LINE')), '无效尺寸');
+      node.resize(w, h);
+    }
+    if (args.fill) {
+      const paint = parseHexToPaint(args.fill);
+      check(paint, '无效填充');
+      node.fills = [paint];
+    }
+    if (args.cornerRadius !== undefined) node.cornerRadius = args.cornerRadius;
+    planProperties(node, args)();
+    if (args.x !== undefined) node.x = args.x;
+    if (args.y !== undefined) node.y = args.y;
+    return serializeNode(node, 0);
+  } catch (error) {
+    node.remove();
+    throw error;
+  }
+}
+
+function imageFormat(bytes) {
+  if ([137,80,78,71,13,10,26,10].every((v,i) => bytes[i] === v)) return 'PNG';
+  if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return 'JPG';
+  if (String.fromCharCode(...bytes.slice(0,6)).match(/^GIF8[79]a$/)) return 'GIF';
+  throw new Error('需要 PNG、JPEG 或 GIF 图片');
+}
+function imagePaint(args) {
+  const data = requiredString(args.imageBase64, 'imageBase64').trim().replace(/^data:image\/(png|jpe?g|gif);base64,/i, '');
+  const padding = data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0;
+  check(data.length * 3 / 4 - padding <= 16 * 1024 * 1024, 'PNG / JPEG / GIF 超过 16 MiB');
+  check(data && !(data.length % 4) && !/[^A-Za-z0-9+/]/.test(data.slice(0, data.length - padding)), '无效的 PNG / JPEG / GIF Base64');
+  const bytes = figma.base64Decode(data);
+  imageFormat(bytes);
+  const scaleMode = args.scaleMode === undefined ? 'FIT' : args.scaleMode;
+  check(['FIT','FILL','CROP','TILE'].includes(scaleMode), '无效 scaleMode');
+  const paint = { type: 'IMAGE', scaleMode };
+  if (scaleMode === 'CROP') {
+    const matrix = args.imageTransform;
+    check(Array.isArray(matrix) && matrix.length === 2 && matrix.every(r => Array.isArray(r) && r.length === 3 && r.every(Number.isFinite)), 'CROP 需要 2×3 imageTransform');
+    paint.imageTransform = matrix;
+  }
+  if (scaleMode === 'TILE') {
+    paint.scalingFactor = args.scalingFactor === undefined ? 1 : args.scalingFactor;
+    check(Number.isFinite(paint.scalingFactor) && paint.scalingFactor > 0, '无效平铺比例');
+  }
+  if (args.opacity !== undefined) {
+    check(Number.isFinite(args.opacity) && args.opacity >= 0 && args.opacity <= 1, '无效不透明度');
+    paint.opacity = args.opacity;
+  }
+  paint.imageHash = figma.createImage(bytes).hash;
+  return paint;
+}
+async function setImage(args) {
+  const node = await getTarget(args.nodeId);
+  check('fills' in node, '该节点不支持填充');
+  const fills = [];
+  if (args.index !== undefined) {
+    check(Array.isArray(node.fills) && Number.isInteger(args.index) && args.index >= 0 && args.index <= node.fills.length, '无效填充索引');
+    fills.push(...node.fills);
+  }
+  if (node.type === 'TEXT') await loadFontsForTextNode(node);
+  const paint = imagePaint(args);
+  fills[args.index === undefined ? 0 : args.index] = paint;
+  node.fills = fills;
+  return { nodeId: node.id, imageHash: paint.imageHash, scaleMode: paint.scaleMode };
+}
+async function originalImage(args) {
+  const node = await getTarget(args.nodeId);
+  check(Array.isArray(node.fills), '没有图片填充');
+  const paint = args.index === undefined ? node.fills.find(p => p.type === 'IMAGE') : node.fills[args.index];
+  check(paint && paint.type === 'IMAGE' && paint.imageHash, '未找到原图');
+  const image = figma.getImageByHash(paint.imageHash);
+  check(image, '图片不可用');
+  const bytes = await image.getBytesAsync();
+  const format = imageFormat(bytes);
+  check(bytes.length <= 16777216, '原图超过 16 MiB');
+  return Object.assign({ nodeId: node.id, name: node.name, format, mimeType: 'image/' + (format === 'JPG' ? 'jpeg' : format.toLowerCase()),
+    base64: figma.base64Encode(bytes) }, await image.getSizeAsync());
+}
+async function imageBatch(args, replace) {
+  const items = list(args.items, 50);
+  check(items.reduce((sum, i) => sum + (i && typeof i.imageBase64 === 'string' ? i.imageBase64.length : 0), 0) <= 22372000, '图片总量超过 16 MiB');
+  const results = [];
+  const scope = args.parentId ? await containerFor(args.parentId) : figma.currentPage;
+  let x = args.x || 0;
+  for (const item of items) {
+    try {
+      if (replace) {
+        let nodeId = item.nodeId;
+        if (!nodeId) {
+          const name = requiredString(item.name, 'name');
+          const matches = scope.findAll(n => n.name === name && 'fills' in n);
+          check(matches.length === 1, '需要唯一同名图层：' + name);
+          nodeId = matches[0].id;
+        }
+        results.push(await setImage(Object.assign({}, item, { nodeId })));
+      } else {
+        const paint = imagePaint(item);
+        const size = await figma.getImageByHash(paint.imageHash).getSizeAsync();
+        const options = Object.assign({}, size, { x, y: args.y || 0, parentId: args.parentId }, item, { fills: [paint] });
+        results.push(await createGraphic(options, () => figma.createRectangle()));
+        x = options.x + options.width + (args.gap === undefined ? 16 : args.gap);
+      }
+    } catch (error) { results.push({ error: String(error.message || error) }); }
+  }
+  return { results, failed: results.filter(r => r.error).length };
+}
+
+async function arrangeNodes(args) {
+  const nodes = await targets(args.nodeIds, true);
+  check(nodes.length >= 2 && (!nodes[0].parent.layoutMode || nodes[0].parent.layoutMode === 'NONE' ||
+    nodes.every(n => n.layoutPositioning === 'ABSOLUTE')), '需要至少两个可自由定位的同级图层');
+  const modes = ['LEFT','CENTER_X','RIGHT','DISTRIBUTE_X','TOP','CENTER_Y','BOTTOM','DISTRIBUTE_Y'];
+  const index = modes.indexOf(args.mode);
+  check(index >= 0, '无效对齐模式');
+  const axis = index < 4 ? 'x' : 'y', size = index < 4 ? 'width' : 'height';
+  const start = Math.min(...nodes.map(n => n[axis]));
+  const end = Math.max(...nodes.map(n => n[axis] + n[size]));
+  const gap = (end - start - nodes.reduce((v,n) => v+n[size],0)) / (nodes.length - 1);
+  let cursor = start;
+  for (const n of nodes.sort((a,b) => a[axis]-b[axis])) {
+    n[axis] = index % 4 === 3 ? cursor : start + (end - start - n[size]) * (index % 4) / 2;
+    cursor += n[size] + gap;
+  }
+  return nodes.map(n => serializeNode(n, 0));
+}
+async function restructure(action, args) {
+  const nodes = await targets(args.nodeIds, action !== 'move' && action !== 'clone');
+  if (!args.parentId && action === 'move') check(nodes.every(n => n.parent === nodes[0].parent), '跨父级移动请指定 parentId');
+  const parent = args.parentId ? await containerFor(args.parentId) : nodes[0].parent;
+  const index = args.index;
+  if (index !== undefined) check(Number.isInteger(index) && index >= 0 && index <= parent.children.length, '无效层级序号');
+  if (action === 'clone' || action === 'move') {
+    for (let p = parent; p; p = p.parent) check(!nodes.includes(p), '不能移入自身或后代');
+    const results = [];
+    for (const source of nodes) {
+      const node = action === 'clone' ? source.clone() : source;
+      try {
+        if (index !== undefined) parent.insertChild(Math.min(parent.children.length, index + results.length), node);
+        else if (args.parentId || action === 'move') parent.appendChild(node);
+        if (args.dx) node.x += args.dx;
+        if (args.dy) node.y += args.dy;
+        results.push(serializeNode(node, 0));
+      } catch (e) {
+        if (action === 'clone') node.remove();
+        throw e;
+      }
+    }
+    return results;
+  }
+  if (action === 'ungroup') {
+    check(nodes.every(n => n.type === 'GROUP'), '需要组节点');
+    return nodes.map(n => figma.ungroup(n).map(c => c.id));
+  }
+  if (action === 'variants') check(nodes.every(n => n.type === 'COMPONENT' && !n.remote), '需要本地主组件');
+  const methods = new Map([['variants','combineAsVariants'],['group','group'],['UNION','union'],
+    ['SUBTRACT','subtract'],['INTERSECT','intersect'],['EXCLUDE','exclude']]);
+  check(methods.has(action) && (action === 'group' || nodes.length >= 2), '无效操作或图层数量不足');
+  const result = figma[methods.get(action)](nodes, parent, index);
+  if (args.name) result.name = args.name;
+  return serializeNode(result, 1);
+}
+
+async function pages(args) {
+  if (args.action === 'list') return figma.root.children.map(p => ({ id:p.id, name:p.name, active:p === figma.currentPage }));
+  let page = figma.root.children.find(p => p.id === args.pageId);
+  if (args.action === 'create') {
+    requiredString(args.name, 'name');
+    page = figma.createPage();
+    page.name = args.name;
+  } else {
+    check(page, '页面不存在');
+    if (args.action === 'switch') await figma.setCurrentPageAsync(page);
+    else if (args.action === 'rename') page.name = requiredString(args.name, 'name');
+    else if (args.action === 'duplicate') {
+      await page.loadAsync();
+      page = page.clone();
+      if (args.name) page.name = args.name;
+    } else throw new Error('无效页面操作');
+  }
+  return { id: page.id, name: page.name, active: page === figma.currentPage };
+}
+
+async function designContext(args, variablesOnly) {
+  const roots = args.nodeId ? [await getTarget(args.nodeId)] : figma.currentPage.selection;
+  check(roots.length, '请先选择图层或传入 nodeId');
+  const depth = args.depth === undefined ? 6 : args.depth;
+  check(Number.isInteger(depth) && depth >= 0 && depth <= 32, 'depth 应为 0 到 32');
+  const mode = args.mode || 'full';
+  check(['compact','full','code'].includes(mode), '无效读取模式');
+  const stack = roots.map(node => ({ node, level:0 })).reverse();
+  const seen = new Set(), entries = [];
+  while (stack.length) {
+    const { node, level } = stack.pop();
+    if (seen.has(node.id)) continue;
+    seen.add(node.id);
+    check(seen.size <= 20000, '范围过大，请降低 depth 或选择子树');
+    entries.push({ node, level });
+    if (level < depth && 'children' in node) {
+      const children = node.children;
+      for (let i = children.length - 1; i >= 0; --i) stack.push({ node:children[i], level:level+1 });
+    }
+  }
+  const result = paginate(entries, args);
+  const variableIds = new Set(), styleIds = new Set();
+  function collect(value) {
+    if (!value || typeof value !== 'object') return;
+    if (value.type === 'VARIABLE_ALIAS') variableIds.add(value.id);
+    else for (const k of Object.keys(value)) collect(value[k]);
+  }
+  const items = [];
+  for (const { node, level } of result.items) {
+    const info = Object.assign(serializeNode(node, 0), { parentId: node.parent.id, level, childCount: node.children ? node.children.length : 0 });
+    if (mode !== 'compact' || variablesOnly) {
+      Object.assign(info, pickFields(node, layoutKeys + ' ' + visualKeys + ' ' + typeKeys +
+        ' absoluteBoundingBox relativeTransform strokes fontName fillStyleId strokeStyleId effectStyleId textStyleId gridStyleId variantProperties componentProperties resolvedVariableModes reactions hasMissingFont'));
+      if (node.type === 'INSTANCE') {
+        const main = await node.getMainComponentAsync();
+        if (main) {
+          info.component = assetInfo(main);
+          if (main.getPluginData) info.mapping = JSON.parse(main.getPluginData('codeMapping') || 'null');
+        }
+      }
+      if (node.type === 'TEXT') info.runs = node.getStyledTextSegments(['fontName','fontSize','lineHeight','letterSpacing','fills','textStyleId','fillStyleId','textDecoration','textCase']);
+      if (mode === 'code' && typeof node.getCSSAsync === 'function') info.css = await node.getCSSAsync();
+      collect(info);
+      for (const part of [info].concat(info.runs || [])) {
+        for (const k of ['fillStyleId','strokeStyleId','effectStyleId','textStyleId','gridStyleId']) if (part[k]) styleIds.add(part[k]);
+      }
+    }
+    items.push(variablesOnly ? { id:node.id, boundVariables:node.boundVariables } : info);
+  }
+  const styles = [], variables = [];
+  for (const id of styleIds) {
+    const style = await figma.getStyleByIdAsync(id);
+    if (style) {
+      styles.push(styleInfo(style));
+      collect(style.boundVariables);
+    }
+  }
+  for (const id of variableIds) {
+    const v = await figma.variables.getVariableByIdAsync(id);
+    if (v) {
+      variables.push(variableInfo(v));
+      collect(v.valuesByMode);
+    }
+  }
+  return Object.assign(result, { items, styles, variables });
+}
+function styleInfo(style) {
+  return pickFields(style, 'id name key type remote description paints effects layoutGrids fontName fontSize lineHeight letterSpacing textDecoration textCase boundVariables');
+}
+async function localStyles() {
+  const groups = await Promise.all(['Paint','Text','Effect','Grid'].map(kind => figma['getLocal' + kind + 'StylesAsync']()));
+  return [].concat(...groups);
+}
+async function searchSystem(args) {
+  const styles = await localStyles();
+  const vars = await figma.variables.getLocalVariablesAsync();
+  const components = figma.currentPage.findAllWithCriteria({ types:['COMPONENT','COMPONENT_SET'] });
+  const items = styles.map(styleInfo).concat(vars.map(variableInfo), components.map(assetInfo));
+  if (args.includeLibrary) {
+    const libs = await figma.teamLibrary.getAvailableLibraryVariableCollectionsAsync();
+    for (const lib of libs) {
+      if (args.collectionKey && lib.key !== args.collectionKey) continue;
+      if (!args.collectionKey) items.push(lib);
+      else items.push(...await figma.teamLibrary.getVariablesInLibraryCollectionAsync(lib.key));
+    }
+  }
+  return paginate(items.filter(i => contains(i.name, args.name)), args);
+}
+async function editStyle(args) {
+  const kinds = new Map([['PAINT','Paint'],['TEXT','Text'],['EFFECT','Effect'],['GRID','Grid']]);
+  if (args.action === 'apply') {
+    const style = await figma.getStyleByIdAsync(requiredString(args.styleId,'styleId'));
+    const types = { fill:'PAINT', stroke:'PAINT', effect:'EFFECT', text:'TEXT', grid:'GRID' };
+    check(style && types[args.field] === style.type, '样式与目标字段不匹配');
+    const nodes = await targets(args.nodeIds);
+    const method = 'set' + args.field[0].toUpperCase() + args.field.slice(1) + 'StyleIdAsync';
+    check(nodes.every(n => typeof n[method] === 'function'), '图层不支持此样式');
+    for (const n of nodes) {
+      if (n.type === 'TEXT') await loadFontsForTextNode(n);
+      await n[method](style.id);
+    }
+    return { ids:nodes.map(n => n.id), styleId:style.id };
+  }
+  const create = args.action === 'create';
+  check(create ? kinds.has(args.kind) : args.action === 'update', '无效样式操作');
+  if (create) requiredString(args.name, 'name');
+  const style = create ? figma['create' + kinds.get(args.kind) + 'Style']() : await figma.getStyleByIdAsync(requiredString(args.styleId,'styleId'));
+  check(style && !style.remote, '需要本地样式');
+  try {
+    const patch = pickFields(args,'name description paints effects layoutGrids fontName fontSize lineHeight letterSpacing textCase textDecoration');
+    check(Object.keys(patch).every(k => k in style), '样式属性不匹配');
+    if (patch.fontName) await figma.loadFontAsync(patch.fontName);
+    Object.assign(style,patch);
+    return styleInfo(style);
+  } catch (e) {
+    if (create) style.remove();
+    throw e;
+  }
+}
+async function drawDiagram(args) {
+  check(figma.editorType === 'figjam', '仅适用于 FigJam');
+  const boxes = list(args.nodes), edges = args.edges || [];
+  const keys = new Set(boxes.map(b => requiredString(b.key,'key')));
+  check(keys.size === boxes.length && Array.isArray(edges) && edges.length <= 200 &&
+    edges.every(e => keys.has(e.from) && keys.has(e.to)), '节点 key 重复或连线端点无效');
+  const created = [], map = new Map();
+  try {
+    for (const b of boxes) {
+      const n = figma.createShapeWithText();
+      created.push(n);
+      map.set(b.key, n);
+      n.shapeType = b.shapeType || 'ROUNDED_RECTANGLE';
+      n.x = b.x;
+      n.y = b.y;
+      if (n.text.fontName !== figma.mixed) await figma.loadFontAsync(n.text.fontName);
+      n.text.characters = b.text || b.key;
+    }
+    for (const e of edges) {
+      const n = figma.createConnector();
+      created.push(n);
+      n.connectorStart = { endpointNodeId:map.get(e.from).id, magnet:'AUTO' };
+      n.connectorEnd = { endpointNodeId:map.get(e.to).id, magnet:'AUTO' };
+      if (e.label) {
+        if (n.text.fontName !== figma.mixed) await figma.loadFontAsync(n.text.fontName);
+        n.text.characters = e.label;
+      }
+    }
+    return created.map(n => n.id);
+  } catch (e) {
+    for (const n of created.reverse()) if (!n.removed) n.remove();
+    throw e;
+  }
+}
+
+const batchActions = new Set([
+  'create_frame','create_shape','create_vector','create_text','import_svg','set_image_fill',
+  'set_auto_layout','update_node','clone_nodes','move_nodes','group_nodes','ungroup_nodes',
+  'align_nodes','boolean_operation','set_mask','create_component','create_variants',
+  'edit_component_properties','edit_instance','edit_style','edit_variable','bind_variable',
+  'set_variable_mode','set_reactions'
+]);
+async function runBatch(args, readOnly) {
+  const steps = list(args.operations);
+  const refs = new Map();
+  const plans = [];
+  function resolve(data) {
+    if (typeof data === 'string' && /^\$[a-zA-Z][\w-]*$/.test(data)) {
+      const id = refs.get(data.slice(1));
+      check(id, '引用不存在或上一步未返回单个 ID：' + data);
+      return id;
+    }
+    return data;
+  }
+  function linked(input) {
+    const out = Object.assign(Object.create(null), input);
+    for (const k of ['nodeId','parentId','componentId','instanceId','styleId','variableId','collectionId','modeId','aliasId']) {
+      if (k in out) out[k] = resolve(out[k]);
+    }
+    if (out.nodeIds) out.nodeIds = list(out.nodeIds).map(resolve);
+    return out;
+  }
+  for (const step of steps) {
+    check(step && batchActions.has(step.action) && step.args && typeof step.args === 'object' && !Array.isArray(step.args), '批量操作需要允许的 action 和 args 对象');
+    check(!('bridgeId' in step.args) && !('output' in step.args), '批量操作不能切换文件或输出路径');
+    const idActions = ['update_node','set_auto_layout','set_image_fill','set_mask','set_reactions','create_component','edit_component_properties','bind_variable','set_variable_mode'];
+    if (idActions.includes(step.action)) requiredString(step.args.nodeId, 'nodeId');
+    if (['clone_nodes','move_nodes','group_nodes','ungroup_nodes','align_nodes','boolean_operation','create_variants'].includes(step.action)) list(step.args.nodeIds);
+    linked(step.args);
+    if (step.ref !== undefined) {
+      check(typeof step.ref === 'string' && /^[a-zA-Z][\w-]*$/.test(step.ref) && !refs.has(step.ref), '无效或重复引用');
+      refs.set(step.ref, true);
+    }
+    plans.push({ action:step.action, ref:step.ref, targets:pickFields(step.args,'nodeId nodeIds parentId instanceId styleId variableId collectionId') });
+  }
+  if (args.dryRun !== false) return { dryRun:true, plans, checked:'仅检查动作、顺序及引用，未验证 Figma 节点或权限' };
+  refs.clear();
+  const results = [];
+  figma.commitUndo();
+  try {
+    for (const step of steps) {
+      try {
+        const result = await executeTool('figma_' + step.action, linked(step.args), readOnly, true);
+        if (step.ref) {
+          const item = Array.isArray(result) && result.length === 1 ? result[0] : result;
+          const id = item.id || item.nodeId || item.modeId;
+          if (id) refs.set(step.ref, id);
+        }
+        results.push({ action:step.action, result });
+      } catch (e) {
+        results.push({ action:step.action, error:String(e.message || e) });
+        if (args.continueOnError !== true) break;
+      }
+    }
+  } finally { figma.commitUndo(); pushMeta(); }
+  return { results, failed:results.filter(r => r.error).length, skipped:steps.length-results.length };
+}
+async function exportBatch(args) {
+  const ids = list(args.nodeIds || figma.currentPage.selection.map(n => n.id), 50);
+  const results = [];
+  let total = 0;
+  for (const nodeId of ids) {
+    try {
+      check(typeof nodeId === 'string' && nodeId.trim(), '无效导出图层 ID');
+      const result = await executeTool('figma_export_image', Object.assign({}, args, {nodeId}), true);
+      total += (result.base64 || result.svg).length;
+      check(total <= (args.output === 'file' ? 23000000 : 4000000), '批量导出过大，请分批操作');
+      results.push(result);
+    } catch (e) { results.push({ nodeId, error:String(e.message || e) }); }
+  }
+  return { results, failed:results.filter(r => r.error).length };
+}
+async function componentProperty(args) {
+  const node = await getTarget(args.nodeId);
+  check(['COMPONENT','COMPONENT_SET'].includes(node.type) && !node.remote, '需要本地主组件或组件集');
+  const name = requiredString(args.name, 'name');
+  if (args.action === 'add') return { name:node.addComponentProperty(name, args.type, args.defaultValue) };
+  check(args.action === 'edit', '无效组件属性操作');
+  const patch = pickFields(args, 'defaultValue preferredValues');
+  if (args.newName) patch.name = args.newName;
+  return { name:node.editComponentProperty(name, patch) };
+}
+async function shape(args) {
+  const factories = new Map([['RECTANGLE','createRectangle'],['ELLIPSE','createEllipse'],['LINE','createLine'],
+    ['POLYGON','createPolygon'],['STAR','createStar']]);
+  check(factories.has(args.type), '无效形状');
+  return createGraphic(args, () => figma[factories.get(args.type)]());
+}
+async function vectorGraphic(args) {
+  const paths = list(args.paths);
+  return createGraphic(args, () => {
+    const node = figma.createVector();
+    try { node.vectorPaths = paths; } catch (e) { node.remove(); throw e; }
+    return node;
+  });
+}
+async function importSVG(args) {
+  const svg = requiredString(args.svg, 'svg');
+  check(svg.length <= 4000000 && /<svg\b/i.test(svg) && !/<!DOCTYPE|<!ENTITY|<script\b|<foreignObject\b|\bon\w+\s*=|(?:href\s*=\s*["']|url\(\s*["']?)\s*(?:https?:|\/\/|file:|javascript:)/i.test(svg), '需要不含脚本和外部资源的 SVG');
+  return createGraphic(args, () => figma.createNodeFromSvg(svg));
+}
+async function getDiagram(args) {
+  check(figma.editorType === 'figjam', '仅适用于 FigJam');
+  const nodes = figma.currentPage.findAllWithCriteria({types:['SHAPE_WITH_TEXT','CONNECTOR','STICKY','TEXT']});
+  const result = paginate(nodes, args);
+  result.items = result.items.map(n => Object.assign(pickFields(n,'id type name x y width height shapeType connectorStart connectorEnd'), { text:n.text ? n.text.characters : n.characters }));
+  return result;
+}
+async function setReactions(args) {
+  const node = await getTarget(args.nodeId);
+  check(typeof node.setReactionsAsync === 'function' && Array.isArray(args.reactions), '需要可设置原型交互的图层和 reactions 数组');
+  await node.setReactionsAsync(args.reactions);
+  return { id:node.id, reactions:node.reactions };
+}
+async function listFonts(args) {
+  const fonts = await figma.listAvailableFontsAsync();
+  return paginate(fonts.map(f => f.fontName).filter(f => contains(f.family + ' ' + f.style, args.name)), args);
+}
+async function makeComponent(args) {
+  const node = await getTarget(args.nodeId);
+  const result = figma.createComponentFromNode(node);
+  if (args.name) result.name = args.name;
+  return serializeNode(result, 1);
+}
+async function setLayout(args) {
+  const node = await getTarget(args.nodeId);
+  const patch = layoutPatch(args);
+  check(Object.keys(patch).length, '请提供布局参数');
+  planProperties(node, patch)();
+  return serializeNode(node, 0);
+}
+async function mask(args) {
+  const node = await getTarget(args.nodeId);
+  check(typeof args.isMask === 'boolean' && 'isMask' in node, '需要支持蒙版的图层及 isMask');
+  node.isMask = args.isMask;
+  if (args.maskType) node.maskType = args.maskType;
+  return { id:node.id, isMask:node.isMask };
+}
+
+async function importLayout(args) {
+  const layers = list(args.layers, 401);
+  const parent = await containerFor(args.parentId);
+  const created = [];
+  const font = await loadBestFont();
+  let bold = font;
+  if (layers.some(l => l.bold)) {
+    try {
+      const candidate = { family:font.family, style:'Bold' };
+      await figma.loadFontAsync(candidate);
+      bold = candidate;
+    } catch {}
+  }
+  try {
+    for (const layer of layers) {
+      const first = !created.length;
+      const container = first ? parent : created[layer.parent];
+      check(container && typeof container.appendChild === 'function' && (!first || layer.parent === -1), '无效网页父级');
+      const text = typeof layer.text === 'string';
+      const n = text ? figma.createText() : figma.createFrame();
+      created.push(n);
+      container.appendChild(n);
+      n.name = first ? args.name || 'HTML' : layer.name;
+      if (text) {
+        n.fontName = layer.bold ? bold : font;
+        n.fontSize = layer.fontSize;
+        if (layer.lineHeight) n.lineHeight = {unit:'PIXELS',value:layer.lineHeight};
+        n.characters = layer.text;
+        n.textAutoResize = 'NONE';
+      } else {
+        n.clipsContent = false;
+        n.cornerRadius = layer.cornerRadius;
+      }
+      n.fills = layer.fills;
+      n.opacity = layer.opacity;
+      n.resize(Math.max(1,layer.width),Math.max(1,layer.height));
+      n.x = first ? args.x || 0 : layer.x;
+      n.y = first ? args.y || 0 : layer.y;
+    }
+    return { id:created[0].id, count:created.length };
+  } catch (e) {
+    for (const n of created.reverse()) if (!n.removed) n.remove();
+    throw e;
+  }
+}
+async function componentMap(args) {
+  let node = await getTarget(args.nodeId);
+  if (node.type === 'INSTANCE' && args.action === 'get') node = await node.getMainComponentAsync();
+  check(node && ['COMPONENT','COMPONENT_SET'].includes(node.type), '需要组件或组件集');
+  if (args.action === 'set') {
+    check(!node.remote, '需要本地组件');
+    const value = JSON.stringify({ source:requiredString(args.source,'source'), symbol:requiredString(args.symbol,'symbol'), props:args.props });
+    check(value.length <= 16000, '映射超过 16000 字符');
+    node.setPluginData('codeMapping', value);
+  } else check(args.action === 'get', '无效映射操作');
+  return { nodeId:node.id, mapping:JSON.parse(node.getPluginData('codeMapping') || 'null') };
+}
+
+async function motionContext(args) {
+  const node = await getTarget(args.nodeId);
+  check('timelines' in node, '当前 Figma 版本或图层不支持 Motion');
+  const result = pickFields(node, 'id name animations animationStyles manualKeyframeTracks timelines');
+  if (args.includeStyles && figma.motion) result.available = figma.motion.figmaAnimationStyles();
+  return result;
+}
+async function editMotion(args) {
+  const node = await getTarget(args.nodeId);
+  check(typeof node.applyManualKeyframeTrack === 'function', '当前 Figma 版本或图层不支持 Motion');
+  if (args.action === 'track') {
+    check(args.field && args.track, '需要 field 和 track');
+    let last = -1;
+    for (const frame of list(args.track.keyframes, 500)) {
+      const t = frame.timelinePosition;
+      check(Number.isFinite(t) && t >= 0 && t > last && frame.value, '关键帧时间（秒）必须非负且递增');
+      last = t;
+    }
+    node.applyManualKeyframeTrack(args.field, args.track);
+  } else if (args.action === 'duration') {
+    check(Number.isFinite(args.duration) && args.duration > 0, '时长必须为正数');
+    check(node.timelines.some(t => t.id === args.timelineId), '时间轴不属于当前图层');
+    node.setTimelineDuration(args.timelineId, args.duration);
+  } else if (args.action === 'style') {
+    return { nodeId: node.id, appliedId:node.applyAnimationStyle(requiredString(args.styleId, 'styleId'), args.options) };
+  } else throw Error('无效动画操作');
+  return motionContext(args);
+}
+async function videoExport(args) {
+  const node = await getTarget(args.nodeId);
+  check(node.type === 'FRAME' && node.parent.type === 'PAGE', '请指定直接位于页面中的顶层动画画板');
+  check('timelines' in node, '当前 Figma 版本不支持动画导出');
+  const format = args.format || 'MP4';
+  check(['MP4','WEBM','GIF'].includes(format), '需要 MP4、WEBM 或 GIF');
+  const settings = { format };
+  if (args.fps !== undefined) {
+    check((format === 'GIF' ? [8,12,15,24,30] : [12,24,30,60]).includes(args.fps), '不支持该帧率');
+    settings.fps = args.fps;
+  }
+  if (args.scale !== undefined) {
+    check([0.5,0.75,1,1.5,2,3,4].includes(args.scale), '不支持该导出倍率');
+    settings.constraint = { type:'SCALE', value:args.scale };
+  }
+  if (args.quality && format !== 'GIF') settings.quality = args.quality;
+  if (format === 'GIF' && args.loopCount !== undefined) settings.loopCount = args.loopCount;
+  const bytes = await node.exportAsync(settings);
+  check(bytes.length && bytes.length <= 16777216, '导出为空或超过 16 MiB，请降低倍率或帧率');
+  check(args.output === 'file' || bytes.length <= 512000, '请使用支持 output=file 的新版内核保存视频');
+  return { nodeId:node.id, name:node.name, format, mimeType:format === 'GIF' ? 'image/gif' : 'video/' + format.toLowerCase(), base64:figma.base64Encode(bytes) };
+}
+async function videoFill(args) {
+  const node = await getTarget(args.nodeId);
+  check('fills' in node && typeof figma.createVideoAsync === 'function', '当前版本或节点不支持视频填充');
+  const data = requiredString(args.videoBase64, 'videoBase64');
+  check(data.length <= 22369624, '视频超过 16 MiB');
+  const bytes = figma.base64Decode(data);
+  check(bytes.length && bytes.length <= 16777216, '无效视频大小');
+  const scaleMode = args.scaleMode || 'FIT';
+  check(['FIT','FILL'].includes(scaleMode), 'scaleMode 需要 FIT 或 FILL');
+  if (node.type === 'TEXT') await loadFontsForTextNode(node);
+  const video = await figma.createVideoAsync(bytes);
+  node.fills = [{type:'VIDEO',videoHash:video.hash,scaleMode}];
+  return {nodeId:node.id,videoHash:video.hash};
+}
+async function shaders(args, apply) {
+  check(typeof figma.listAvailableShaders === 'function', '当前 Figma 版本不支持 Shader');
+  const available = await figma.listAvailableShaders();
+  if (!apply) return paginate(available.filter(s => (!args.importedOnly || s.imported) && contains(s.name, args.name))
+    .map(s => pickFields(s,'id name type imported propertyDefinitions')), args);
+  const node = await getTarget(args.nodeId);
+  const shader = available.find(s => s.id === args.shaderId);
+  check(shader, '找不到可用 Shader');
+  const field = shader.type === 'effect' ? 'effects' : 'fills';
+  check(Array.isArray(node[field]), '无法向该图层追加 Shader');
+  if (node.type === 'TEXT') await loadFontsForTextNode(node);
+  if (!shader.imported) await figma.importShaderById(shader.id);
+  const item = { type:'SHADER', id:shader.id, visible:true, properties:args.properties || {} };
+  node[field] = node[field].concat(item);
+  return {nodeId:node.id, shaderId:shader.id, field};
+}
+
+async function executeTool(tool, args, readOnly, inBatch = false) {
+  const preview = (tool === 'figma_code_mapping' && args.action === 'get') ||
+    (tool === 'figma_batch_operations' && args.dryRun !== false) ||
+    (tool === 'figma_manage_pages' && args.action === 'list') || (tool === 'figma_replace_text_color' || tool === 'figma_batch_rename') && args.dryRun !== false;
   if (readOnly && ((WRITE_TOOLS.has(tool) && !preview) || (DELETE_TOOLS.has(tool) && args.dryRun === false))) {
     throw new Error('当前已开启「只读保护模式」，已拦截写入操作。如需允许 AI 修改画布，请在 FigCN Bridge 面板关闭只读保护。');
   }
@@ -743,10 +1515,50 @@ async function executeTool(tool, args, readOnly) {
     case 'figma_delete_variable':
     case 'figma_delete_variable_collection':
       return deleteTargets(tool, args);
+    case 'figma_code_mapping': return componentMap(args);
+    case 'figma_html_to_figma': return importLayout(args);
+    case 'figma_get_motion_context': return motionContext(args);
+    case 'figma_edit_motion': return editMotion(args);
+    case 'figma_list_shaders': return shaders(args, false);
+    case 'figma_apply_shader': return shaders(args, true);
+    case 'figma_export_video': return videoExport(args);
+    case 'figma_set_video_fill': return videoFill(args);
+    case 'figma_list_fonts': return listFonts(args);
+    case 'figma_get_design_context': return designContext(args, false);
+    case 'figma_get_variable_defs': return designContext(args, true);
+    case 'figma_search_design_system': return searchSystem(args);
+    case 'figma_get_image_source': return originalImage(args);
+    case 'figma_batch_export': return exportBatch(args);
+    case 'figma_import_images': return imageBatch(args, false);
+    case 'figma_replace_images': return imageBatch(args, true);
+    case 'figma_import_svg': return importSVG(args);
+    case 'figma_create_shape': return shape(args);
+    case 'figma_create_vector': return vectorGraphic(args);
+    case 'figma_set_auto_layout': return setLayout(args);
+    case 'figma_align_nodes': return arrangeNodes(args);
+    case 'figma_clone_nodes': return restructure('clone', args);
+    case 'figma_move_nodes': return restructure('move', args);
+    case 'figma_group_nodes': return restructure('group', args);
+    case 'figma_ungroup_nodes': return restructure('ungroup', args);
+    case 'figma_create_variants': return restructure('variants', args);
+    case 'figma_boolean_operation':
+      check(['UNION','SUBTRACT','INTERSECT','EXCLUDE'].includes(args.operation), '无效布尔运算');
+      return restructure(args.operation, args);
+    case 'figma_set_mask': return mask(args);
+    case 'figma_create_component': return makeComponent(args);
+    case 'figma_edit_component_properties': return componentProperty(args);
+    case 'figma_detach_instance': return serializeNode((await getTarget(args.nodeId, 'INSTANCE')).detachInstance(), 1);
+    case 'figma_manage_pages': return pages(args);
+    case 'figma_set_reactions': return setReactions(args);
+    case 'figma_edit_style': return editStyle(args);
+    case 'figma_save_version': return figma.saveVersionHistoryAsync(requiredString(args.title, 'title'), args.description);
+    case 'figma_get_figjam': return getDiagram(args);
+    case 'figma_generate_diagram': return drawDiagram(args);
+    case 'figma_batch_operations': return runBatch(args, readOnly);
     case 'figma_get_status': {
       return {
         connected: true, bridgeVersion: BRIDGE_VERSION, protocol: 1,
-        capabilities: ['rangeFills', 'textColorPreview', 'designAudit', 'components', 'variables', 'pagePagination', 'imageFill'],
+        capabilities: ['rangeFills', 'textColorPreview', 'designAudit', 'components', 'variables', 'pagePagination', 'imageFill', 'designContext', 'batchOperations', 'imageSource', 'typography', 'diagram'],
         fileName: figma.root.name,
         pageName: figma.currentPage.name,
         pageId: figma.currentPage.id,
@@ -802,28 +1614,11 @@ async function executeTool(tool, args, readOnly) {
       return batchRename(args);
     case 'figma_get_components':
       return getComponents(args);
-    case 'figma_set_image_fill': {
-      const node = await getTarget(args.nodeId);
-      if (!('fills' in node)) throw new Error('该节点不支持填充');
-      const mode = args.scaleMode === undefined ? 'FIT' : args.scaleMode;
-      if (mode !== 'FIT' && mode !== 'FILL') throw new Error('scaleMode 仅支持 FIT 或 FILL');
-      const data = requiredString(args.imageBase64, 'imageBase64').replace(/^data:image\/png;base64,/i, '');
-      const padding = data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0;
-      if (data.length * 3 / 4 - padding > 4 * 1024 * 1024) throw new Error('PNG 超过 4 MiB');
-      if (!data || data.length % 4 || /[^A-Za-z0-9+/]/.test(data.slice(0, data.length - padding))) {
-        throw new Error('无效的 PNG Base64');
-      }
-      const bytes = figma.base64Decode(data);
-      if (![137,80,78,71,13,10,26,10].every((value, i) => bytes[i] === value)) {
-        throw new Error('需要 PNG 图片');
-      }
-      const image = figma.createImage(bytes);
-      node.fills = [{ type: 'IMAGE', imageHash: image.hash, scaleMode: mode }];
-      return { nodeId: node.id, imageHash: image.hash, scaleMode: mode };
-    }
+    case 'figma_set_image_fill': return setImage(args);
     case 'figma_import_asset': {
       const key = requiredString(args.key, 'key');
       try {
+        if (args.kind === 'STYLE') return styleInfo(await figma.importStyleByKeyAsync(key));
         if (args.kind === 'VARIABLE') return variableInfo(await figma.variables.importVariableByKeyAsync(key));
         if (args.kind === 'COMPONENT') return assetInfo(await figma.importComponentByKeyAsync(key));
         if (args.kind === 'COMPONENT_SET') return assetInfo(await figma.importComponentSetByKeyAsync(key));
@@ -901,10 +1696,10 @@ async function executeTool(tool, args, readOnly) {
         throw new Error('请先在 Figma 中选中一个图层，或传入有效的 nodeId');
       }
       const format = String(args.format || 'PNG').toUpperCase();
-      if (!['PNG','SVG'].includes(format)) throw new Error('格式应为 PNG 或 SVG');
+      check(['PNG','SVG','JPG','PDF'].includes(format), '格式应为 PNG、JPG、SVG 或 PDF');
       const scale = args.scale === undefined ? 1 : args.scale;
-      if (format === 'PNG' && (!Number.isFinite(scale) || scale < 0.5 || scale > 2)) throw new Error('PNG 倍率应为 0.5 到 2');
-      const bytes = await node.exportAsync(format === 'SVG' ? { format } :
+      if (['PNG','JPG'].includes(format) && (!Number.isFinite(scale) || scale < 0.5 || scale > 2)) throw new Error('PNG 倍率应为 0.5 到 2');
+      const bytes = await node.exportAsync(['SVG','PDF'].includes(format) ? { format } :
         { format, constraint: { type: 'SCALE', value: scale } });
       const file = args.output === 'file';
       if (bytes.length > 16 * 1024 * 1024) throw new Error('导出超过 16 MiB，请缩小节点范围或降低 PNG 倍率');
@@ -912,7 +1707,7 @@ async function executeTool(tool, args, readOnly) {
         throw new Error('导出内容过大，请使用支持 output=file 的新版 FigCN 内核保存到本地，或缩小节点范围');
       }
       const result = { nodeId: node.id, name: node.name, width: roundNum(node.width),
-        height: roundNum(node.height), format, mimeType: format === 'SVG' ? 'image/svg+xml' : 'image/png' };
+        height: roundNum(node.height), format, mimeType: ({ PNG:'image/png', SVG:'image/svg+xml', JPG:'image/jpeg', PDF:'application/pdf' })[format] };
       if (format === 'SVG' && !file) {
         result.svg = decodeURIComponent(Array.from(bytes, b => '%' + ('0' + b.toString(16)).slice(-2)).join(''));
       } else {
@@ -922,75 +1717,47 @@ async function executeTool(tool, args, readOnly) {
     }
 
     case 'figma_create_frame': {
-      const frame = figma.createFrame();
-      frame.name = String(args.name || 'AI Frame');
-      const w = Math.max(1, Number(args.width || 375));
-      const h = Math.max(1, Number(args.height || 200));
-      frame.resize(w, h);
-
-      if (args.fill) {
-        const paint = parseHexToPaint(args.fill);
-        if (paint) frame.fills = [paint];
+      const parent = await containerFor(args.parentId);
+      const root = parent === figma.currentPage;
+      const options = Object.assign({ name:'AI Frame', width:375, height:200 }, args);
+      if (root && args.x === undefined) options.x = Math.round(figma.viewport.center.x - options.width / 2);
+      if (root && args.y === undefined) options.y = Math.round(figma.viewport.center.y - options.height / 2);
+      const created = await createGraphic(options, () => figma.createFrame());
+      const frame = await getTarget(created.id);
+      if (!inBatch) {
+        figma.currentPage.selection = [frame];
+        figma.viewport.scrollAndZoomIntoView([frame]);
+        pushMeta();
       }
-      if (typeof args.cornerRadius === 'number') {
-        frame.cornerRadius = Math.max(0, args.cornerRadius);
-      }
-      if (args.layoutMode && ['HORIZONTAL', 'VERTICAL'].includes(args.layoutMode)) {
-        frame.layoutMode = args.layoutMode;
-        if (typeof args.itemSpacing === 'number') frame.itemSpacing = args.itemSpacing;
-        if (typeof args.padding === 'number') {
-          frame.paddingTop = args.padding;
-          frame.paddingRight = args.padding;
-          frame.paddingBottom = args.padding;
-          frame.paddingLeft = args.padding;
-        }
-      }
-
-      let parent = figma.currentPage;
-      if (args.parentId) {
-        const p = await figma.getNodeByIdAsync(String(args.parentId));
-        if (p && 'appendChild' in p) parent = p;
-      }
-      parent.appendChild(frame);
-
-      if (typeof args.x === 'number') frame.x = args.x;
-      else if (parent === figma.currentPage) frame.x = Math.round(figma.viewport.center.x - w / 2);
-      if (typeof args.y === 'number') frame.y = args.y;
-      else if (parent === figma.currentPage) frame.y = Math.round(figma.viewport.center.y - h / 2);
-
-      figma.currentPage.selection = [frame];
-      figma.viewport.scrollAndZoomIntoView([frame]);
-      pushMeta();
       return serializeNode(frame, 1, 0);
     }
 
     case 'figma_create_text': {
       const textStr = String(args.text || '');
-      const font = await loadBestFont();
+      const parent = await containerFor(args.parentId);
+      const font = args.fontName || await loadBestFont();
+      if (args.fontName) await figma.loadFontAsync(font);
       const textNode = figma.createText();
-      textNode.fontName = font;
-      textNode.characters = textStr;
-      if (args.name) textNode.name = String(args.name);
-      if (typeof args.fontSize === 'number' && args.fontSize > 0) {
-        textNode.fontSize = args.fontSize;
+      try {
+        parent.appendChild(textNode);
+        textNode.fontName = font;
+        textNode.characters = textStr;
+        if (args.name) textNode.name = args.name;
+        if (args.color) {
+          const paint = parseHexToPaint(args.color);
+          check(paint, '无效文本颜色');
+          textNode.fills = [paint];
+        }
+        const apply = await prepareTypography(textNode, args, textStr);
+        apply();
+        if (args.x !== undefined) textNode.x = args.x;
+        else if (parent === figma.currentPage) textNode.x = Math.round(figma.viewport.center.x);
+        if (args.y !== undefined) textNode.y = args.y;
+        else if (parent === figma.currentPage) textNode.y = Math.round(figma.viewport.center.y);
+      } catch (e) {
+        textNode.remove();
+        throw e;
       }
-      if (args.color) {
-        const paint = parseHexToPaint(args.color);
-        if (paint) textNode.fills = [paint];
-      }
-
-      let parent = figma.currentPage;
-      if (args.parentId) {
-        const p = await figma.getNodeByIdAsync(String(args.parentId));
-        if (p && 'appendChild' in p) parent = p;
-      }
-      parent.appendChild(textNode);
-
-      if (typeof args.x === 'number') textNode.x = args.x;
-      else if (parent === figma.currentPage) textNode.x = Math.round(figma.viewport.center.x);
-      if (typeof args.y === 'number') textNode.y = args.y;
-      else if (parent === figma.currentPage) textNode.y = Math.round(figma.viewport.center.y);
-
       pushMeta();
       return serializeNode(textNode, 1, 0);
     }
@@ -1005,6 +1772,9 @@ async function executeTool(tool, args, readOnly) {
       if (!node) throw new Error(`未找到节点: ${nodeId}`);
 
       const ranges = validateRangeFills(node, args);
+      check(!args.rangeFills || !args.textStyles, 'rangeFills 和 textStyles 请分步设置');
+      const applyProperties = planProperties(node, args);
+      const applyType = await prepareTypography(node, args, typeof args.text === 'string' ? args.text : node.characters);
       const changes = planVisuals(node, args);
       if (args.strokes !== undefined || args.stroke !== undefined) throw new Error('请使用 strokeColor 和 strokeOpacity');
       if (args.strokeColor !== undefined || args.strokeOpacity !== undefined) {
@@ -1024,7 +1794,7 @@ async function executeTool(tool, args, readOnly) {
         }
         changes.strokes = [next];
       }
-      if (ranges.length || (node.type === 'TEXT' && (changes.fills || changes.strokes))) await loadRangeFonts(node, new Map());
+      if (ranges.length || (node.type === 'TEXT' && (args.fills || args.fill || args.strokePaints || changes.fills || changes.strokes))) await loadRangeFonts(node, new Map());
       for (const { start, end, paint } of ranges) node.setRangeFills(start, end, [paint]);
       for (const field of Object.keys(changes)) node[field] = changes[field];
       if (typeof args.name === 'string') node.name = args.name;
@@ -1050,6 +1820,8 @@ async function executeTool(tool, args, readOnly) {
         await loadFontsForTextNode(node);
         node.characters = args.text;
       }
+      applyProperties();
+      applyType();
 
       return serializeNode(node, 1, 0);
     }
