@@ -11,7 +11,7 @@
 <body><nav><a href="./"><img src="icon.svg" width="32" alt="">FigCN</a><a href="guides.html">功能指南</a><a href="community.html">社区</a><a href="./#macDownloadBtn">下载</a></nav>
 <main><h1>如何用 DeepSeek Harness 核对 Figma 配色？</h1><p class="intro">使用支持本地 MCP 的 DeepSeek Harness，连接 FigCN 后，可以直接核对选中图层的填充色。这个流程需要能调用工具的客户端，单独打开聊天网页无法完成。</p>
 <blockquote>请重新读取 Figma 当前选区。只列选中节点的名称、ID、纯色填充的十六进制值和透明度。没有读到的字段写「未知」，不要修改画布。</blockquote><figure><a href="images/guide/deepseek-color-check.webp"><img src="images/guide/deepseek-color-check.webp" alt="DeepSeek Harness 在只读模式下读取 Figma 蓝绿矩形选区色值 #2563EB 与 #16A34A 示意图" loading="lazy"></a><figcaption>先选蓝色矩形 #2563EB 核对返回 ID 与色值，再换选绿色矩形 #16A34A 二次验证读取范围</figcaption></figure>
-<h2>用两个色块验证读取范围</h2><ol><li>先按 <a href="figma-mcp.html">MCP 接入指南</a> 启动 Bridge。在 DeepSeek Harness 的 MCP 配置中添加 FigCN 显示的本地服务地址。保持只读。</li>
+<h2>用两个色块验证读取范围</h2><ol><li>先按 <a href="figma-mcp.html">MCP 接入指南</a> 启动 Bridge。把 FigCN 接入提示词发给 DeepSeek Harness，或手动添加本地 MCP 地址。保持只读。</li>
 <li>新建两个纯色矩形，分别设置为 #2563EB 和 #16A34A。只选蓝色矩形，发送下面的指令。</li>
 <li>对照属性面板检查返回的色值。改选绿色矩形后重复提问。若仍返回蓝色，要求重新读取当前选区，并检查打开 Bridge 的文件。</li></ol>
 <h2>为什么实际设计稿里的颜色不一样？</h2><p>先区分图层填充色和屏幕上的合成颜色。透明度、渐变、叠加图层都能改变视觉效果。让助手列出原始填充和透明度，缺失字段留空。</p>

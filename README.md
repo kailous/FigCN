@@ -8,6 +8,8 @@ FigCN 是一款免费的开源工具，让 Figma 官方桌面端和网页版显�
 
 ## 下载
 
+**[FigCN 4.2.3](https://github.com/kailous/FigCN/releases/tag/v4.2.3)** 内置 Bridge 1.0.6，提供 [28 个 MCP 工具与示例](https://figcn.rainforest.org.cn/mcp.html)。支持大型设计稿分页读取、导出 PNG / SVG 到本机，以及预览删除图层和变量的影响范围。
+
 | 系统 | 最新版 | 运行环境 |
 | --- | --- | --- |
 | macOS | [下载 Apple Silicon 版](https://github.com/kailous/FigCN/releases/latest/download/FigCN-mac-arm64.zip) | macOS 13 及以上，菜单栏应用 |
@@ -21,7 +23,7 @@ Windows 版尚未完成实机测试。请解压整个压缩包，保留主程序
 
 1. **安装并打开 FigCN。** 在 Mac 上将 `FigCN.app` 拖入「应用程序」。在 Windows 上运行解压后的 `FigCN.exe`。
 2. **安装本地证书。** FigCN 通过本地代理替换 Figma 语言包，不改动官方安装包。确认信任下载来源后，在 FigCN 中点击「安装证书」，按系统提示完成授权。
-3. **启动汉化，重新打开 Figma。** 如果需要串联本地代理，在主面板开启「串联本地代理工具」，等待侦测完成。手填地址和旧版保存的地址会保留，尝试切换工具时可在设置里点「重新侦测」。启动 FigCN 服务后，完全退出 Figma 再打开。网页版刷新页面即可。
+3. **启动汉化，重新打开 Figma。** 如果需要串联本地代理，在主面板开启「串联本地代理工具」，等待侦测完成。手填地址和旧版保存的地址会保留，尝试切换工具时可在设置里点「重新侦测」。点击「开启汉化服务」后，完全退出 Figma 再打开。网页版刷新页面即可。
 
 **界面仍是英文？** 先保存工作，完全退出 Figma（macOS 按 `⌘ Q`），在 FigCN 点击「清理 Figma 缓存」，再打开 Figma。首次启动受阻、证书信任或代理冲突请查看[安装与排查指南](https://figcn.rainforest.org.cn/help.html)。
 
@@ -61,18 +63,31 @@ FigCN Bridge 把当前设计文件连接到本机的 MCP 服务。可以使用�
 
 1. 在 FigCN 中开启 **MCP 服务**，复制 Bridge 插件的 `manifest.json` 路径。
 2. 在 Figma **桌面端**选择「插件 → 开发 → 从清单导入插件」，选择该文件。首次导入后，在要操作的设计文件里运行 **FigCN Bridge**。
-3. 在 AI 助手中添加 MCP 服务，粘贴 FigCN 显示的地址。默认地址是 `http://127.0.0.1:18456/mcp`。仅支持 SSE 的客户端可使用 `http://127.0.0.1:18456/sse`。
+3. 在「设置 → AI MCP」复制 **AI 接入提示词**，发给能配置本地 MCP 的 AI 助手。也可以手动添加服务，粘贴 FigCN 显示的地址。默认地址是 `http://127.0.0.1:18456/mcp`。仅支持 SSE 的客户端可使用 `http://127.0.0.1:18456/sse`。
 4. 看到「已连接」后，先开启**只读保护**，选中一张卡片，试试下面的提问。
 
 > 列出选中卡片里所有文字的字号、字重和颜色，按标题、正文、辅助信息分组。不要修改画布。
 
 需要改稿时再关闭只读保护。例如，选中一个按钮后，可以要求助手「把按钮文案改成『保存草稿』，保留现有样式」。
 
+### 更新 Bridge 与提示词
+
+从旧版升级时，请先安装 FigCN 4.2.3，重开各文件的 Bridge 并刷新 AI 客户端工具列表。仅更新插件无法启用本地文件导出或执行删除。
+
+- **Bridge 热更新**　在「设置 → AI MCP」点击「更新插件」获取签名能力包，然后重开 Bridge。正常使用无需另下 ZIP，Release 中的独立 Bridge 包仅供离线备用。
+- **提示词更新**　FigCN 每 24 小时最多自动检查一次，也可以手动检查。更新后重新复制即可使用，无需重启。离线时使用本地缓存或内置提示词。
+
+### 处理大型设计稿
+
+- 读取大纲时，先用 `depth=0` 列出直接子层，再按 `nextOffset` 续读。多个文件同时连接时，先选定目标，用 `bridgeId` 固定后续操作。
+- 通过 `figma_export_image` 传入 `output=file`，可将 PNG 或 SVG 保存到用户主目录的 `.figcn/exports/`，单文件最大 16 MiB。携带 Origin 的客户端仅支持内联导出。
+- **删除默认只预览**。关闭只读保护后，AI 客户端传入 `dryRun=false` 就会执行，Bridge 不再弹窗确认。删除父图层会连同子层删除，删除集合会移除全部成员并可能影响变量绑定。建议先在副本中验证。
+
 **收起与断开**　开启常用插件侧边栏后，点击 Bridge 的 × 会收起面板并保持连接。要断开连接，右键侧边栏图标，选择「停止 FigCN Bridge」。其他插件点 × 仍会正常关闭。
 
 **数据与费用**　只读保护会阻止写入，仍允许读取设计内容。外部助手可能将内容发往云端模型，请在连接前确认文件可与该服务共享。FigCN 不限制 MCP 调用次数，免费额度与费用以所用平台为准。
 
-[查看 AI 连接指南](https://figcn.rainforest.org.cn/help.html#ai) · [查看 Bridge 源码](plugin-bridge/)
+[查看 AI 连接指南](https://figcn.rainforest.org.cn/help.html#ai) · [查看 Bridge 源码](mcp/plugin-bridge/)
 
 ## 工作原理
 
@@ -82,7 +97,7 @@ FigCN Bridge 把当前设计文件连接到本机的 MCP 服务。可以使用�
 
 ## 从源码构建
 
-在仓库根目录执行以下命令。桌面应用位于 [macos/](macos/) 和 [windows/](windows/)，共用 [Rust 内核](core/) 与 [Bridge 插件](plugin-bridge/)。
+在仓库根目录执行以下命令。桌面应用位于 [macos/](macos/) 和 [windows/](windows/)，共用 [Rust 内核](core/) 与 [Bridge 插件](mcp/plugin-bridge/)。
 
 ### macOS
 
@@ -103,7 +118,7 @@ cargo build --release --manifest-path core/Cargo.toml
 $out = "dist-win/FigCN-win-x64"
 dotnet publish windows/FigCN.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o $out
 Copy-Item core/target/release/figcn-core.exe $out -Force
-Copy-Item plugin-bridge $out -Recurse -Force
+Copy-Item mcp/plugin-bridge $out -Recurse -Force
 ```
 
 完整打包步骤见 [GitHub Actions 发布流程](.github/workflows/release.yml)。

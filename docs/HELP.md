@@ -27,8 +27,8 @@
    ```
 3. 点击菜单栏图标打开控制面板：
    - 若顶部提示根证书未受信任，先点击 **安装证书**（会写入系统钥匙串并设为始终信任）。
-   - 如果你本机使用代理工具（如 Clash / Surge 等），勾选 **使用上游代理** 并点击 **侦测**。
-   - 点击 **启动汉化代理**：**首次启动会弹出一次管理员密码授权**，用于安装白名单系统代理辅助工具（`/Library/Application Support/FigCN/figcn-proxy-helper`），之后启停代理和恢复网络均不再弹窗。
+   - 如果你本机使用代理工具（如 Clash / Surge 等），开启 **串联本地代理工具**，等待自动侦测。
+   - 点击 **开启汉化服务**：**首次启动会弹出一次管理员密码授权**，用于安装白名单系统代理辅助工具（`/Library/Application Support/FigCN/figcn-proxy-helper`），之后启停代理和恢复网络均不再弹窗。
 
 ![macOS 首次打开已损坏提示](./images/guide/macos-damaged-dialog.webp)
 ![FigCN 控制面板就绪状态](./images/guide/figcn-panel-ready.webp)
@@ -37,7 +37,7 @@
 
 1. 下载并解压 Windows 测试版压缩包，运行 `FigCN.exe`。
 2. 首次使用点击 **安装证书**，程序会通过系统 `X509Store` 将 `figcn-ca.cer` 导入当前用户的「受信任的根证书颁发机构」（通常无需 UAC 提权）。
-3. 如有需要勾选 **使用上游代理** 并点击 **侦测**，随后点击 **启动汉化代理**。
+3. 如有需要开启 **串联本地代理工具**，等待自动侦测，随后点击 **开启汉化服务**。
 
 ![Windows 10/11 排查流程](./images/guide/win-troubleshoot.webp)
 
@@ -45,8 +45,8 @@
 
 ### 4.1 代理控制与状态机
 
-- **启动汉化代理**：启动 `figcn-core` 并等待端口就绪（`[FigCN] READY`）后，自动备份当前系统代理并切换至本地监听地址（默认 `127.0.0.1:8080`）。
-- **停止代理并恢复网络**：停止代理内核，并按此前备份精确还原系统代理设置（包括原有的 HTTP/HTTPS 代理或 PAC）。
+- **开启汉化服务**：启动 `figcn-core` 并等待端口就绪（`[FigCN] READY`）后，自动备份当前系统代理并切换至本地监听地址（默认 `127.0.0.1:8080`）。
+- **停止汉化服务**：停止代理内核，并按此前备份精确还原系统代理设置（包括原有的 HTTP/HTTPS 代理或 PAC）。
 - **异常退出恢复**：若软件意外崩溃或被强杀，下次打开检测到遗留备份时，顶部会弹出黄色/橙色横幅，点击 **立即恢复** 即可一键还原网络。
 
 ### 4.2 上游代理与冲突防护
@@ -93,16 +93,22 @@
 
 在 FigCN 开启 MCP 服务，复制 Bridge 插件的 manifest.json 路径。在 Figma 桌面端的「插件 → 开发」中选择从清单导入插件，首次导入后在目标文件里运行 FigCN Bridge。
 
-在 AI 助手中添加 MCP 服务，粘贴 FigCN 显示的地址。默认使用 http://127.0.0.1:18456/mcp；仅支持 SSE 的客户端可使用 http://127.0.0.1:18456/sse。修改过端口时以应用显示为准。
+在「设置 → AI MCP」复制 AI 接入提示词并发给 AI 助手。也可以手动添加服务，粘贴 FigCN 显示的地址。默认使用 http://127.0.0.1:18456/mcp；仅支持 SSE 的客户端可使用 http://127.0.0.1:18456/sse。修改过端口时以应用显示为准。
 
 看到「已连接」后，先开启只读保护，选中一张卡片，试着问「这张卡片用了哪些颜色？」需要改稿时再关闭只读保护。
+
+FigCN 4.2.3 内置 Bridge 1.0.6，提供 [28 个 MCP 工具](https://figcn.rainforest.org.cn/mcp.html)。升级应用后重开各文件中的 Bridge 并刷新工具列表。日常从「设置 → AI MCP → 更新插件」获取签名能力包，无需单独下载 ZIP。提示词可独立更新，重新复制即可使用。
+
+多文件同时打开时，先确认目标文件。读取大型页面可按 nextOffset 继续翻页。导出 PNG 或 SVG 时可指定 output=file，保存到用户主目录的 .figcn/exports/，每个文件最大 16 MiB。带 Origin 的请求只支持内联导出和删除预览。
+
+删除默认仅预览。关闭只读保护后，传入 dryRun=false 会直接执行，Bridge 不再弹窗。删除父层会连同子层删除，删除变量集合会移除全部成员。请先在副本中测试。
 
 收起后 Bridge 会在后台保持连接。要结束连接，请右键它的图标，选择「停止 FigCN Bridge」。其他插件点 × 仍会正常关闭。
 
 支持连接本地 MCP 服务的 Agent 都可接入，例如 WorkBuddy、DeepSeek Harness 和 Cursor。FigCN 不限制 MCP 调用次数，外部工具与模型的额度和费用由服务商决定。
 
 ![导入 FigCN Bridge 清单](./images/guide/mcp-import-bridge.webp)
-![AI 客户端启用 10 项 Figma MCP 工具](./images/guide/mcp-client-tools.webp)
+![AI 客户端中的 MCP 工具列表（旧版截图）](./images/guide/mcp-client-tools.webp)
 ![AI 读取 Figma 画布结构](./images/guide/mcp-read-canvas.webp)
 
 ## 5. 常见问题 FAQ
@@ -110,7 +116,7 @@
 **Q1：启动代理后 Figma 还是英文？**
 1. 先**完全退出 Figma**（macOS 按 `Cmd + Q`，Windows 从托盘彻底退出）。
 2. 在 FigCN 点击 **清理 Figma 缓存**。
-3. 展开 FigCN 面板底部的 **查看日志**，启动代理后再重新打开 Figma，观察日志中是否出现 `[FigCN] 命中(cache/remote): ...`。
+3. 打开 FigCN 的 **设置 → 运行日志**，启动代理后再重新打开 Figma，观察日志中是否出现 `[FigCN] 命中(cache/remote): ...`。
 4. 如果日志里出现 `[FigCN] 未命中规则的英文资源: ...`，说明 Figma 更新了资源路径，请将该日志反馈到 GitHub Issues。
 
 **Q2：打开 Figma 提示「您的连接不是私密连接」？**

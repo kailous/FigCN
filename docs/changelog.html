@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigCN 更新日志 — v4.2.2 在对话中选择 Figma 文件</title>
-  <meta name="description" content="现在可以在对话中选择 Figma 文件。多个 Bridge 同时连接时，未指定目标的操作会暂停并提示 AI 询问。请升级 FigCN、重开 Bridge 1.0.4 并刷新客户端工具列表，共 25 个 MCP 工具。" />
+  <title>FigCN 更新日志 — v4.2.3 设计稿分页、本地导出与删除预览</title>
+  <meta name="description" content="通用 AI 接入提示词支持独立更新。新增大稿分页、本地图片导出和删除预览。请升级 FigCN，重开 Bridge 1.0.6 并刷新客户端工具列表，共 28 个 MCP 工具。" />
   <meta name="keywords" content="FigCN 更新日志,常用插件侧边栏,FigCN MCP,FigCN 下载,Figma 汉化最新版本,Figma 智能加速,Figma 中文搜插件,Figma UI3" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
@@ -24,8 +24,8 @@
   <meta property="og:site_name" content="FigCN" />
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/changelog.html" />
-  <meta property="og:title" content="FigCN 更新日志 — v4.2.2 在对话中选择 Figma 文件" />
-  <meta property="og:description" content="现在可以在对话中选择 Figma 文件。多个 Bridge 同时连接时，未指定目标的操作会暂停并提示 AI 询问。请升级 FigCN、重开 Bridge 1.0.4 并刷新客户端工具列表，共 25 个 MCP 工具。" />
+  <meta property="og:title" content="FigCN 更新日志 — v4.2.3 设计稿分页、本地导出与删除预览" />
+  <meta property="og:description" content="通用 AI 接入提示词支持独立更新。新增大稿分页、本地图片导出和删除预览。请升级 FigCN，重开 Bridge 1.0.6 并刷新客户端工具列表，共 28 个 MCP 工具。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
   <link rel="stylesheet" href="./style.css" />
@@ -224,11 +224,33 @@
       </div>
 
       <div class="release-list">
-        <article class="release-card latest" id="v4.2.2">
+        <article class="release-card latest" id="v4.2.3">
+          <div class="release-head">
+            <div class="release-ver">
+              <h2>v4.2.3</h2>
+              <span class="badge-latest">最新版</span>
+            </div>
+            <time class="release-date" datetime="2026-12-30">2026-12-30</time>
+          </div>
+          <ul>
+            <li>通用 AI 接入提示词支持独立签名更新、离线使用与回退，复制时自动填入端口和本机图标路径。</li>
+            <li>大稿可按画板和子层分页读取。PNG、SVG 可保存到用户主目录的 .figcn/exports/，单个文件最大 16 MiB。</li>
+            <li>补充团队变量库权限，改善多会话同时操作同一文件时的稳定性。</li>
+            <li>28 个 MCP 工具，新增删除图层、本地变量和变量集合。默认预览，执行时不会另弹确认窗。删除父层会删除所有子层，删除集合会删除所有成员。只需检查时请开启只读保护。</li>
+            <li>请完整升级至 FigCN 4.2.3，重开各文件的 Bridge 1.0.6 并刷新 AI 客户端工具列表。后续 Bridge 更新可在「设置 → AI MCP → 更新插件」中完成，无需单独下载插件。仅更新 Bridge 无法启用本地导出和执行删除。</li>
+          </ul>
+          <div class="release-links">
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.3/FigCN-mac-arm64.zip" download>下载 macOS 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.3/FigCN-win-x64.zip" download>下载 Windows 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.3/FigCN-Bridge.zip" download>Bridge 离线备用包</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/tag/v4.2.3" target="_blank" rel="noopener noreferrer">查看 Release 说明 →</a>
+          </div>
+        </article>
+
+        <article class="release-card" id="v4.2.2">
           <div class="release-head">
             <div class="release-ver">
               <h2>v4.2.2</h2>
-              <span class="badge-latest">最新版</span>
             </div>
             <time class="release-date" datetime="2026-12-29">2026-12-29</time>
           </div>

@@ -1,8 +1,8 @@
 {
-  "version": "4.2.2",
+  "version": "4.2.3",
   "download_url": "https://figcn.rainforest.org.cn/",
-  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.2.2",
-  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.2/FigCN-mac-arm64.zip",
-  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.2/FigCN-win-x64.zip",
-  "notes": "现在可以在对话中选择 Figma 文件。多个 Bridge 同时连接时，未指定目标的操作会暂停并提示 AI 询问。请升级 FigCN、重开 Bridge 1.0.4 并刷新客户端工具列表，共 25 个 MCP 工具。"
+  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.2.3",
+  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.3/FigCN-mac-arm64.zip",
+  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.3/FigCN-win-x64.zip",
+  "notes": "通用 AI 接入提示词支持独立更新。新增大稿分页、本地图片导出和删除预览。请升级 FigCN，重开 Bridge 1.0.6 并刷新客户端工具列表，共 28 个 MCP 工具。"
 }

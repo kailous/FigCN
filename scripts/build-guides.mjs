@@ -17,14 +17,14 @@ const guides=[
 '右键图标调整顺序或移除。重新打开文件，确认常用工具仍在。若整栏不见了，先检查 FigCN 的独立开关。'],
 '固定以后插件一直在运行吗？','固定的是启动入口。普通插件点关闭就会退出。FigCN Bridge 收起后仍可保持连接，需要断开时右键选择「停止 FigCN Bridge」。',
 '<figure><a href="images/guide/plugin-sidebar-pin.webp"><img src="images/guide/plugin-sidebar-pin.webp" alt="Figma 画布右侧常用插件栏与加号固定面板" loading="lazy"></a><figcaption>点侧边栏「＋」搜索并一键固定常用插件到画布旁</figcaption></figure><figure><a href="images/guide/bridge-keep-alive.webp"><img src="images/guide/bridge-keep-alive.webp" alt="FigCN Bridge 收起后台保活绿点与只读保护开关" loading="lazy"></a><figcaption>FigCN Bridge 收起后仍保持绿点在线，普通插件点关闭即退出</figcaption></figure>',0,'images/guide/plugin-sidebar-pin.webp'],
-['mcp','本地连接','怎么用 FigCN 给 Figma 接入本地 MCP？','在 FigCN 启动 MCP 服务，在 Figma 桌面端运行 FigCN Bridge，再把服务地址填进支持本地 MCP 的 AI 客户端。三个环节都连通后，助手才能读取选区。','从空文件开始验证',[
+['mcp','本地连接','怎么用 FigCN 给 Figma 接入本地 MCP？','启动本机 MCP 服务，在 Figma 运行 Bridge，再把 FigCN 的接入提示词发给 AI 助手。首次连接时，先用只读模式验证选区。','从空文件开始验证',[
 '在 FigCN 开启 MCP，复制 Bridge 的 manifest.json 路径。首次使用时，在 Figma 桌面端的「插件 → 开发」中从清单导入。',
-'在测试文件中运行 FigCN Bridge，开启只读保护。在客户端新增 Streamable HTTP 服务，使用 FigCN 显示的地址。',
+'在测试文件中运行 FigCN Bridge，开启只读保护。将「设置 → AI MCP」中的接入提示词发给助手，请它调用 figma_get_status，核对文件名和页面。',
 '在画布选中一张卡片，让助手调用 figma_get_selection。换选另一个图层，核对返回的节点 ID 是否改变。'],
-'有工具列表却读不到图层？','先检查目标文件里的 Bridge 是否正在运行，然后确认选区。工具列表只说明客户端能找到服务。若连工具都看不到，检查传输协议与端口。',
-'<aside><a href="mcp.html">浏览 25 个 MCP 工具与可复制指令 →</a><br>默认 Streamable HTTP 地址<code>http://127.0.0.1:18456/mcp</code>仅支持 SSE 时使用<code>http://127.0.0.1:18456/sse</code>修改过端口时以应用显示为准。</aside><figure><a href="images/guide/mcp-import-bridge.webp"><img src="images/guide/mcp-import-bridge.webp" alt="在 Figma 桌面端导入 FigCN Bridge manifest.json 清单" loading="lazy"></a><figcaption>首次使用：在 Figma「插件 → 开发」导入 ~/.figcn/plugin-bridge/manifest.json</figcaption></figure><figure><a href="images/guide/mcp-client-tools.webp"><img src="images/guide/mcp-client-tools.webp" alt="AI 客户端成功接入 FigCN 本地 MCP （旧版截图）" loading="lazy"></a><figcaption>图中为旧版。v4.2.2 提供 25 个工具。升级 FigCN 后，在「设置 → AI MCP」点击「更新插件」，重新运行 Bridge 并刷新客户端工具列表。</figcaption></figure>',3,'images/guide/mcp-client-tools.webp'],
+'有工具列表却读不到图层？','检查目标文件中的 Bridge 是否运行。多文件连接时先选择目标，再读取选区。若版本不匹配，点击「更新插件」，重开 Bridge 并刷新工具列表。提示词更新只影响下次复制的内容。',
+'<aside><a href="mcp.html">浏览 28 个 MCP 工具与可复制指令 →</a><br>在「设置 → AI MCP」复制接入提示词并发给 AI 助手，也可手动配置。默认 Streamable HTTP 地址<code>http://127.0.0.1:18456/mcp</code>仅支持 SSE 时使用<code>http://127.0.0.1:18456/sse</code>修改过端口时以应用显示为准。</aside><figure><a href="images/guide/mcp-import-bridge.webp"><img src="images/guide/mcp-import-bridge.webp" alt="在 Figma 桌面端导入 FigCN Bridge manifest.json 清单" loading="lazy"></a><figcaption>首次使用：在 Figma「插件 → 开发」导入 ~/.figcn/plugin-bridge/manifest.json</figcaption></figure><figure><a href="images/guide/mcp-client-tools.webp"><img src="images/guide/mcp-client-tools.webp" alt="AI 客户端成功接入 FigCN 本地 MCP （旧版截图）" loading="lazy"></a><figcaption>图中为旧版。Bridge 1.0.6 配套内核提供 28 个工具。升级 FigCN 后，在「设置 → AI MCP」点击「更新插件」，重新运行 Bridge 并刷新客户端工具列表。</figcaption></figure>',3,'images/guide/mcp-client-tools.webp'],
 ['deepseek','DeepSeek Harness','如何用 DeepSeek Harness 核对 Figma 配色？','使用支持本地 MCP 的 DeepSeek Harness，连接 FigCN 后，可以直接核对选中图层的填充色。这个流程需要能调用工具的客户端，单独打开聊天网页无法完成。','用两个色块验证读取范围',[
-'先按 <a href="figma-mcp.html">MCP 接入指南</a> 启动 Bridge。在 DeepSeek Harness 的 MCP 配置中添加 FigCN 显示的本地服务地址。保持只读。',
+'先按 <a href="figma-mcp.html">MCP 接入指南</a> 启动 Bridge。把 FigCN 接入提示词发给 DeepSeek Harness，或手动添加本地 MCP 地址。保持只读。',
 '新建两个纯色矩形，分别设置为 #2563EB 和 #16A34A。只选蓝色矩形，发送下面的指令。',
 '对照属性面板检查返回的色值。改选绿色矩形后重复提问。若仍返回蓝色，要求重新读取当前选区，并检查打开 Bridge 的文件。'],
 '为什么实际设计稿里的颜色不一样？','先区分图层填充色和屏幕上的合成颜色。透明度、渐变、叠加图层都能改变视觉效果。让助手列出原始填充和透明度，缺失字段留空。',
@@ -37,7 +37,7 @@ const guides=[
 '<blockquote>用 figma_get_selection 读取选区。把「确定」拟改为「保存修改」，把「取消」拟改为「放弃修改」。先给对照表，不要写入。选中内容不是两个文字层就停止。</blockquote><figure><a href="images/guide/ai-edit-text-flow.webp"><img src="images/guide/ai-edit-text-flow.webp" alt="Figma AI 批量修改按钮文案：三个按钮只改选中的前两个，先只读对照再调用 figma_batch_set_text" loading="lazy"></a><figcaption>三个按钮只选前两个：先只读核对 ID 对照表，再用 figma_batch_set_text 精准替换，第三个「确定」零误改</figcaption></figure><figure><a href="images/guide/bridge-keep-alive.webp"><img src="images/guide/bridge-keep-alive.webp" alt="FigCN Bridge 面板中的只读保护开关" loading="lazy"></a><figcaption>核对对照表阶段保持「只读保护」开启，写入完成后立刻恢复只读</figcaption></figure>',2,'images/guide/ai-edit-text-flow.webp'],
 ['upstream-proxy','上游代理','FigCN 和 Clash、Surge 怎么一起用？','如果代理工具提供本地代理端口，让 FigCN 接管系统代理，再把工具的本地地址填到 FigCN 的上游代理。这样经过上游的请求先到 FigCN，再由原来的工具转发。','按端口配置上游',[
 '先停止 FigCN 汉化代理。保持原来的工具运行，找到 HTTP 或混合端口，关闭会抢回系统代理的自动接管功能。',
-'在 FigCN 开启上游代理并侦测。假设工具的 HTTP 端口为 7890，可填 http://127.0.0.1:7890。按实际端口替换，别填 FigCN 自己的端口。',
+'开启「串联本地代理工具」，等待自动侦测。假设工具的 HTTP 端口为 7890，可填 http://127.0.0.1:7890。按实际端口替换，别填 FigCN 自己的端口。',
 '启动汉化，完全退出 Figma 再打开。若工具提示「本地代理仍在运行」，无需让它再次接管。误点后可回到 FigCN 重新接管。'],
 '只有 TUN 模式，也需要填端口吗？','没有本地代理端口时，先不勾选上游，保持连接并测试汉化。智能加速可能为部分域名选择直连。出现重复弹窗可看<a href="/post/22">社区排查图解</a>。',
 '<figure><img src="upstream-route.png" alt="走上游时，Figma 请求先经过 FigCN，再交给原有代理工具"></figure><figure><a href="images/guide/mg-upstream-toggle.webp"><img src="images/guide/mg-upstream-toggle.webp" alt="什么情况开启或关闭使用上游代理对照图" loading="lazy"></a><figcaption>一张图分清何时开启上游代理、何时保持关闭</figcaption></figure><figure><a href="images/guide/mg-upstream-pitfalls.webp"><img src="images/guide/mg-upstream-pitfalls.webp" alt="上游代理 4 条必看防踩坑注意事项" loading="lazy"></a><figcaption>配置一次长期稳用：4 条避坑检查清单</figcaption></figure>',2,'upstream-route.png']
