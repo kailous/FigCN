@@ -948,5 +948,32 @@
       "type": "object"
     },
     "name": "figma_delete_variable_collection"
+  },
+  {
+    "name": "figma_set_image_fill",
+    "description": "用 PNG 替换指定节点的全部填充，保留位置和尺寸。imageBase64 接受标准 Base64 或 PNG Data URL，解码后最多 4 MiB。FIT 完整显示，FILL 铺满并裁剪。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "nodeId": {
+          "type": "string"
+        },
+        "imageBase64": {
+          "type": "string"
+        },
+        "scaleMode": {
+          "type": "string",
+          "enum": [
+            "FIT",
+            "FILL"
+          ],
+          "default": "FIT"
+        }
+      },
+      "required": [
+        "nodeId",
+        "imageBase64"
+      ]
+    }
   }
 ]

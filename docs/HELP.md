@@ -97,7 +97,7 @@
 
 看到「已连接」后，先开启只读保护，选中一张卡片，试着问「这张卡片用了哪些颜色？」需要改稿时再关闭只读保护。
 
-FigCN 4.2.3 内置 Bridge 1.0.6，提供 [28 个 MCP 工具](https://figcn.rainforest.org.cn/mcp.html)。升级应用后重开各文件中的 Bridge 并刷新工具列表。日常从「设置 → AI MCP → 更新插件」获取签名能力包，无需单独下载 ZIP。提示词可独立更新，重新复制即可使用。
+FigCN 4.2.3 内置 Bridge 1.0.6。通过「设置 → AI MCP → 更新插件」升级至 Bridge 1.0.7 后支持 PNG 图片填充，共有 [29 个 MCP 工具](https://figcn.rainforest.org.cn/mcp.html)。升级应用后重开各文件中的 Bridge 并刷新工具列表。日常从「设置 → AI MCP → 更新插件」获取签名能力包，无需单独下载 ZIP。提示词可独立更新，重新复制即可使用。
 
 多文件同时打开时，先确认目标文件。读取大型页面可按 nextOffset 继续翻页。导出 PNG 或 SVG 时可指定 output=file，保存到用户主目录的 .figcn/exports/，每个文件最大 16 MiB。带 Origin 的请求只支持内联导出和删除预览。
 

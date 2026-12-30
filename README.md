@@ -8,7 +8,7 @@ FigCN 是一款免费的开源工具，让 Figma 官方桌面端和网页版显�
 
 ## 下载
 
-**[FigCN 4.2.3](https://github.com/kailous/FigCN/releases/tag/v4.2.3)** 内置 Bridge 1.0.6，提供 [28 个 MCP 工具与示例](https://figcn.rainforest.org.cn/mcp.html)。支持大型设计稿分页读取、导出 PNG / SVG 到本机，以及预览删除图层和变量的影响范围。
+**[FigCN 4.2.3](https://github.com/kailous/FigCN/releases/tag/v4.2.3)** 内置 Bridge 1.0.6。通过「设置 → AI MCP → 更新插件」升级至 Bridge 1.0.7 后支持 PNG 图片填充，共有 [29 个 MCP 工具与示例](https://figcn.rainforest.org.cn/mcp.html)。支持大型设计稿分页读取、导出 PNG / SVG 到本机，以及预览删除图层和变量的影响范围。
 
 | 系统 | 最新版 | 运行环境 |
 | --- | --- | --- |

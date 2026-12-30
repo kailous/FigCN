@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FigCN MCP 能力指南 · 28 个 Figma 工具与可复制指令</title>
-<meta name="description" content="FigCN 4.2.3 与 Bridge 1.0.6 提供 28 个本地 MCP 工具。查看 Figma 多文件选择、分页读取、PNG 和 SVG 导出、变量编辑、删除预览及只读保护示例。">
-<meta property="og:description" content="FigCN 4.2.3 与 Bridge 1.0.6 提供 28 个本地 MCP 工具。查看 Figma 多文件选择、分页读取、PNG 和 SVG 导出、变量编辑、删除预览及只读保护示例。">
+<title>FigCN MCP 能力指南 · 29 个 Figma 工具与可复制指令</title>
+<meta name="description" content="FigCN 4.2.3 与 Bridge 1.0.7 提供 29 个本地 MCP 工具。查看 Figma 多文件选择、分页读取、PNG 和 SVG 导出、变量编辑、删除预览及只读保护示例。">
+<meta property="og:description" content="FigCN 4.2.3 与 Bridge 1.0.7 提供 29 个本地 MCP 工具。查看 Figma 多文件选择、分页读取、PNG 和 SVG 导出、变量编辑、删除预览及只读保护示例。">
 <link rel="canonical" href="https://figcn.rainforest.org.cn/mcp.html">
 <meta property="og:title" content="FigCN MCP · 用 AI 读写 Figma 画布">
 <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png">
@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="./mcp.css">
 <script defer src="./mcp.js"></script>
 <script defer src="./guide-track.js"></script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "FigCN MCP 能力指南 · 28 个 Figma 工具与可复制指令", "description": "FigCN 4.2.3 与 Bridge 1.0.6 提供 28 个本地 MCP 工具。查看 Figma 多文件选择、分页读取、PNG 和 SVG 导出、变量编辑、删除预览及只读保护示例。", "url": "https://figcn.rainforest.org.cn/mcp.html", "dateModified": "2026-12-30", "inLanguage": "zh-CN", "about": {"@id": "https://figcn.rainforest.org.cn/#software"}, "author": {"@type": "Organization", "name": "FigCN", "url": "https://figcn.rainforest.org.cn/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "FigCN MCP 能力指南 · 29 个 Figma 工具与可复制指令", "description": "FigCN 4.2.3 与 Bridge 1.0.7 提供 29 个本地 MCP 工具。查看 Figma 多文件选择、分页读取、PNG 和 SVG 导出、变量编辑、删除预览及只读保护示例。", "url": "https://figcn.rainforest.org.cn/mcp.html", "dateModified": "2026-12-30", "inLanguage": "zh-CN", "about": {"@id": "https://figcn.rainforest.org.cn/#software"}, "author": {"@type": "Organization", "name": "FigCN", "url": "https://figcn.rainforest.org.cn/"}}</script>
 </head>
 <body>
 <header><div class="container nav">
@@ -25,10 +25,10 @@
 <main class="container">
 <section class="intro" aria-labelledby="headline">
 <div>
-<div class="eyeline"><span>FigCN MCP</span> / Bridge 1.0.6</div>
+<div class="eyeline"><span>FigCN MCP</span> / Bridge 1.0.7</div>
 <h1 id="headline">在 Figma 里，<br>让 AI <em>改到细处。</em></h1>
 <p>从一行字里的几个数字，到整个画板的组件和变量。选好范围，把要求告诉你常用的 AI 助手。</p>
-<div class="actions"><a class="primary" href="#tools">浏览 28 个工具 ↓</a><a href="figma-mcp.html">接入指南 ↗</a></div>
+<div class="actions"><a class="primary" href="#tools">浏览 29 个工具 ↓</a><a href="figma-mcp.html">接入指南 ↗</a></div>
 </div>
 <div class="demo">
 <div class="bar"><span>字符改色演示</span><div role="group" aria-label="切换颜色预览"><button aria-pressed="false" data-color="#B11F22">原稿</button><button aria-pressed="true" data-color="#FB530B">改色后</button></div></div>
@@ -46,7 +46,7 @@
 <div class="heading"><div><h2 id="heading">你想在画布上做什么？</h2><p>展开工具，复制示例到已连接 FigCN 的 AI 客户端。</p></div>
 <input type="search" placeholder="搜索工具、场景或指令" aria-label="搜索工具、场景或指令"></div>
 <div id="filters" role="group" aria-label="工具分类"><button aria-pressed="true">全部</button><button aria-pressed="false">画布</button><button aria-pressed="false">图层</button><button aria-pressed="false">文字</button><button aria-pressed="false">组件</button><button aria-pressed="false">变量</button></div>
-<div class="legend"><span id="count" aria-live="polite">28 个工具</span><span>「可预览」默认先列出改动，确认后再写入。</span></div>
+<div class="legend"><span id="count" aria-live="polite">29 个工具</span><span>「可预览」默认先列出改动，确认后再写入。</span></div>
 <div id="catalog">
 <details data-group="画布"><summary><span>列出已连接文件</span><code>figma_list_files</code><small>只读</small></summary><div class="prompt"><p>列出已打开 Bridge 的设计稿、页面和选区，标明当前活跃文件和只读状态。</p><button class="copy">复制指令</button></div></details>
 <details data-group="画布"><summary><span>切换活跃文件</span><code>figma_switch_file</code><small>切换</small></summary><div class="prompt"><p>切换到文件名包含 R2 的设计稿，告诉我当前页面。若匹配多个，先列出候选让我确认。</p><button class="copy">复制指令</button></div></details>
@@ -76,6 +76,7 @@
 <details data-group="图层"><summary><span>删除图层</span><code>figma_delete_nodes</code><small>可预览</small></summary><div class="prompt"><p>仅预览删除当前选中图层的影响范围，列出包含子孙在内的图层总数，不执行删除。</p><button class="copy">复制指令</button></div></details>
 <details data-group="变量"><summary><span>删除本地变量</span><code>figma_delete_variable</code><small>可预览</small></summary><div class="prompt"><p>请先询问我要检查的变量名称，定位后仅预览删除，不修改文件。</p><button class="copy">复制指令</button></div></details>
 <details data-group="变量"><summary><span>删除变量集合</span><code>figma_delete_variable_collection</code><small>可预览</small></summary><div class="prompt"><p>请先询问目标集合，仅预览删除该集合涉及的变量数量，不执行删除。</p><button class="copy">复制指令</button></div></details>
+<details data-group="画布"><summary><span>set_image_fill</span><code>figma_set_image_fill</code><small>新工具</small></summary><div class="prompt"><p>请确认我只选中了一个可填充图层。将我提供的 PNG（最多 4 MiB）编码为 Base64，调用 figma_set_image_fill，用 FIT 模式替换该图层的全部填充，保留位置和尺寸。</p><button class="copy">复制指令</button></div></details>
 </div>
 <p id="empty" hidden>未找到匹配的工具。<button>清空筛选</button></p>
 </section>

@@ -1,4 +1,4 @@
-const BRIDGE_VERSION = '1.0.6';
+const BRIDGE_VERSION = '1.0.7';
 // FigCN Bridge — 官方 Figma Plugin API 轻量桥接执行器
 const FULL_SIZE = { width: 312, height: 404 };
 const MINI_SIZE = { width: 164, height: 32 };
@@ -18,6 +18,7 @@ function dockToTopRight() {
 const WRITE_TOOLS = new Set([
   'figma_select_nodes',
   'figma_batch_rename',
+  'figma_set_image_fill',
   'figma_import_asset',
   'figma_edit_instance',
   'figma_edit_variable',
@@ -745,7 +746,7 @@ async function executeTool(tool, args, readOnly) {
     case 'figma_get_status': {
       return {
         connected: true, bridgeVersion: BRIDGE_VERSION, protocol: 1,
-        capabilities: ['rangeFills', 'textColorPreview', 'designAudit', 'components', 'variables', 'pagePagination'],
+        capabilities: ['rangeFills', 'textColorPreview', 'designAudit', 'components', 'variables', 'pagePagination', 'imageFill'],
         fileName: figma.root.name,
         pageName: figma.currentPage.name,
         pageId: figma.currentPage.id,
@@ -801,6 +802,25 @@ async function executeTool(tool, args, readOnly) {
       return batchRename(args);
     case 'figma_get_components':
       return getComponents(args);
+    case 'figma_set_image_fill': {
+      const node = await getTarget(args.nodeId);
+      if (!('fills' in node)) throw new Error('该节点不支持填充');
+      const mode = args.scaleMode === undefined ? 'FIT' : args.scaleMode;
+      if (mode !== 'FIT' && mode !== 'FILL') throw new Error('scaleMode 仅支持 FIT 或 FILL');
+      const data = requiredString(args.imageBase64, 'imageBase64').replace(/^data:image\/png;base64,/i, '');
+      const padding = data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0;
+      if (data.length * 3 / 4 - padding > 4 * 1024 * 1024) throw new Error('PNG 超过 4 MiB');
+      if (!data || data.length % 4 || /[^A-Za-z0-9+/]/.test(data.slice(0, data.length - padding))) {
+        throw new Error('无效的 PNG Base64');
+      }
+      const bytes = figma.base64Decode(data);
+      if (![137,80,78,71,13,10,26,10].every((value, i) => bytes[i] === value)) {
+        throw new Error('需要 PNG 图片');
+      }
+      const image = figma.createImage(bytes);
+      node.fills = [{ type: 'IMAGE', imageHash: image.hash, scaleMode: mode }];
+      return { nodeId: node.id, imageHash: image.hash, scaleMode: mode };
+    }
     case 'figma_import_asset': {
       const key = requiredString(args.key, 'key');
       try {

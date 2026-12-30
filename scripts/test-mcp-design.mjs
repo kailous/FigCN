@@ -59,9 +59,28 @@ const bridge = bundle ? bundle + '/Contents/Resources/plugin-bridge/code.js' : n
 vm.runInContext(readFileSync(bridge, 'utf8'), ctx);
 const transport = bundle && await (await import('./mcp-local-transport.mjs')).startTransport(bundle + '/Contents/MacOS/figcn-core', figma);
 const call = transport ? transport.call : (name, args = {}, ro = false) => ctx.executeTool('figma_' + name, args, ro);
-for (const name of ['select_nodes','batch_rename','import_asset','edit_instance','edit_variable','bind_variable','set_variable_mode']) {
+for (const name of ['set_image_fill','select_nodes','batch_rename','import_asset','edit_instance','edit_variable','bind_variable','set_variable_mode']) {
   await assert.rejects(call(name, { dryRun: false }, true), /只读/);
 }
+const pngData = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+figma.base64Decode = data => new Uint8Array(Buffer.from(data, 'base64'));
+figma.createImage = bytes => {
+  assert.equal(Buffer.from(bytes).toString('base64'), pngData);
+  return { hash: 'fixture' };
+};
+const imageArgs = { nodeId: 'f', imageBase64: pngData };
+await assert.rejects(call('set_image_fill', { ...imageArgs, nodeId: 'c' }), /不支持填充/);
+await assert.rejects(call('set_image_fill', { ...imageArgs, scaleMode: 'INVALID' }), /scaleMode/);
+for (const imageBase64 of ['????', 'AAAA', 'A'.repeat(5600000)]) {
+  await assert.rejects(call('set_image_fill', { ...imageArgs, imageBase64 }), /PNG/);
+}
+assert.equal(frame.fills[0], solid);
+assert.equal((await call('set_image_fill', imageArgs)).scaleMode, 'FIT');
+await call('set_image_fill', { ...imageArgs, imageBase64: 'data:image/png;base64,' + pngData, scaleMode: 'FILL' });
+assert.equal(frame.fills[0].type, 'IMAGE');
+assert.equal(frame.fills[0].imageHash, 'fixture');
+assert.equal(frame.fills[0].scaleMode, 'FILL');
+frame.fills = [solid];
 assert.equal((await call('find_nodes', { text: '元', color: '#ff0000' }, true)).total, 1);
 assert.equal((await call('audit_styles')).items[0].count, 2);
 assert.equal((await call('get_text_runs', { nodeId: 't' })).items[0].fontSize, 12);
@@ -150,7 +169,7 @@ await assert.rejects(call('get_page_structure',{limit:201}));
 await assert.rejects(call('get_page_structure',{nodeId:'t'}));
 await assert.rejects(call('get_page_structure',{depth:-1}));
 frame.children = [text];
-const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
+const png = Buffer.from(pngData,'base64');
 const svg = Buffer.from('<svg><text>中文</text></svg>');
 frame.exportAsync = async ({format}) => format==='SVG' ? svg : png;
 assert.equal((await call('export_image',{nodeId:'f',format:'SVG'})).svg,svg.toString());

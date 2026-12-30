@@ -506,7 +506,7 @@
         </svg>
       </div>
       <div class="hero-title-group">
-        <div class="hero-title">FigCN Bridge 1.0.6</div>
+        <div class="hero-title">FigCN Bridge 1.0.7</div>
         <div id="heroSub" class="hero-sub">正在连接本地 FigCN 助手…</div>
         <button id="activeFile" class="active-file" type="button" hidden aria-live="polite">设为活跃文件</button>
       </div>
@@ -571,7 +571,7 @@
 
   <script>
     // 纯本地回环通道（零云端中转，不触碰 figma.com 域名）
-    const UI_VERSION = '1.0.6';
+    const UI_VERSION = '1.0.7';
     let bridgeVersion = '';
     const ENDPOINTS = [
       'http://localhost:18456/bridge',
@@ -587,6 +587,7 @@
       figma_select_nodes: '选中并定位图层',
       figma_batch_rename: '预览或批量重命名',
       figma_get_components: '查找组件与实例',
+      figma_set_image_fill: '设置图片填充',
       figma_import_asset: '导入库资源',
       figma_edit_instance: '编辑组件实例',
       figma_get_library_variables: '查询团队变量库',

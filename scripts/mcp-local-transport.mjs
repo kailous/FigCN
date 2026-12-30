@@ -122,7 +122,10 @@ export async function startTransport(core, figma) {
   })().catch(e => { if (!controller.signal.aborted) throw e; });
   const primary = await call('get_status');
   assert.ok(primary.capabilities.includes('components'));
-  assert.equal(tools.length,28);
+  assert.equal(tools.length,29);
+  for (const name of ['figma_set_image_fill','figma_list_files','figma_switch_file']) {
+    assert.ok(tools.some(tool => tool.name === name), name);
+  }
   assert.ok(tools.find(t=>t.name==='figma_export_image').inputSchema.properties.output.enum.includes('file'));
   assert.ok(primary.bridgeId && tools.filter(t=>t.name!=="figma_list_files").every(t => t.inputSchema.properties.bridgeId.type === 'string'));
   // Same file name, different page. Calls must stay pinned to the selected connection.
