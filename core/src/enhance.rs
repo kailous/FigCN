@@ -157,18 +157,45 @@ impl EnhanceEngine {
         Bytes::from_static(b"{}")
     }
 
-    pub fn write_user_state(&self, data: &[u8]) -> Result<()> {
+    // Old editors submit full objects. New editors send changed fields and
+    // their last acknowledged values so unrelated edits can be merged.
+    pub fn write_user_state(&self, data: &[u8], patch: bool) -> Result<bool> {
+        static WRITER: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _guard = WRITER.lock().unwrap_or_else(|err| err.into_inner());
         if data.len() > 256 * 1024 {
             bail!("状态数据过大");
         }
         let parsed: serde_json::Value =
             serde_json::from_slice(data).context("状态数据不是合法 JSON")?;
-        let pretty = serde_json::to_vec_pretty(&parsed)?;
+        let mut state: serde_json::Value = match fs::read(&self.state_path) {
+            Ok(raw) => serde_json::from_slice(&raw)?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => serde_json::json!({}),
+            Err(e) => return Err(e.into()),
+        };
+        let values = if patch { &parsed["changes"] } else { &parsed };
+        let values = values.as_object().context("状态必须为对象")?;
+        let current = state.as_object_mut().context("本地状态无效")?;
+        for (key, value) in values {
+            if patch {
+                let expected = parsed["expected"].get(key).context("缺少原始值")?;
+                let old = current.get(key).unwrap_or(&serde_json::Value::Null);
+                if old != expected && old != value {
+                    return Ok(false);
+                }
+            }
+            current.insert(key.clone(), value.clone());
+        }
+        let pretty = serde_json::to_vec_pretty(&state)?;
+        if pretty.len() > 256 * 1024 {
+            bail!("状态数据过大");
+        }
         if let Some(parent) = self.state_path.parent() {
             fs::create_dir_all(parent)?;
         }
-        fs::write(&self.state_path, pretty)?;
-        Ok(())
+        let tmp = self.state_path.with_extension(format!("{}.tmp", std::process::id()));
+        fs::write(&tmp, pretty)?;
+        fs::rename(tmp, &self.state_path)?;
+        Ok(true)
     }
 
     /// 代理层纯 HTTP 改写：将 Figma 插件/社区搜索接口中的中文关键词转换为英文关键词（零 JS 注入）
@@ -517,4 +544,22 @@ fn resource_notifications_ignore_metadata_and_separate_fonts() {
     assert_eq!(changed_rules(old.clone(), &next), ["字体词典"]);
     next["css_patches"] = json!(["a"]);
     assert_eq!(changed_rules(old, &next), ["字体词典", "增强规则"]);
+}
+
+#[tokio::test]
+async fn independent_editor_preferences_merge_and_conflicts_are_rejected() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let dir = std::env::temp_dir().join(format!("figcn-editors-{}", std::process::id()));
+    let engine = EnhanceEngine::new(
+        EnhanceFlags::default(), &dir, dir.clone(), Arc::new(UpstreamMode::Direct),
+        crate::proxy::build_tls_connector(),
+    ).unwrap();
+    let save = |bytes| engine.write_user_state(bytes, true).unwrap();
+    assert!(save(br#"{"changes":{"favorite_fonts":["Inter"]},"expected":{"favorite_fonts":null}}"#));
+    assert!(save(br#"{"changes":{"plugin_sidebar_pins":["demo"]},"expected":{"plugin_sidebar_pins":null}}"#));
+    assert!(!save(br#"{"changes":{"favorite_fonts":[]},"expected":{"favorite_fonts":null}}"#));
+    let state: serde_json::Value = serde_json::from_slice(&engine.read_user_state()).unwrap();
+    assert_eq!(state["favorite_fonts"][0], "Inter");
+    assert_eq!(state["plugin_sidebar_pins"][0], "demo");
+    fs::remove_dir_all(dir).unwrap();
 }

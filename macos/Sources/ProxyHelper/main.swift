@@ -1,17 +1,7 @@
 import Darwin
 import Foundation
 
-struct NetworkServiceBackup: Codable {
-    var webOutput: String
-    var secOutput: String
-    var autoURLOutput: String
-    var autoStateOutput: String
-}
-
-struct ProxyBackupFile: Codable {
-    var timestamp: TimeInterval
-    var services: [String: NetworkServiceBackup]
-}
+import ProxyPolicy
 
 @discardableResult
 func runNetworkSetup(_ args: [String]) throws -> String {
@@ -41,24 +31,12 @@ func listNetworkServices() throws -> [String] {
     return output
         .split(separator: "\n")
         .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-        .filter { !$0.isEmpty && !$0.hasPrefix("An asterisk") }
+        .filter { !$0.isEmpty && !$0.hasPrefix("An asterisk") && !$0.hasPrefix("*") }
 }
 
 func isValidHost(_ host: String) -> Bool {
     let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: ".-:"))
     return !host.isEmpty && host.unicodeScalars.allSatisfy { allowed.contains($0) }
-}
-
-func firstMatch(_ text: String, pattern: String) -> String? {
-    guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
-        return nil
-    }
-    let range = NSRange(text.startIndex..., in: text)
-    guard let match = regex.firstMatch(in: text, range: range),
-          let r = Range(match.range(at: 1), in: text) else {
-        return nil
-    }
-    return text[r].trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
 func main() -> Int32 {
@@ -74,6 +52,9 @@ func main() -> Int32 {
 
     do {
         switch args[1] {
+        case "policy-version":
+            print("2")
+            return 0
         case "set":
             guard args.count == 4,
                   isValidHost(args[2]),
@@ -105,40 +86,10 @@ func main() -> Int32 {
             let services = try listNetworkServices()
 
             for svc in services {
-                guard let snap = backup.services[svc] else {
-                    try runNetworkSetup(["-setwebproxystate", svc, "off"])
-                    try runNetworkSetup(["-setsecurewebproxystate", svc, "off"])
-                    try runNetworkSetup(["-setautoproxystate", svc, "off"])
-                    continue
-                }
-
-                let webOn = snap.webOutput.range(of: #"Enabled:\s+Yes"#, options: [.regularExpression, .caseInsensitive]) != nil
-                let wHost = firstMatch(snap.webOutput, pattern: #"Server:\s+(.+)"#)
-                let wPort = firstMatch(snap.webOutput, pattern: #"Port:\s+(\d+)"#)
-                if webOn, let wHost, let wPort, !wHost.isEmpty {
-                    try runNetworkSetup(["-setwebproxy", svc, wHost, wPort])
-                    try runNetworkSetup(["-setwebproxystate", svc, "on"])
-                } else {
-                    try runNetworkSetup(["-setwebproxystate", svc, "off"])
-                }
-
-                let secOn = snap.secOutput.range(of: #"Enabled:\s+Yes"#, options: [.regularExpression, .caseInsensitive]) != nil
-                let sHost = firstMatch(snap.secOutput, pattern: #"Server:\s+(.+)"#)
-                let sPort = firstMatch(snap.secOutput, pattern: #"Port:\s+(\d+)"#)
-                if secOn, let sHost, let sPort, !sHost.isEmpty {
-                    try runNetworkSetup(["-setsecurewebproxy", svc, sHost, sPort])
-                    try runNetworkSetup(["-setsecurewebproxystate", svc, "on"])
-                } else {
-                    try runNetworkSetup(["-setsecurewebproxystate", svc, "off"])
-                }
-
-                let autoOn = snap.autoStateOutput.range(of: #"Yes"#, options: [.caseInsensitive]) != nil
-                let autoURL = firstMatch(snap.autoURLOutput, pattern: #"URL:\s+(.+)"#)
-                if autoOn, let autoURL, !autoURL.isEmpty, autoURL != "(null)" {
-                    try runNetworkSetup(["-setautoproxyurl", svc, autoURL])
-                    try runNetworkSetup(["-setautoproxystate", svc, "on"])
-                } else {
-                    try runNetworkSetup(["-setautoproxystate", svc, "off"])
+                guard let snap = backup.services[svc] else { continue }
+                let current = try NetworkServiceBackup { try runNetworkSetup([$0, svc]) }
+                for command in snap.restoreCommands(service: svc, current: current, owned: backup.owned) {
+                    try runNetworkSetup(command)
                 }
             }
             return 0

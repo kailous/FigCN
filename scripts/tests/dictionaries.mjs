@@ -77,3 +77,11 @@ files['injection.json']='{}';
 manifest.dictionaries['injection.json'].sha256=sha('{}');
 await assert.rejects(loadRelease(upgraded,read),/Invalid injection/);
 console.log('PASS injection manifest migration, checksum, schema');
+
+const plugins = {'123456789012345': {name:'Broken',zh:'缺字段',creator:'Author',tagline:'A',shortZh:'描述',revision:1}};
+const malformed = JSON.stringify({schema:1,version:sha(JSON.stringify(plugins)),plugins});
+const matching = structuredClone(upgraded);
+matching.plugins = malformed;
+matching.manifest.dictionaries['plugins.json'].sha256 = sha(malformed);
+assert.throws(()=>verify(matching),/Invalid plugin record/);
+console.log('PASS invalid plugin fields rejected even with a matching checksum');

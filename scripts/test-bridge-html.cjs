@@ -19,7 +19,7 @@ const assert=require('assert/strict');
  assert.equal(result.layers[1].fills[0].color.r,250/255);
  assert.equal(result.layers.find(l=>l.name==='span').x,132);
  assert.equal(result.overflow,false);
- assert.equal(result.heading,'FigCN Bridge 1.1.0');
+ assert.equal(result.heading,'FigCN Bridge 1.1.1');
  await p.addScriptTag({path:'scripts/capture-figcn-section.js'});
  const sample = await p.evaluate(()=>{
    const demo = document.createElement('div');

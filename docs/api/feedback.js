@@ -102,7 +102,10 @@ export default async function handler(req, res) {
     return res.status(503).json({ error: "论坛尚未配置数据库连接，请稍后再试" });
   }
 
-  const sql = neon(dbUrl);
+  return handleFeedback(req, res, neon(dbUrl));
+}
+
+export async function handleFeedback(req, res, sql) {
 
   try {
     await ensureTables(sql);
@@ -307,18 +310,22 @@ export default async function handler(req, res) {
 
           const [dupR] = await sql`
             SELECT id FROM figcn_replies
-            WHERE ip_hash = ${ipHash} AND content = ${content} AND created_at > NOW() - INTERVAL '10 minutes'
+            WHERE post_id = ${postId} AND ip_hash = ${ipHash} AND content = ${content} AND created_at > NOW() - INTERVAL '10 minutes'
             LIMIT 1
           `;
           if (dupR) return res.status(409).json({ error: "请勿重复提交相同内容" });
         }
 
         const [reply] = await sql`
+          WITH touched AS (
+            UPDATE figcn_feedback SET last_reply_at = NOW() WHERE id = ${postId}
+            RETURNING id
+          )
           INSERT INTO figcn_replies (post_id, nickname, reply_to, content, is_admin, ip_hash)
-          VALUES (${postId}, ${nickname}, ${replyTo}, ${content}, ${isAdmin}, ${ipHash})
+          SELECT id, ${nickname}, ${replyTo}, ${content}, ${isAdmin}, ${ipHash} FROM touched
           RETURNING id, post_id, nickname, reply_to, content, is_admin, created_at
         `;
-        await sql`UPDATE figcn_feedback SET last_reply_at = NOW() WHERE id = ${postId}`;
+        if (!reply) return res.status(404).json({ error: "帖子不存在或已被删除" });
         return res.status(201).json({ ok: true, reply });
       }
 

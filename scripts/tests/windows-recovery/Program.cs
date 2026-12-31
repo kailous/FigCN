@@ -22,6 +22,9 @@ Check(ProxyRecovery.OwnsEndpoint("127.0.0.1:2333", "localhost", 2333));
 Check(!ProxyRecovery.OwnsEndpoint("127.0.0.1:7890", "127.0.0.1", 2333));
 Check(!ProxyRecovery.OwnsEndpoint("http=127.0.0.1:2333;https=127.0.0.1:7890", "127.0.0.1", 2333));
 Check(!ProxyRecovery.OwnsEndpoint("", "localhost", 2333));
+Check(!ProxyRecovery.NeedsBackup(true, true, ProxyRecovery.OwnsEndpoint("127.0.0.1:8080", "localhost", 8080)));
+Check(ProxyRecovery.NeedsBackup(true, true, ProxyRecovery.OwnsEndpoint("127.0.0.1:9001", "localhost", 8080)));
+Check(ProxyRecovery.NeedsBackup(false, false, false));
 using var first = new TcpListener(IPAddress.Loopback,0);
 using var second = new TcpListener(IPAddress.Loopback,0);
 first.Start();
@@ -48,3 +51,27 @@ Check(!ProxyRecovery.IsConnectFailure("隧道透传失败 (os error 10054)"));
 Check(ProxyRecovery.Sanitize("https://www.figma.com/file/id?fuid=secret -> https://cdn.figma.com/a") ==
     "https://www.figma.com/… -> https://cdn.figma.com/…");
 Console.WriteLine("Stale default proxy, port switch, failure limiting and URL redaction passed");
+
+var working = Directory.CreateTempSubdirectory("figcn-update-test");
+try
+{
+    var file = Path.Combine(working.FullName, "download.zip");
+    using var stalled = new TcpListener(IPAddress.Loopback, 0);
+    stalled.Start();
+    using var client = new HttpClient(new HttpClientHandler { UseProxy = false })
+        { Timeout = TimeSpan.FromSeconds(1) };
+    var download = UpdateInstaller.DownloadAsync(client, Endpoint(stalled).ToString(), file);
+    using var connection = await stalled.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(3));
+    await connection.GetStream().WriteAsync("HTTP/1.1 200 OK\r\nContent-Length: 200\r\n\r\nX"u8.ToArray());
+    try { await download.WaitAsync(TimeSpan.FromSeconds(4)); Check(false); }
+    catch (OperationCanceledException) { Check(File.Exists(file)); }
+    File.WriteAllText(Path.Combine(working.FullName, "FigCN.exe"), "fixture");
+    try { UpdateInstaller.ValidatePackage(working.FullName); Check(false); }
+    catch (InvalidDataException) { }
+    Directory.CreateDirectory(Path.Combine(working.FullName, "plugin-bridge"));
+    foreach (var name in new[]{"figcn-core.exe","plugin-bridge/code.js","plugin-bridge/ui.html","plugin-bridge/manifest.json"})
+        File.WriteAllText(Path.Combine(working.FullName, name), "fixture");
+    UpdateInstaller.ValidatePackage(working.FullName);
+    Console.WriteLine("Stalled response body and missing update components passed");
+}
+finally { working.Delete(recursive: true); }

@@ -9,7 +9,7 @@ use std::{
     path::Path,
 };
 
-const BUILTIN: &str = "1.0.0";
+const BUILTIN: &str = "1.0.1";
 const LIMIT: u64 = 131072;
 
 #[derive(Deserialize)]
@@ -111,9 +111,6 @@ fn manage_with_builtin(
                 .and_then(|t| t.elapsed().ok())
                 .is_some_and(|t| t.as_secs() < 86400);
             fetch = action == "manual" || (!recent && !pinned);
-            if fetch && fs::create_dir_all(dir).is_ok() {
-                let _ = save(&stamp, b"");
-            }
         }
         "install" => {
             let (p, bytes) = read(file.ok_or_else(|| anyhow::anyhow!("缺少提示词"))?)?;
@@ -130,6 +127,7 @@ fn manage_with_builtin(
                 fs::remove_file(pin)?;
             }
             pinned = false;
+            save(&stamp, b"")?;
         }
         "rollback" => {
             ensure!(active.is_some() && !pinned, "没有可回退的版本");
@@ -179,7 +177,7 @@ mod tests {
         fs::write(&file, RELEASE)?;
         let run = |action| manage_with_builtin(&dir, action, Some(&file), "0.9.0");
         assert_eq!(run("auto")?["fetch"], true);
-        assert_eq!(run("auto")?["fetch"], false);
+        assert_eq!(run("auto")?["fetch"], true);
         assert_eq!(run("manual")?["fetch"], true);
         let new = run("install")?;
         assert!(new["template"].is_string());

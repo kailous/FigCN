@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../../windows/Services/ProxyRecovery.cs" Link="ProxyRecovery.cs"/>
+    <Compile Include="../../../windows/Services/UpdateInstaller.cs" Link="UpdateInstaller.cs"/>
   </ItemGroup>
 </Project>

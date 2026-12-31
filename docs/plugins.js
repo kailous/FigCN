@@ -8,11 +8,11 @@ function el(type,text) {
   return node;
 }
 const refresh=document.querySelector('#refresh'), notice=document.querySelector('#notice');
-function render(){
+function render(source=catalog){
   const query=filter.value.trim().toLowerCase();
   const table=el('table',''),head=table.createTHead().insertRow(),body=table.createTBody();
   for(const title of ['插件名称','中文简介','搜索关键词']) head.append(el('th',title));
-  const entries=Object.entries(catalog);
+  const entries=Object.entries(source);
   for(const [id,p] of entries){
     if (![p.name,p.zh,p.creator,p.shortZh,...p.keywords].some(v=>v.toLowerCase().includes(query))) continue;
     const row=body.insertRow(), title=el('a',p.zh+' ↗');
@@ -34,26 +34,35 @@ function empty(text){
   p.className='empty';
   list.replaceChildren(p);
 }
-filter.addEventListener('input',render);
+filter.addEventListener('input',()=>render());
 refresh.addEventListener('click',load);
 async function load(){
   if(refresh.disabled)return;
   refresh.disabled=true;
+  const controller=new AbortController();
+  const deadline=setTimeout(()=>controller.abort(),12000);
   try {
-    const r=await fetch('/api/plugins',{cache:'no-store'});
+    const r=await fetch('/api/plugins',{cache:'no-store',signal:controller.signal});
     if(!r.ok) throw Error();
     const next=Number(r.headers.get('X-FigCN-Revision'));
+    if(!Number.isSafeInteger(next)||next<0) throw Error();
     const stale=r.headers.get('X-FigCN-Stale')==='1'||next<revision;
     if(!loaded||next>revision||(!next&&!revision)){
-      catalog=(await r.json()).plugins;
+      const candidate=(await r.json()).plugins;
+      if(!candidate || typeof candidate!=='object' || Array.isArray(candidate)) throw Error();
+      for(const item of Object.values(candidate)){
+        if(!Array.isArray(item?.keywords) || !item.keywords.length ||
+          ![item.name,item.zh,item.creator,item.shortZh,...item.keywords].every(v=>typeof v==='string' && v.trim())) throw Error();
+      }
+      render(candidate);
+      catalog=candidate;
       revision=next;
       loaded=true;
-      render();
     }
     notice.textContent=stale?'暂时无法确认最新版本，当前显示上次可用的清单。':
       revision?'已载入词典第 '+revision+' 版':'';
 
-  }catch{notice.textContent='读取失败，请刷新重试。';if(!Object.keys(catalog).length)empty('插件清单暂不可用')}finally{refresh.disabled=false}
+  }catch{notice.textContent='读取失败，请刷新重试。';if(!Object.keys(catalog).length)empty('插件清单暂不可用')}finally{clearTimeout(deadline);refresh.disabled=false}
 }
 form.addEventListener('submit',async e=>{
   e.preventDefault();

@@ -665,9 +665,12 @@ async fn handle_enhance_virtual_route(
                 .body(full_body(Bytes::from(bytes)))
                 .unwrap()
         }
-        (&Method::POST, "/__figcn__/state.json") => match req.into_body().collect().await {
-            Ok(collected) => match state.enhance.write_user_state(&collected.to_bytes()) {
-                Ok(()) => Response::builder()
+        (&Method::POST, "/__figcn__/state.json" | "/__figcn__/state-patch.json") => match req.into_body().collect().await {
+            Ok(collected) => match state.enhance.write_user_state(
+                &collected.to_bytes(), clean_path == "/__figcn__/state-patch.json"
+            ) {
+                Ok(false) => text_response(StatusCode::CONFLICT, "请重新加载最新偏好"),
+                Ok(true) => Response::builder()
                     .status(StatusCode::OK)
                     .header("Content-Type", "application/json; charset=utf-8")
                     .body(full_body(Bytes::from_static(b"{\"ok\":true}")))

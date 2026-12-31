@@ -29,3 +29,5 @@ marketing/
 
 scripts/windows-preview/bin/
 scripts/windows-preview/obj/
+
+scripts/tests/node_modules/

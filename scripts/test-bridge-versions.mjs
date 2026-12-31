@@ -16,7 +16,7 @@ class EventSource {
   addEventListener(name, fn) { events[name] = fn; }
 }
 let activation;
-const env = {window,document,EventSource,AbortSignal,fetch:async(url,options)=>{
+const env = {window,document,EventSource,AbortSignal,AbortController,setTimeout,clearTimeout,fetch:async(url,options)=>{
   if(url.endsWith('/activate')) activation=JSON.parse(options.body);
   return {ok:true};
 },parent:{postMessage(m){message=m.pluginMessage;}}};
@@ -58,3 +58,14 @@ const largeCommand = JSON.stringify({tool:'figma_set_image_fill',callId:'upload'
 events['command-part']({data:JSON.stringify({id:'upload',value:largeCommand.slice(0,20)})});
 events.command({data:JSON.stringify({chunkId:'upload',tail:largeCommand.slice(20)})});
 assert.equal(message.args.imageBase64,'ABCD');
+
+for (const [reply, label] of [
+  [async()=>({ok:true}), '有未完成项'],
+  [async()=>({ok:false}), '回传失败'],
+  [async()=>{throw Error('offline')}, '回传失败']
+]) {
+  env.fetch = reply;
+  window.onmessage({data:{pluginMessage:{type:'mcp-result',ok:true,callId:'partial',tool:'figma_batch_set_text',data:{failedCount:1}}}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(elements.get('activityBox').innerHTML.split('act-meta')[1].includes(label));
+}

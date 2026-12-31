@@ -926,21 +926,39 @@ document.querySelectorAll(".cmd-copy-btn").forEach((btn) => {
     }
   }
 
+  let failures = 0;
   async function checkStatus() {
     try {
       const res = await fetch(`/api/release-status?version=${encodeURIComponent(targetVersion)}`, {
-        cache: "no-store",
+        cache: "no-store", signal: AbortSignal.timeout(22000),
       });
-      if (!res.ok) return;
+      if (!res.ok) throw Error();
       const data = await res.json();
+      if (data.version !== targetVersion) throw Error();
       if (data.ready) {
         renderReadyState(data);
-      } else {
+        return;
+      }
+      if (data.building === true && !data.failed) {
+        failures = 0;
         renderBuildingState(data);
         pollTimer = setTimeout(checkStatus, 12000);
+        return;
+      }
+      if (data.failed) {
+        renderBuildingState({ ...data, stage: "构建失败，请查看发布页或使用上一稳定版。" });
+      } else {
+        card.hidden = true;
       }
     } catch {
-      // 网络波动时静默忽略，不阻断正常下载
+      card.hidden = true;
+    }
+    // Unknown status must not leave the direct links disabled.
+    isReady = true;
+    macBtn.classList.remove("is-building");
+    winBtn?.classList.remove("is-building");
+    if (++failures <= 5) {
+      pollTimer = setTimeout(checkStatus, Math.min(60000, 12000 * 2 ** (failures - 1)));
     }
   }
 

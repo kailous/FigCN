@@ -18,6 +18,9 @@ internal sealed class ProxyRecovery
         return new HttpClient(new HttpClientHandler { Proxy = route, UseProxy = true }) { Timeout = timeout };
     }
 
+    internal static bool NeedsBackup(bool existing, bool reclaim, bool ownsPrevious) =>
+        !existing || (reclaim && !ownsPrevious);
+
     internal static bool OwnsEndpoint(string server, string host, int port)
     {
         var target = host.Trim().ToLowerInvariant() switch

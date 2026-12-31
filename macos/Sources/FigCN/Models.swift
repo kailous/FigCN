@@ -182,6 +182,7 @@ struct McpHealthBridgeInfo: Codable {
 }
 
 struct McpHealthResponse: Codable {
+    let server: String
     let ok: Bool
     let versionStatus: String?
     let bridgeConnected: Bool
@@ -239,7 +240,7 @@ struct SystemProxySnapshot {
     func isPointingTo(host: String, port: Int) -> Bool {
         let hitHTTP = httpEnabled && httpPort == port && LoopbackHelper.isSameHost(httpHost, host)
         let hitHTTPS = httpsEnabled && httpsPort == port && LoopbackHelper.isSameHost(httpsHost, host)
-        return hitHTTP || hitHTTPS
+        return hitHTTP && hitHTTPS && !pacEnabled
     }
 }
 

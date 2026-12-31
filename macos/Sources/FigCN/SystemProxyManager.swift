@@ -1,17 +1,7 @@
 import Foundation
 import SystemConfiguration
 
-struct NetworkServiceBackup: Codable {
-    var webOutput: String
-    var secOutput: String
-    var autoURLOutput: String
-    var autoStateOutput: String
-}
-
-struct ProxyBackupFile: Codable {
-    var timestamp: TimeInterval
-    var services: [String: NetworkServiceBackup]
-}
+import ProxyPolicy
 
 final class SystemProxyWatcher {
     private var store: SCDynamicStore?
@@ -101,7 +91,8 @@ enum SystemProxyManager {
               let perms = attrs[.posixPermissions] as? NSNumber else {
             return false
         }
-        return uid.intValue == 0 && (perms.intValue & 0o4000) != 0
+        return uid.intValue == 0 && (perms.intValue & 0o4000) != 0 &&
+            (try? runCommand(installedHelperPath, ["policy-version"]))?.trimmingCharacters(in: .whitespacesAndNewlines) == "2"
     }
 
     private static func ensureHelperInstalled() -> Bool {
@@ -152,27 +143,21 @@ enum SystemProxyManager {
         let services = try listNetworkServices()
         var backupMap: [String: NetworkServiceBackup] = [:]
 
+        let previous = hasBackupFile ? try JSONDecoder().decode(ProxyBackupFile.self, from: Data(contentsOf: backupFileURL)) : nil
+        if let previous, previous.owned == nil {
+            throw NSError(domain: "FigCN", code: 3, userInfo: [NSLocalizedDescriptionKey: "请先在设置中恢复旧版系统代理备份"])
+        }
         for svc in services {
-            let web = (try? runCommand("/usr/sbin/networksetup", ["-getwebproxy", svc])) ?? ""
-            let sec = (try? runCommand("/usr/sbin/networksetup", ["-getsecurewebproxy", svc])) ?? ""
-            let autoURL = (try? runCommand("/usr/sbin/networksetup", ["-getautoproxyurl", svc])) ?? ""
-            let autoState = (try? runCommand("/usr/sbin/networksetup", ["-getautoproxystate", svc])) ?? ""
-            backupMap[svc] = NetworkServiceBackup(
-                webOutput: web,
-                secOutput: sec,
-                autoURLOutput: autoURL,
-                autoStateOutput: autoState
-            )
+            let current = try snapshot(svc)
+            if let original = previous?.services[svc], let owned = previous?.owned {
+                backupMap[svc] = current.merging(original: original, owned: owned)
+            } else {
+                backupMap[svc] = current
+            }
         }
-
-        // 仅在不存在未恢复的备份时写入新备份，防止覆盖用户的原始代理配置
-        if !hasBackupFile {
-            let backup = ProxyBackupFile(timestamp: Date().timeIntervalSince1970, services: backupMap)
-            let dir = backupFileURL.deletingLastPathComponent()
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            let data = try JSONEncoder().encode(backup)
-            try data.write(to: backupFileURL)
-        }
+        let backup = ProxyBackupFile(services: backupMap, owned: Endpoint(host: host, port: port))
+        try FileManager.default.createDirectory(at: backupFileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(backup).write(to: backupFileURL, options: .atomic)
 
         if ensureHelperInstalled() {
             _ = try runCommand(installedHelperPath, ["set", host, String(port)])
@@ -199,65 +184,31 @@ enum SystemProxyManager {
         try reclaimQueue.sync { try restoreBackup() }
     }
 
-    private static func restoreBackup() throws {
-        guard hasBackupFile else {
-            throw NSError(domain: "FigCN", code: 1, userInfo: [NSLocalizedDescriptionKey: "没有找到代理备份文件"])
-        }
+    private static func snapshot(_ service: String) throws -> NetworkServiceBackup {
+        try NetworkServiceBackup { try runCommand("/usr/sbin/networksetup", [$0, service]) }
+    }
 
+    // All automatic releases run on reclaimQueue, after any in-flight set.
+    static func releaseIfOwned() throws {
+        guard hasBackupFile else { return }
+        try restoreBackup(automatic: true)
+    }
+
+    private static func restoreBackup(automatic: Bool = false) throws {
+        let backup = try JSONDecoder().decode(ProxyBackupFile.self, from: Data(contentsOf: backupFileURL))
+        if automatic && backup.owned == nil { return }
         if isHelperReady {
             _ = try runCommand(installedHelperPath, ["restore", backupFileURL.path])
-            try? FileManager.default.removeItem(at: backupFileURL)
-            return
+        } else {
+            var commands = [String]()
+            for svc in try listNetworkServices() {
+                guard let original = backup.services[svc] else { continue }
+                let args = original.restoreCommands(service: svc, current: try snapshot(svc), owned: backup.owned)
+                commands += args.map { "/usr/sbin/networksetup " + $0.map(shellQuote).joined(separator: " ") }
+            }
+            if !commands.isEmpty { try runAsAdminBatch(commands) }
         }
-
-        let data = try Data(contentsOf: backupFileURL)
-        let backup = try JSONDecoder().decode(ProxyBackupFile.self, from: data)
-        let services = try listNetworkServices()
-
-        var cmds: [String] = []
-        for svc in services {
-            let q = shellQuote(svc)
-            guard let snap = backup.services[svc] else {
-                cmds.append("networksetup -setwebproxystate \(q) off")
-                cmds.append("networksetup -setsecurewebproxystate \(q) off")
-                cmds.append("networksetup -setautoproxystate \(q) off")
-                continue
-            }
-
-            let webOn = snap.webOutput.range(of: #"Enabled:\s+Yes"#, options: [.regularExpression, .caseInsensitive]) != nil
-            let wHost = firstMatch(snap.webOutput, pattern: #"Server:\s+(.+)"#)
-            let wPort = firstMatch(snap.webOutput, pattern: #"Port:\s+(\d+)"#)
-            if webOn, let wHost, let wPort, !wHost.isEmpty {
-                cmds.append("networksetup -setwebproxy \(q) \(shellQuote(wHost)) \(wPort)")
-                cmds.append("networksetup -setwebproxystate \(q) on")
-            } else {
-                cmds.append("networksetup -setwebproxystate \(q) off")
-            }
-
-            let secOn = snap.secOutput.range(of: #"Enabled:\s+Yes"#, options: [.regularExpression, .caseInsensitive]) != nil
-            let sHost = firstMatch(snap.secOutput, pattern: #"Server:\s+(.+)"#)
-            let sPort = firstMatch(snap.secOutput, pattern: #"Port:\s+(\d+)"#)
-            if secOn, let sHost, let sPort, !sHost.isEmpty {
-                cmds.append("networksetup -setsecurewebproxy \(q) \(shellQuote(sHost)) \(sPort)")
-                cmds.append("networksetup -setsecurewebproxystate \(q) on")
-            } else {
-                cmds.append("networksetup -setsecurewebproxystate \(q) off")
-            }
-
-            let autoOn = snap.autoStateOutput.range(of: #"Yes"#, options: [.caseInsensitive]) != nil
-            let autoURL = firstMatch(snap.autoURLOutput, pattern: #"URL:\s+(.+)"#)
-            if autoOn, let autoURL, !autoURL.isEmpty, autoURL != "(null)" {
-                cmds.append("networksetup -setautoproxyurl \(q) \(shellQuote(autoURL))")
-                cmds.append("networksetup -setautoproxystate \(q) on")
-            } else {
-                cmds.append("networksetup -setautoproxystate \(q) off")
-            }
-        }
-
-        if !cmds.isEmpty {
-            try runAsAdminBatch(cmds)
-        }
-        try? FileManager.default.removeItem(at: backupFileURL)
+        try FileManager.default.removeItem(at: backupFileURL)
     }
 
     private static func listNetworkServices() throws -> [String] {
@@ -265,11 +216,11 @@ enum SystemProxyManager {
         return output
             .split(separator: "\n")
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty && !$0.hasPrefix("An asterisk") }
+            .filter { !$0.isEmpty && !$0.hasPrefix("An asterisk") && !$0.hasPrefix("*") }
     }
 
     private static func runAsAdminBatch(_ cmds: [String]) throws {
-        let joined = cmds.joined(separator: " ; ")
+        let joined = cmds.joined(separator: " && ")
         let escaped = joined
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
@@ -301,17 +252,5 @@ enum SystemProxyManager {
 
     private static func shellQuote(_ s: String) -> String {
         "'\(s.replacingOccurrences(of: "'", with: "'\\''"))'"
-    }
-
-    private static func firstMatch(_ text: String, pattern: String) -> String? {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
-            return nil
-        }
-        let range = NSRange(text.startIndex..., in: text)
-        guard let match = regex.firstMatch(in: text, range: range),
-              let r = Range(match.range(at: 1), in: text) else {
-            return nil
-        }
-        return text[r].trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

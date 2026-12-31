@@ -136,7 +136,7 @@ public partial class MainWindow : Window
     private string? _availableUpdateVersion;
     private string _availableUpdateUrl = "https://figcn.rainforest.org.cn/";
     private string? _availablePackageUrl;
-    private string _currentVersion = "4.2.4";
+    private string _currentVersion = "4.2.5";
     private readonly List<DateTime> _guardAttempts = new();
     private bool _guardPaused;
     private bool _proxyHijacked;
@@ -219,6 +219,11 @@ public partial class MainWindow : Window
         }
         catch { }
 
+        if (_config.McpPort != 18456)
+        {
+            _config = _config with { McpPort = 18456 };
+            AppendLog("[MCP] Bridge 使用固定端口 18456，请同步更新 AI 客户端地址。");
+        }
         HostInput.Text = _config.ListenHost;
         PortInput.Text = _config.Port.ToString();
         GuardCheck.IsChecked = _config.ProxyGuardEnabled;
@@ -317,7 +322,7 @@ public partial class MainWindow : Window
             EnhancePluginSidebar: EnhancePluginSidebarCheck.IsChecked == true,
             IgnoredUpdateVersion: _config.IgnoredUpdateVersion,
             McpEnabled: McpEnabledCheck.IsChecked == true,
-            McpPort: _config.McpPort is >= 1024 and <= 65535 ? _config.McpPort : 18456
+            McpPort: McpPort
         );
         try
         {
@@ -539,6 +544,7 @@ public partial class MainWindow : Window
     {
         var locked = _isRunning || _isBusy || _detectingUpstream;
         var upOn = UpstreamCheck.IsChecked == true;
+        RestoreProxyButton.IsEnabled = !locked;
         GuardCheck.IsEnabled = !locked;
         if (!_isRunning) GuardHint.Text = "系统代理被改写时自动重新接管";
         UpstreamCheck.IsEnabled = !locked;
@@ -847,7 +853,7 @@ public partial class MainWindow : Window
                 _config.EnhanceUi3Toolbar,
                 _config.EnhancePluginSidebar,
                 _config.McpEnabled,
-                _config.McpPort is >= 1024 and <= 65535 ? _config.McpPort : 18456,
+                McpPort,
                 onLog: line => Dispatcher.InvokeAsync(() =>
                 {
                     if (generation == _generation && !_isShuttingDown) HandleCoreLog(line);
@@ -865,7 +871,7 @@ public partial class MainWindow : Window
                         }
                         if (switching && !reclaim && !SystemProxyManager.IsSystemProxyPointingTo(host, port))
                             throw new InvalidOperationException("切换期间其他工具已接管，已保留其代理设置");
-                        SystemProxyManager.SetSystemProxy(host, actualPort, reclaim);
+                        SystemProxyManager.SetSystemProxy(host, actualPort, reclaim, previousPort: port);
                         _isBusy = false;
                         _activeListener = new UriBuilder("http", host is "0.0.0.0" or "localhost" ? "127.0.0.1" : host, actualPort).Uri;
                         if (!switching)
@@ -1081,7 +1087,12 @@ public partial class MainWindow : Window
 
     private void RestoreSystemProxy()
     {
-        if (_isBusy) return;
+        if (_isBusy || _detectingUpstream) return;
+        if (_isRunning)
+        {
+            ShowFeedback(FeedbackTone.Info, "请先停止汉化服务，停止时会自动恢复系统代理");
+            return;
+        }
         _restoreEpoch++;
         if (!SystemProxyManager.HasBackupFile)
         {
@@ -1159,11 +1170,7 @@ public partial class MainWindow : Window
             using (var dlClient = UpdateClient(180))
             {
                 dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("FigCN-Windows");
-                using var resp = await dlClient.GetAsync(_availablePackageUrl, HttpCompletionOption.ResponseHeadersRead);
-                resp.EnsureSuccessStatusCode();
-                await using var stream = await resp.Content.ReadAsStreamAsync();
-                await using var file = File.Create(zipPath);
-                await stream.CopyToAsync(file);
+                await UpdateInstaller.DownloadAsync(dlClient, _availablePackageUrl, zipPath);
             }
 
             InstallUpdateButton.Content = "安装中…";
@@ -1176,32 +1183,8 @@ public partial class MainWindow : Window
                 throw new FileNotFoundException("更新包中未找到 FigCN.exe");
             }
             var sourceDir = Path.GetDirectoryName(exeFile)!;
-            var targetDir = AppContext.BaseDirectory.TrimEnd('\\');
-            var pid = Environment.ProcessId;
-            var scriptPath = Path.Combine(tempDir, "apply-update.cmd");
-            var script = $"""
-                @echo off
-                chcp 65001 >nul
-                :waitloop
-                tasklist /FI "PID eq {pid}" 2>nul | find "{pid}" >nul
-                if %ERRORLEVEL%==0 (
-                    timeout /t 1 /nobreak >nul
-                    goto waitloop
-                )
-                xcopy /E /Y /Q "{sourceDir}\*" "{targetDir}\" >nul
-                start "" "{Path.Combine(targetDir, "FigCN.exe")}"
-                rmdir /S /Q "{tempDir}" >nul 2>&1
-                """;
-            File.WriteAllText(scriptPath, script);
-
+            UpdateInstaller.Launch(sourceDir, tempDir);
             AppendLog("[更新] 下载与校验完成，正在停止代理并替换重启...");
-            ShutdownCleanup();
-
-            Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{scriptPath}\"")
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true
-            });
             ((App)System.Windows.Application.Current).QuitApplication();
         }
         catch (Exception ex)

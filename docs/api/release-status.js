@@ -125,10 +125,16 @@ export default async function handler(req, res) {
   }
 
   const runs = Array.isArray(runsRes.data?.workflow_runs) ? runsRes.data.workflow_runs : [];
-  const matchedRun =
-    runs.find((r) => r.head_branch === tag || String(r.display_title || "").includes(tag)) ||
-    runs.find((r) => r.status === "in_progress" || r.status === "queued") ||
-    null;
+  const matchedRun = runs.find((run) => run.head_branch === tag ||
+    String(run.display_title || "").split(/[^a-zA-Z0-9.-]+/).includes(tag));
+  if (!matchedRun?.id || !["queued", "in_progress", "waiting", "pending"].includes(matchedRun.status)) {
+    res.setHeader("Cache-Control", "no-store");
+    const failed = matchedRun?.status === "completed" && matchedRun.conclusion !== "success";
+    return res.status(200).json({
+      version: rawVer, tag, ready: false, building: false, failed, unknown: !failed,
+      runUrl: matchedRun?.html_url || "https://github.com/" + REPO + "/releases", fallback,
+    });
+  }
 
   let jobs = [];
   let progress = 12;

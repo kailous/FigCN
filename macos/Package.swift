@@ -11,8 +11,11 @@ let package = Package(
         .executable(name: "figcn-proxy-helper", targets: ["figcn-proxy-helper"])
     ],
     targets: [
+        .target(name: "ProxyPolicy"),
+        .testTarget(name: "ProxyPolicyTests", dependencies: ["ProxyPolicy"]),
         .executableTarget(
             name: "FigCN",
+            dependencies: ["ProxyPolicy"],
             path: "Sources/FigCN",
             resources: [.copy("AISetup.md")],
             linkerSettings: [
@@ -25,6 +28,7 @@ let package = Package(
         ),
         .executableTarget(
             name: "figcn-proxy-helper",
+            dependencies: ["ProxyPolicy"],
             path: "Sources/ProxyHelper"
         )
     ]

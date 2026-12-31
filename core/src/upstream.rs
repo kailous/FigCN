@@ -169,13 +169,8 @@ impl UpstreamMode {
                 req.push_str("\r\n");
                 stream.write_all(req.as_bytes()).await?;
 
-                let mut buf = [0u8; 4096];
-                let n = stream.read(&mut buf).await?;
-                let resp = String::from_utf8_lossy(&buf[..n]);
-                let first_line = resp.lines().next().unwrap_or("");
-                if !first_line.starts_with("HTTP/1.") || first_line.split_whitespace().nth(1) != Some("200") {
-                    bail!("HTTP 上游 CONNECT 握手失败: {}", first_line);
-                }
+                tokio::time::timeout(Duration::from_secs(12), read_connect_header(&mut stream))
+                    .await.context("HTTP 上游 CONNECT 响应超时")??;
                 Ok(stream)
             }
             UpstreamMode::Socks5 {
@@ -291,4 +286,54 @@ fn base64_encode(input: &[u8]) -> String {
         out.push(if chunk.len() > 2 { TABLE[(n & 63) as usize] as char } else { '=' });
     }
     out
+}
+
+// Peek before consuming the header so coalesced tunnel bytes stay on the socket.
+async fn read_connect_header(stream: &mut TcpStream) -> Result<()> {
+    let mut header = Vec::new();
+    let mut buf = [0u8; 4096];
+    while header.len() < 32768 {
+        let n = stream.peek(&mut buf).await?;
+        if n == 0 {
+            bail!("HTTP 上游 CONNECT 响应不完整");
+        }
+        let old = header.len();
+        header.extend_from_slice(&buf[..n.min(32768 - old)]);
+        let start = old.saturating_sub(3);
+        let end = header[start..].windows(4).position(|w| w == b"\r\n\r\n")
+            .map(|i| start + i + 4);
+        let consume = end.unwrap_or(header.len()) - old;
+        stream.read_exact(&mut buf[..consume]).await?;
+        if end.is_some() {
+            let resp = String::from_utf8_lossy(&header);
+            let first = resp.lines().next().unwrap_or("");
+            if !first.starts_with("HTTP/1.") || first.split_whitespace().nth(1) != Some("200") {
+                bail!("HTTP 上游 CONNECT 握手失败: {}", first);
+            }
+            return Ok(());
+        }
+    }
+    bail!("HTTP 上游 CONNECT 响应头过大")
+}
+
+#[tokio::test]
+async fn split_connect_response_preserves_tunnel() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut client = TcpStream::connect(listener.local_addr().unwrap()).await.unwrap();
+    let (mut server, _) = listener.accept().await.unwrap();
+    let send = async {
+        for part in [b"HTTP/1.".as_slice(), b"1 200 OK\r\n", b"X-Proxy: ok\r\n\r", b"\nTLS"] {
+            server.write_all(part).await.unwrap();
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        server.shutdown().await.unwrap();
+    };
+    let read = async {
+        read_connect_header(&mut client).await.unwrap();
+        let mut data = Vec::new();
+        client.read_to_end(&mut data).await.unwrap();
+        assert_eq!(data, b"TLS");
+        assert!(read_connect_header(&mut client).await.is_err());
+    };
+    tokio::join!(send, read);
 }

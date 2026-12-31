@@ -47,7 +47,8 @@ const api={root,currentPage:page,ui:{postMessage(){}},showUI(){},on(){},mixed:Sy
   createConnector:()=>Object.assign(make('CONNECTOR',page),{text:{fontName:font}})
 };
 const ctx=vm.createContext({figma:api,__html__:''});
-vm.runInContext(pack.code,ctx);
+const source = readFileSync('mcp/plugin-bridge/code.js','utf8').replaceAll('\r\n','\n');
+vm.runInContext(process.argv.includes('--source') ? source : pack.code,ctx);
 const call=(tool,args={},ro=false)=>ctx.executeTool('figma_'+tool,args,ro);
 for(const name of vm.runInContext('Array.from(WRITE_TOOLS)',ctx)) {
   await assert.rejects(ctx.executeTool(name,{dryRun:false},true),/只读/,name);
@@ -155,3 +156,26 @@ api.base64Encode=bytes=>Buffer.from(bytes).toString('base64');
 await assert.rejects(call('export_video',{nodeId:title.id},true),/顶层/);
 assert.equal((await call('export_video',{nodeId:card.id},true)).mimeType,'video/mp4');
 console.log('Motion, shader, video and unsupported host checks passed');
+
+const originalText = title.characters;
+for (const invalid of [{nodeId:card.id}, {nodeId:card.id,text:42}, {nodeId:title.id,text:'duplicate'}]) {
+  await assert.rejects(call('batch_set_text',{updates:[{nodeId:title.id,text:'changed'},invalid]}),/text|重复/);
+  assert.equal(title.characters,originalText);
+}
+const before = nodes.size;
+const multiple = [
+  {action:'clone_nodes',args:{nodeIds:[card.id,title.id]},ref:'copies'},
+  {action:'update_node',args:{nodeId:'$copies',name:'bad'}}
+];
+for (const dryRun of [true,false]) {
+  await assert.rejects(call('batch_operations',{operations:multiple,dryRun}),/单个 ID/);
+  assert.equal(nodes.size,before);
+}
+const partial = await call('batch_set_text',{updates:[{nodeId:title.id,text:''},{nodeId:'missing',text:'a'}]});
+assert.equal(partial.failedCount,1);
+assert.equal(title.characters,'');
+api.loadFontAsync = async () => { title.characters='collaborator'; };
+const conflict = await call('batch_set_text',{updates:[{nodeId:title.id,text:'stale'}]});
+assert.equal(conflict.failedCount,1);
+assert.equal(title.characters,'collaborator');
+console.log('Batch preflight, invalid text, partial success and concurrent changes passed');

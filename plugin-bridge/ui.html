@@ -506,7 +506,7 @@
         </svg>
       </div>
       <div class="hero-title-group">
-        <div class="hero-title">FigCN Bridge 1.1.0</div>
+        <div class="hero-title">FigCN Bridge 1.1.1</div>
         <div id="heroSub" class="hero-sub">正在连接本地 FigCN 助手…</div>
         <button id="activeFile" class="active-file" type="button" hidden aria-live="polite">设为活跃文件</button>
       </div>
@@ -571,7 +571,7 @@
 
   <script>
     // 纯本地回环通道（零云端中转，不触碰 figma.com 域名）
-    const UI_VERSION = '1.1.0';
+    const UI_VERSION = '1.1.1';
     let bridgeVersion = '';
     const ENDPOINTS = [
       'http://localhost:18456/bridge',
@@ -824,7 +824,7 @@
       activityBoxEl.innerHTML = recentLogs
         .map((r) => {
           const label = TOOL_LABELS[r.tool] || r.tool;
-          const meta = r.ok ? `${r.ms} ms` : '已拦截';
+          const meta = r.status || (r.ok ? `${r.ms} ms` : '执行失败');
           return `<div class="act-item">
             <span class="act-left">
               <span class="act-dot${r.ok ? '' : ' err'}"></span>
@@ -836,9 +836,9 @@
         .join('');
     }
 
-    function pushLog(tool, ok, ms) {
+    function pushLog(tool, ok, ms, status = '') {
       totalCalls += 1;
-      recentLogs.unshift({ tool, ok, ms });
+      recentLogs.unshift({ tool, ok, ms, status });
       if (recentLogs.length > 20) recentLogs.pop();
       renderActivity();
     }
@@ -968,9 +968,14 @@
 
       if (msg.type === 'mcp-result') {
         const elapsed = Math.max(1, Date.now() - (msg.startedAt || Date.now()));
-        pushLog(msg.tool || 'unknown', !!msg.ok, elapsed);
+        const tool = msg.tool || 'unknown';
+        const data = msg.data || {};
+        const partial = data.failedCount > 0 || data.failed > 0 || data.skipped > 0 ||
+          (Array.isArray(data.failed) && data.failed.length > 0);
+        const controller = new AbortController();
+        const deadline = setTimeout(() => controller.abort(), 15000);
         fetch(`${activeBase}/result`, {
-          method: 'POST',
+          method: 'POST', signal: controller.signal,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             callId: msg.callId,
@@ -978,7 +983,11 @@
             data: msg.data,
             error: msg.error || null,
           }),
-        }).catch(() => {});
+        }).then(response => {
+          if (!response.ok) throw Error('Result not accepted');
+          pushLog(tool, !!msg.ok && !partial, elapsed, partial ? '有未完成项' : '');
+        }).catch(() => pushLog(tool, false, elapsed, '回传失败，请核对'))
+          .finally(() => clearTimeout(deadline));
       }
     };
 

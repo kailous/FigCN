@@ -136,7 +136,11 @@ enum UpdateChecker {
 
             let mainBin = newAppURL.appendingPathComponent("Contents/MacOS/FigCN")
             let coreBin = newAppURL.appendingPathComponent("Contents/MacOS/figcn-core")
-            guard fm.isExecutableFile(atPath: mainBin.path), fm.isExecutableFile(atPath: coreBin.path) else {
+            let resources = newAppURL.appendingPathComponent("Contents/Resources")
+            let bridge = resources.appendingPathComponent("plugin-bridge")
+            guard fm.isExecutableFile(atPath: mainBin.path), fm.isExecutableFile(atPath: coreBin.path),
+                  fm.isExecutableFile(atPath: resources.appendingPathComponent("figcn-proxy-helper").path),
+                  BridgeFiles.valid(BridgeFiles.read(bridge)) else {
                 throw NSError(
                     domain: "FigCN.Update",
                     code: 422,
@@ -170,31 +174,33 @@ enum UpdateChecker {
             && FileManager.default.isWritableFile(atPath: parentDir)
         let pid = ProcessInfo.processInfo.processIdentifier
 
+        let backup = targetAppPath + ".bak"
+        guard !FileManager.default.fileExists(atPath: backup) else {
+            throw NSError(domain: "FigCN.Update", code: 409, userInfo: [
+                NSLocalizedDescriptionKey: "检测到上次更新备份，请先核对并移出 \(backup)"
+            ])
+        }
+        let replace = replacementCommand(target: targetAppPath, source: newAppURL.path)
+
         if isWritable {
             let scriptURL = tempDir.appendingPathComponent("apply-update.sh")
             let script = """
             #!/bin/sh
             OLD_PID=\(pid)
             TARGET=\(shellQuote(targetAppPath))
-            NEW_APP=\(shellQuote(newAppURL.path))
-            BACKUP="${TARGET}.bak"
             TMP_DIR=\(shellQuote(tempDir.path))
 
             while kill -0 "$OLD_PID" 2>/dev/null; do
               sleep 0.2
             done
 
-            rm -rf "$BACKUP"
-            if mv "$TARGET" "$BACKUP"; then
-              if mv "$NEW_APP" "$TARGET"; then
-                rm -rf "$BACKUP"
-              else
-                mv "$BACKUP" "$TARGET"
-              fi
+            if /bin/sh -c \(shellQuote(replace)); then
+              /usr/bin/open -n "$TARGET" && rm -rf "$TMP_DIR"
+            else
+              /usr/bin/open -n "$TARGET"
+              /usr/bin/osascript -e 'display alert "FigCN 更新失败" message "请检查磁盘空间并手动下载完整安装包。"'
+              exit 1
             fi
-
-            /usr/bin/open -n "$TARGET"
-            rm -rf "$TMP_DIR"
             """
             try script.write(to: scriptURL, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptURL.path)
@@ -207,10 +213,7 @@ enum UpdateChecker {
             try proc.run()
         } else {
             // /Applications 等需管理员权限的目录：通过系统授权弹窗完成替换并重启
-            let targetQ = shellQuote(targetAppPath)
-            let newQ = shellQuote(newAppURL.path)
-            let tmpQ = shellQuote(tempDir.path)
-            let cmd = "rm -rf \(targetQ).bak && mv \(targetQ) \(targetQ).bak && mv \(newQ) \(targetQ) && rm -rf \(targetQ).bak \(tmpQ)"
+            let cmd = replace + " && rm -rf \(shellQuote(tempDir.path))"
             let escaped = cmd
                 .replacingOccurrences(of: "\\", with: "\\\\")
                 .replacingOccurrences(of: "\"", with: "\\\"")
@@ -221,6 +224,18 @@ enum UpdateChecker {
             openProc.arguments = ["-n", targetAppPath]
             try openProc.run()
         }
+    }
+
+    // Stage on the destination volume before touching the working installation.
+    static func replacementCommand(target: String, source: String) -> String {
+        let targetQ = shellQuote(target)
+        let backupQ = shellQuote(target + ".bak")
+        let stageQ = shellQuote(target + ".stage-" + UUID().uuidString)
+        return "test ! -e \(backupQ) && test ! -e \(stageQ) && " +
+            "/usr/bin/ditto \(shellQuote(source)) \(stageQ) && " +
+            "mv \(targetQ) \(backupQ) && " +
+            "if mv \(stageQ) \(targetQ); then rm -rf \(backupQ); " +
+            "else mv \(backupQ) \(targetQ); exit 1; fi"
     }
 
     private static func findAppBundle(in dir: URL) -> URL? {

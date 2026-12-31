@@ -19,6 +19,14 @@ export function verify(bundle){
   if(data.plugins.schema!==1 || !data.plugins.plugins || data.plugins.version!==sha(JSON.stringify(data.plugins.plugins)) ||
      data.history.schema!==1 || !Array.isArray(data.history.history) ||
      !data.fonts.aliases || !data.fonts.pinyin) throw Error('Unsupported dictionary');
+  const nonempty=value=>typeof value==='string' && value.trim().length>0;
+  if(Array.isArray(data.plugins.plugins) || typeof data.plugins.plugins!=='object') throw Error('Invalid plugin map');
+  for(const [id,item] of Object.entries(data.plugins.plugins)){
+    if(!/^\d{15,22}$/.test(id) || !Number.isSafeInteger(item?.revision) || item.revision<1 ||
+       ![item.name,item.creator,item.zh,item.tagline,item.shortZh].every(nonempty) ||
+       !Array.isArray(item.keywords) || !item.keywords.length || !item.keywords.every(nonempty))
+      throw Error('Invalid plugin record');
+  }
   if(data.injection!==undefined){
     const rule=data.injection?.rules?.relative_time;
     if(data.injection?.schema!==1 || typeof rule?.enabled!=='boolean' ||

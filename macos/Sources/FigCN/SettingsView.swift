@@ -36,7 +36,6 @@ struct SettingsView: View {
     @State private var selectedMcpPreset: McpClientPreset = .aiPrompt
     @State private var copiedConfigRecently: Bool = false
     @State private var portText: String = ""
-    @State private var mcpPortText: String = ""
 
     var body: some View {
         HStack(spacing: 0) {
@@ -48,7 +47,6 @@ struct SettingsView: View {
         .ignoresSafeArea(.container, edges: .top)
         .onAppear {
             portText = String(state.config.port)
-            mcpPortText = String(state.config.mcpPort)
         }
     }
 
@@ -312,7 +310,7 @@ struct SettingsView: View {
                     Spacer()
                     PillActionButton(
                         title: state.isRestoringProxy ? "恢复中…" : "立即恢复",
-                        disabled: state.isRestoringProxy || state.phase == .running
+                        disabled: state.isRestoringProxy || state.phase == .running || state.phase.isBusy || state.isDetectingUpstream
                     ) {
                         state.restoreSystemProxyManually()
                     }
@@ -385,24 +383,14 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("服务监听端口")
                             .font(.system(size: 13, weight: .medium))
-                        Text("仅绑定 127.0.0.1，数据全程本地流转")
+                        Text("与 Bridge 共用固定的本机端口")
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Text("127.0.0.1:")
+                    Text("127.0.0.1:18456")
                         .font(.system(size: 12, design: .monospaced))
                         .foregroundStyle(.secondary)
-                    TextField("18456", text: $mcpPortText)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 82)
-                        .disabled(state.phase == .running || state.phase.isBusy)
-                        .onChange(of: mcpPortText) { val in
-                            if let p = Int(val.trimmingCharacters(in: .whitespaces)), (1024...65535).contains(p) {
-                                state.config.mcpPort = p
-                                state.saveConfig()
-                            }
-                        }
                 }
             }
 
@@ -512,7 +500,7 @@ struct SettingsView: View {
                         ScrollView { snippet }.frame(height: 220)
                         Divider()
                         HStack {
-                            Text("提示词 v\(state.prompt?.version ?? "1.0.0") · \(state.promptNote)")
+                            Text("提示词 v\(state.prompt?.version ?? "1.0.1") · \(state.promptNote)")
                                 .foregroundStyle(.secondary)
                             Spacer()
                             if state.prompt?.canRollback == true {

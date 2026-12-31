@@ -76,6 +76,10 @@
   let searchQuery = "";
   let currentPage = 1;
   let currentPostId = null;
+  let listRequest = 0;
+  let detailRequest = 0;
+  let renderedPostId = null;
+  const drafts = new Map();
   let replyToUser = "";
   let selectedCat = "review";
   let selectedPlat = "macOS";
@@ -620,22 +624,27 @@
 
   // Load Forum List
   async function loadList(append = false) {
+    if (append && loadMoreBtn.disabled) return;
+    const request = ++listRequest;
+    const page = append ? currentPage + 1 : 1;
+    loadMoreBtn.disabled = true;
     if (!append) {
-      currentPage = 1;
+      loadMoreBtn.hidden = true;
       threadList.innerHTML = '<div class="fb-empty">正在加载社区帖子…</div>';
     }
     const params = new URLSearchParams({
       category: activeFilter,
       sort: activeSort,
-      page: String(currentPage),
+      page: String(page),
     });
     if (searchQuery) params.set("q", searchQuery);
 
     try {
-      const res = await fetch(`/api/feedback?${params.toString()}`, { headers: { Accept: "application/json" } });
+      const res = await fetch(`/api/feedback?${params.toString()}`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
       if (!res.ok) throw new Error("load failed");
       const data = await res.json();
 
+      if (request !== listRequest) return;
       if (statCountEl) statCountEl.textContent = String(data.count || 0);
       if (statAvgEl) statAvgEl.textContent = data.avgRating > 0 ? `${Number(data.avgRating).toFixed(1)} ★` : "—";
 
@@ -661,16 +670,31 @@
         loadMoreBtn.hidden = true;
         return;
       }
-      data.items.forEach((p) => threadList.appendChild(createThreadRow(p)));
+      const rows = data.items.map(createThreadRow);
+      threadList.append(...rows);
+      currentPage = page;
+      loadMoreBtn.textContent = "加载更多帖子";
       loadMoreBtn.hidden = !data.hasMore;
     } catch {
-      if (!append) threadList.innerHTML = '<div class="fb-empty">加载失败，请刷新重试。</div>';
+      if (request !== listRequest) return;
+      if (append) loadMoreBtn.textContent = "加载失败，点击重试";
+      else threadList.innerHTML = '<div class="fb-empty">加载失败，请刷新重试。</div>';
+    } finally {
+      if (request === listRequest) loadMoreBtn.disabled = false;
     }
   }
 
   // Open Post Detail View
   async function openPostDetail(postId, pushUrl = true) {
+    const request = ++detailRequest;
+    if (currentPostId !== postId) {
+      if (currentPostId) drafts.set(currentPostId, replyContentEl.value);
+      replyContentEl.value = drafts.get(postId) || "";
+      replyMsgEl.textContent = "";
+    }
     currentPostId = postId;
+    renderedPostId = null;
+    replySubmitBtn.disabled = true;
     replyToUser = "";
     if (replyToBanner) replyToBanner.hidden = true;
     listView.hidden = true;
@@ -686,11 +710,16 @@
     }
 
     try {
-      const res = await fetch(`/api/feedback?id=${postId}`, { headers: { Accept: "application/json" } });
+      const res = await fetch(`/api/feedback?id=${postId}`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
       if (!res.ok) throw new Error("帖子不存在或已被删除");
       const data = await res.json();
+      if (request !== detailRequest) return;
+      if (Number(data.post?.id) !== Number(postId)) throw Error("帖子已变更，请刷新");
       renderPostDetail(data.post);
+      renderedPostId = postId;
+      replySubmitBtn.disabled = false;
     } catch (err) {
+      if (request !== detailRequest) return;
       detailCard.innerHTML = "";
       const e = document.createElement("div");
       e.className = "fb-empty";
@@ -700,6 +729,7 @@
   }
 
   function renderPostDetail(post) {
+    const request = detailRequest;
     detailCard.innerHTML = "";
     const catKey = CAT_LABELS[post.category] ? post.category : "review";
 
@@ -802,7 +832,7 @@
           headers: apiHeaders(),
           body: JSON.stringify({ action: "admin_pin", postId: post.id, pinned: !post.pinned }),
         });
-        openPostDetail(post.id, false);
+        if (request === detailRequest) openPostDetail(post.id, false);
       });
 
       const statusSel = document.createElement("select");
@@ -824,7 +854,7 @@
           headers: apiHeaders(),
           body: JSON.stringify({ action: "admin_status", postId: post.id, status: statusSel.value }),
         });
-        openPostDetail(post.id, false);
+        if (request === detailRequest) openPostDetail(post.id, false);
       });
 
       const delBtn = document.createElement("button");
@@ -838,7 +868,7 @@
           headers: apiHeaders(),
           body: JSON.stringify({ action: "admin_delete_post", postId: post.id }),
         });
-        backToList(true);
+        if (request === detailRequest) backToList(true);
       });
 
       adm.append(pinBtn, statusSel, delBtn);
@@ -851,6 +881,7 @@
   }
 
   function renderReplies(replies) {
+    const request = detailRequest;
     repliesHeading.textContent = `全部回复 (${replies.length})`;
     repliesList.innerHTML = "";
     if (replies.length === 0) {
@@ -915,7 +946,7 @@
             headers: apiHeaders(),
             body: JSON.stringify({ action: "admin_delete_reply", replyId: r.id }),
           });
-          openPostDetail(currentPostId, false);
+          if (request === detailRequest) openPostDetail(currentPostId, false);
         });
         right.appendChild(delR);
       }
@@ -932,6 +963,9 @@
   }
 
   function backToList(pushUrl = true) {
+    ++detailRequest;
+    if (currentPostId) drafts.set(currentPostId, replyContentEl.value);
+    renderedPostId = null;
     currentPostId = null;
     detailView.hidden = true;
     listView.hidden = false;
@@ -984,7 +1018,6 @@
   });
 
   loadMoreBtn?.addEventListener("click", () => {
-    currentPage += 1;
     loadList(true);
   });
 
@@ -1051,7 +1084,9 @@
   // Submit Reply in Detail View
   detailReplyForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!currentPostId) return;
+    const postId = renderedPostId;
+    const request = detailRequest;
+    if (!postId || postId !== currentPostId || replySubmitBtn.disabled) return;
     const txt = replyContentEl?.value.trim() || "";
     if (txt.length < 2) {
       replyMsgEl.textContent = "请至少输入 2 个字";
@@ -1067,25 +1102,28 @@
         headers: apiHeaders(),
         body: JSON.stringify({
           action: "reply",
-          postId: currentPostId,
+          postId,
           nickname: replyNickEl?.value.trim() || "",
           replyTo: replyToUser,
           content: txt,
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "回复失败");
-      replyContentEl.value = "";
+      if (request !== detailRequest) return;
+      if (!res.ok || !data.ok) throw new Error(data.error || "无法确认回复结果");
+      if (replyContentEl.value.trim() === txt) replyContentEl.value = "";
+      drafts.delete(postId);
       replyToUser = "";
       if (replyToBanner) replyToBanner.hidden = true;
       replyMsgEl.textContent = "回复已发布 ✓";
       replyMsgEl.className = "fb-msg ok";
-      openPostDetail(currentPostId, false);
+      openPostDetail(postId, false);
     } catch (err) {
-      replyMsgEl.textContent = err?.message || "回复失败";
+      if (request !== detailRequest) return;
+      replyMsgEl.textContent = (err?.message || "回复失败") + "，请先刷新确认是否已经发布。";
       replyMsgEl.className = "fb-msg err";
     } finally {
-      replySubmitBtn.disabled = false;
+      if (request === detailRequest) replySubmitBtn.disabled = false;
     }
   });
 

@@ -38,7 +38,7 @@ final class AppState: ObservableObject {
     @Published var isUpdatingBridgePlugin: Bool = false
 
     var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.2.4"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.2.5"
     }
 
     private let coreManager = CoreProcessManager()
@@ -52,6 +52,7 @@ final class AppState: ObservableObject {
     private var hijackMutedForCurrentSession = false
     @Published private(set) var guardPaused = false
     private var guardAttempts: [Date] = []
+    private var serviceID = UUID()
     private var reclaiming = false
     private var lastHijackNotificationDate: Date?
     private var lastNotifiedUpdateVersion: String?
@@ -281,14 +282,7 @@ final class AppState: ObservableObject {
                 self.appendLog("[更新] 下载与校验完成，正在停止代理并替换应用…")
 
                 // 替换前先停止内核并恢复系统代理，避免残留进程或断网
-                if self.phase == .running || self.phase == .starting {
-                    self.coreManager.stop()
-                    self.clearHijackState(logRecovery: false)
-                    if SystemProxyManager.hasBackupFile {
-                        try? SystemProxyManager.restoreSystemProxy()
-                    }
-                    self.phase = .idle
-                }
+                try self.shutdownProxy()
 
                 try UpdateChecker.launchReplacementScript(
                     newAppURL: prepared.newAppURL,
@@ -336,6 +330,11 @@ final class AppState: ObservableObject {
             return
         }
         config = decoded
+        if config.mcpPort != 18456 {
+            config.mcpPort = 18456
+            statusBanner = "Bridge 使用固定端口 18456，请同步更新 AI 客户端地址。"
+            appendLog("[MCP] " + (statusBanner ?? ""))
+        }
     }
 
     func saveConfig() {
@@ -346,7 +345,7 @@ final class AppState: ObservableObject {
             let dir = url.deletingLastPathComponent()
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             if let data = try? JSONEncoder().encode(snapshot) {
-                try? data.write(to: url)
+                try? data.write(to: url, options: .atomic)
             }
         }
         configSaveWorkItem = item
@@ -355,11 +354,9 @@ final class AppState: ObservableObject {
 
     private func checkLeftoverBackupOnLaunch() {
         if SystemProxyManager.hasBackupFile {
-            let snap = SystemProxyManager.getCurrentProxy()
-            if snap.isPointingTo(host: config.listenHost, port: config.port) {
-                hasLeftoverBackup = true
-                appendLog("[恢复提示] 检测到上次异常退出遗留的系统代理配置，可点击“恢复系统代理”还原。")
-            }
+            hasLeftoverBackup = true
+            statusBanner = "检测到未完成的代理恢复，请在设置中核对并恢复系统代理。"
+            appendLog("[恢复提示] 检测到未恢复的系统代理备份。")
         }
     }
 
@@ -570,7 +567,7 @@ final class AppState: ObservableObject {
     }
 
     func startProxy() {
-        guard !phase.isBusy, phase != .running, !isDetectingUpstream else { return }
+        guard !isRestoringProxy, !phase.isBusy, phase != .running, !isDetectingUpstream else { return }
         if config.upstreamEnabled {
             detectUpstream(startAfter: true)
         } else {
@@ -579,7 +576,7 @@ final class AppState: ObservableObject {
     }
 
     private func startVerifiedProxy() {
-        guard !phase.isBusy, phase != .running else { return }
+        guard !isRestoringProxy, !phase.isBusy, phase != .running else { return }
         statusBanner = nil
 
         let host = config.listenHost.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -602,6 +599,8 @@ final class AppState: ObservableObject {
         }
 
         saveConfig()
+        let id = UUID()
+        serviceID = id
         phase = .starting
         certificateFailures = CertificateFailureMonitor()
         certificateWarning = false
@@ -621,12 +620,13 @@ final class AppState: ObservableObject {
                 mcpPort: config.mcpPort,
                 onLog: { [weak self] line in
                     Task { @MainActor in
-                        self?.handleCoreLog(line)
+                        guard let self, self.serviceID == id else { return }
+                        self.handleCoreLog(line)
                     }
                 },
                 onReady: { [weak self] actualPort in
                     Task { @MainActor in
-                        guard let self, self.phase == .starting else { return }
+                        guard let self, self.serviceID == id, self.phase == .starting else { return }
                         if actualPort != port {
                             self.config.port = actualPort
                             self.saveConfig()
@@ -639,13 +639,9 @@ final class AppState: ObservableObject {
                 },
                 onExit: { [weak self] code in
                     Task { @MainActor in
-                        guard let self else { return }
-                        self.stopMcpHealthPolling()
-                        if self.phase == .running || self.phase == .starting {
-                            self.phase = code == 0 ? .idle : .error("内核退出(\(code))")
-                            self.clearHijackState(logRecovery: false)
-                            self.appendLog("[内核] 已退出，状态码: \(code)")
-                        }
+                        guard let self, self.serviceID == id else { return }
+                        self.appendLog("[内核] 已退出，状态码: \(code)")
+                        self.finishProxy(code == 0 ? .idle : .error("内核退出(\(code))"))
                     }
                 }
             )
@@ -660,20 +656,21 @@ final class AppState: ObservableObject {
         guardAttempts.removeAll()
         guardPaused = false
         appendLog("[系统代理] 内核已就绪，正在设置系统代理为 \(host):\(port)…")
-        Task.detached {
-            do {
-                try SystemProxyManager.setSystemProxy(host: host, port: port)
-                await MainActor.run {
+        let id = serviceID
+        SystemProxyManager.reclaimQueue.async {
+            let result = Result { try SystemProxyManager.setSystemProxy(host: host, port: port) }
+            DispatchQueue.main.async {
+                guard self.serviceID == id, self.phase == .starting else { return }
+                switch result {
+                case .success:
                     self.phase = .running
                     self.hasLeftoverBackup = false
                     self.clearHijackState(logRecovery: false)
                     self.appendLog("[系统代理] 设置完成，FigCN 已开始工作。")
-                }
-            } catch {
-                await MainActor.run {
-                    self.phase = .running
-                    self.statusBanner = "内核已启动，但系统代理设置失败：\(error.localizedDescription)"
+                case .failure(let error):
+                    self.statusBanner = "系统代理设置失败：\(error.localizedDescription)"
                     self.appendLog("[系统代理] 设置失败：\(error.localizedDescription)")
+                    self.finishProxy(.error("代理设置失败"))
                 }
             }
         }
@@ -687,12 +684,14 @@ final class AppState: ObservableObject {
 
     func reclaimSystemProxy(automatic: Bool = false) {
         guard phase == .running, !reclaiming else { return }
+        let id = serviceID
         reclaiming = true
         let host = config.listenHost
         let port = config.port
         SystemProxyManager.reclaimQueue.async {
             let result = Result { try SystemProxyManager.setSystemProxy(host: host, port: port) }
             DispatchQueue.main.async {
+                guard self.serviceID == id else { return }
                 self.reclaiming = false
                 guard self.phase == .running else { return }
                 let ours = SystemProxyManager.getCurrentProxy().isPointingTo(host: host, port: port)
@@ -717,42 +716,47 @@ final class AppState: ObservableObject {
     }
 
     func stopProxy() {
-        guard phase == .running || phase == .starting else { return }
+        finishProxy(.idle)
+    }
+
+    private func stopCore() {
+        serviceID = UUID()
+        reclaiming = false
         guardPaused = false
         phase = .stopping
         certificateWarning = false
-        appendLog("[停止] 正在停止代理内核…")
         stopMcpHealthPolling()
         coreManager.stop()
         clearHijackState(logRecovery: false)
+    }
 
-        Task.detached {
-            if SystemProxyManager.hasBackupFile {
-                do {
-                    try SystemProxyManager.restoreSystemProxy()
-                    await MainActor.run {
-                        self.hasLeftoverBackup = false
-                        self.phase = .idle
-                        self.appendLog("[系统代理] 已恢复此前备份的系统代理。")
-                    }
-                } catch {
-                    await MainActor.run {
-                        self.phase = .idle
-                        self.statusBanner = "代理已停止，但恢复系统代理失败：\(error.localizedDescription)"
-                        self.appendLog("[系统代理] 恢复失败：\(error.localizedDescription)")
-                    }
-                }
-            } else {
-                await MainActor.run {
-                    self.phase = .idle
-                    self.appendLog("[停止] 代理已停止。")
+    private func finishProxy(_ finalPhase: ProxyPhase) {
+        guard phase == .running || phase == .starting else { return }
+        stopCore()
+        SystemProxyManager.reclaimQueue.async {
+            let result = Result { try SystemProxyManager.releaseIfOwned() }
+            DispatchQueue.main.async {
+                self.phase = finalPhase
+                self.hasLeftoverBackup = SystemProxyManager.hasBackupFile
+                if case .failure(let error) = result {
+                    self.statusBanner = "代理已停止，恢复失败，请在设置中重试：\(error.localizedDescription)"
+                    self.appendLog("[系统代理] 恢复失败：\(error.localizedDescription)")
+                } else {
+                    self.appendLog("[停止] 代理已停止，已保留其他工具的当前设置。")
                 }
             }
         }
     }
 
+    func shutdownProxy() throws {
+        if phase == .running || phase == .starting { stopCore() }
+        guard phase == .stopping || isRestoringProxy else { return }
+        defer { phase = .idle }
+        try SystemProxyManager.reclaimQueue.sync { try SystemProxyManager.releaseIfOwned() }
+    }
+
     func restoreSystemProxyManually() {
-        guard !isRestoringProxy else { return }
+        guard !isRestoringProxy, !isDetectingUpstream, !phase.isBusy, phase != .running else { return }
         guard SystemProxyManager.hasBackupFile else {
             appendLog("[系统代理] 当前没有可恢复的系统代理备份。")
             showFeedback(.info, "当前没有可恢复的系统代理备份")
@@ -957,30 +961,24 @@ final class AppState: ObservableObject {
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 1.5)
         req.httpMethod = "GET"
 
-        Task.detached {
+        let id = serviceID
+        Task { [weak self] in
+            let health: McpHealthResponse?
             do {
-                let (data, resp) = try await URLSession.shared.data(for: req)
-                guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else {
-                    await MainActor.run {
-                        self.mcpServerOnline = false
-                        self.mcpBridgeConnected = false
-                    }
-                    return
-                }
+                let (data, response) = try await URLSession.shared.data(for: req)
                 let decoded = try JSONDecoder().decode(McpHealthResponse.self, from: data)
-                await MainActor.run {
-                    self.mcpServerOnline = decoded.ok
-                    self.mcpVersions = decoded.versionStatus ?? "请升级 FigCN 内核"
-                    self.mcpBridgeConnected = decoded.bridgeConnected
-                    self.mcpBridgeFileName = decoded.bridgeInfo?.fileName ?? ""
-                    self.mcpBridgeReadOnly = decoded.bridgeInfo?.readOnly ?? false
-                }
+                health = (response as? HTTPURLResponse)?.statusCode == 200 &&
+                    decoded.ok && decoded.server == "figcn-mcp" ? decoded : nil
             } catch {
-                await MainActor.run {
-                    self.mcpServerOnline = false
-                    self.mcpBridgeConnected = false
-                }
+                health = nil
             }
+            guard let self, self.serviceID == id, self.config.mcpEnabled,
+                  self.phase == .starting || self.phase == .running else { return }
+            self.mcpServerOnline = health != nil
+            self.mcpVersions = health?.versionStatus ?? "请升级 FigCN 内核"
+            self.mcpBridgeConnected = health?.bridgeConnected ?? false
+            self.mcpBridgeFileName = health?.bridgeInfo?.fileName ?? ""
+            self.mcpBridgeReadOnly = health?.bridgeInfo?.readOnly ?? false
         }
     }
 
@@ -1069,13 +1067,6 @@ final class AppState: ObservableObject {
     }
 
     func quitApp() {
-        stopMcpHealthPolling()
-        if phase == .running || phase == .starting {
-            coreManager.stop()
-            if SystemProxyManager.hasBackupFile {
-                try? SystemProxyManager.restoreSystemProxy()
-            }
-        }
         NSApplication.shared.terminate(nil)
     }
 }

@@ -1,0 +1,4 @@
+interface:
+  display_name: "FigCN 双端迭代"
+  short_description: "规划 FigCN 功能改动，核对双端行为、回归测试与发布产物"
+  default_prompt: "使用 $figcn-iteration 完成本次 FigCN 迭代，并列出双端验证结果和剩余风险。"

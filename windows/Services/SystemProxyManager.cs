@@ -45,13 +45,13 @@ public static class SystemProxyManager
         return ProxyRecovery.OwnsEndpoint(server, host, port);
     }
 
-    public static void SetSystemProxy(string host, int port, bool reclaim = false)
+    public static void SetSystemProxy(string host, int port, bool reclaim = false, int? previousPort = null)
     {
         using var key = Registry.CurrentUser.OpenSubKey(InternetSettingsKey, true)
             ?? throw new InvalidOperationException("无法打开 Windows 代理注册表项。");
 
         // After another proxy takes ownership, restore its new settings on stop.
-        if (!HasBackupFile || (reclaim && !IsSystemProxyPointingTo(host, port)))
+        if (ProxyRecovery.NeedsBackup(HasBackupFile, reclaim, IsSystemProxyPointingTo(host, previousPort ?? port)))
         {
             var backup = new SystemProxyBackup(
                 ProxyEnable: Convert.ToInt32(key.GetValue("ProxyEnable", 0)),

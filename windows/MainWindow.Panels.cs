@@ -36,7 +36,7 @@ public partial class MainWindow
     private readonly Queue<long> _failures = new();
     private long? _warningAt;
     private int _suppressed;
-    private int McpPort => _config.McpPort is >= 1024 and <= 65535 ? _config.McpPort : 18456;
+    private const int McpPort = 18456;
 
     private void OnSettingsClick(object sender, RoutedEventArgs e) => SelectPage(0);
     private void OnMcpClick(object sender, RoutedEventArgs e) => SelectPage(2);
@@ -120,14 +120,17 @@ public partial class MainWindow
     {
         if (_polling || !_isRunning || !_config.McpEnabled) return;
         _polling = true;
+        var generation = _generation;
         try
         {
             using var doc = JsonDocument.Parse(await HealthHttp.GetStringAsync($"http://127.0.0.1:{McpPort}/health"));
-            _online = doc.RootElement.GetProperty("server").GetString() == "figcn-mcp";
+            if (generation != _generation || !_isRunning || _isShuttingDown) return;
+            _online = doc.RootElement.GetProperty("server").GetString() == "figcn-mcp"
+                && doc.RootElement.GetProperty("ok").GetBoolean();
             PackVersions.Text = doc.RootElement.TryGetProperty("versionStatus", out var status) ? status.GetString() : "请升级 FigCN 内核";
             _connected = _online && doc.RootElement.GetProperty("bridgeConnected").GetBoolean();
         }
-        catch { _online = _connected = false; }
+        catch { if (generation == _generation) _online = _connected = false; }
         finally { _polling = false; RefreshStatus(); }
     }
 

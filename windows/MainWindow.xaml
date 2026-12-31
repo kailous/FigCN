@@ -406,7 +406,7 @@
                         <DockPanel x:Name="PromptBar" Margin="0,8,0,0">
                             <Button x:Name="PromptCheck" DockPanel.Dock="Right" Content="检查更新" Padding="8,3" Click="OnPromptCheck"/>
                             <Button x:Name="PromptRollback" DockPanel.Dock="Right" Content="回退" Visibility="Collapsed" Padding="8,3" Margin="0,0,6,0" Click="OnPromptRollback"/>
-                            <TextBlock x:Name="PromptStatus" VerticalAlignment="Center" FontSize="11" Foreground="#A0A0A0" Text="提示词 v1.0.0 · 内置版本"/>
+                            <TextBlock x:Name="PromptStatus" VerticalAlignment="Center" FontSize="11" Foreground="#A0A0A0" Text="提示词 v1.0.1 · 内置版本"/>
                         </DockPanel>
                         </StackPanel></Border>
                         </StackPanel>

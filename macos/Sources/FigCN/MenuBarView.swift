@@ -8,6 +8,21 @@ struct MenuBarView: View {
         VStack(spacing: 12) {
             statusHeroCard
 
+            if state.hasLeftoverBackup && state.phase != .running {
+                HStack(spacing: 8) {
+                    Text("上次代理设置未恢复")
+                        .font(.caption)
+                    Spacer()
+                    Button(state.isRestoringProxy ? "恢复中…" : "恢复系统代理") {
+                        state.restoreSystemProxyManually()
+                    }
+                    .controlSize(.small)
+                    .disabled(state.isRestoringProxy || state.phase.isBusy || state.isDetectingUpstream)
+                }
+                .padding(10)
+                .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+            }
+
             if state.certificateWarning {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.shield.fill").foregroundStyle(.orange)
@@ -175,7 +190,7 @@ struct MenuBarView: View {
             }
             if state.config.fastDirectEnabled { parts.append("智能加速") }
             if state.config.mcpEnabled {
-                parts.append(state.mcpBridgeConnected ? "MCP 已连 Figma" : "MCP 就绪")
+                parts.append(state.mcpBridgeConnected ? "MCP 已连 Figma" : (state.mcpServerOnline ? "MCP 就绪" : "MCP 等待响应"))
             }
             return parts.joined(separator: " · ")
         }
@@ -251,7 +266,7 @@ struct MenuBarView: View {
             MenuActionRow(
                 icon: state.phase == .running ? "stop.circle" : "play.circle",
                 title: state.phase == .running ? "停止汉化服务" : (state.phase.isBusy ? state.phase.label : "开启汉化服务"),
-                disabled: state.phase.isBusy || state.isDetectingUpstream
+                disabled: state.phase.isBusy || state.isDetectingUpstream || state.isRestoringProxy
             ) {
                 if state.phase == .running {
                     state.stopProxy()

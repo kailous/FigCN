@@ -22,7 +22,7 @@ public partial class MainWindow
     private void DisplayPrompt(string note)
     {
         _promptNote = note;
-        PromptStatus.Text = $"提示词 v{_prompt?.version ?? "1.0.0"} · {note}";
+        PromptStatus.Text = $"提示词 v{_prompt?.version ?? "1.0.1"} · {note}";
         PromptRollback.Visibility = _prompt?.canRollback == true ? Visibility.Visible : Visibility.Collapsed;
         PromptCheck.Content = _prompt?.pinned == true ? "恢复更新" : "检查更新";
         if (Preset.SelectedIndex == 0) RenderSnippet();

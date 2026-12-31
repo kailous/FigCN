@@ -29,7 +29,7 @@ pub struct RuleEngine {
     cache_dir: PathBuf,
     upstream: Arc<UpstreamMode>,
     tls_connector: TlsConnector,
-    refreshing: RwLock<bool>,
+    refreshing: tokio::sync::Mutex<()>,
     mem_cache: RwLock<std::collections::HashMap<String, Bytes>>,
 }
 
@@ -54,7 +54,7 @@ impl RuleEngine {
             cache_dir,
             upstream,
             tls_connector,
-            refreshing: RwLock::new(false),
+            refreshing: tokio::sync::Mutex::new(()),
             mem_cache: RwLock::new(std::collections::HashMap::new()),
         })
     }
@@ -200,19 +200,10 @@ impl RuleEngine {
     }
 
     async fn refresh_rule(&self, rule: &LangRule) -> Result<()> {
-        {
-            let guard = self.refreshing.read().await;
-            if *guard {
-                return Ok(());
-            }
-        }
-        {
-            let mut guard = self.refreshing.write().await;
-            if *guard {
-                return Ok(());
-            }
-            *guard = true;
-        }
+        // Dropping the task (including cancellation) also releases the refresh slot.
+        let Ok(_refresh) = self.refreshing.try_lock() else {
+            return Ok(());
+        };
 
         if let Ok(bytes) = self.fetch_valid_json(rule.remote_file).await {
             self.mem_cache
@@ -223,8 +214,6 @@ impl RuleEngine {
             let _ = Self::store_language(&local_path, &bytes);
         }
 
-        let mut guard = self.refreshing.write().await;
-        *guard = false;
         Ok(())
     }
 
@@ -233,7 +222,8 @@ impl RuleEngine {
     }
 
     async fn fetch_valid_json(&self, remote_file: &str) -> Result<Bytes> {
-        let bytes = self.fetch_remote(remote_file).await?;
+        let bytes = tokio::time::timeout(std::time::Duration::from_secs(15), self.fetch_remote(remote_file))
+            .await.context("语言包下载超时")??;
         if !Self::is_valid_json(&bytes) {
             bail!("远程返回的语言包不是合法 JSON（已跳过写入缓存）");
         }
@@ -298,4 +288,37 @@ impl RuleEngine {
     pub fn cache_dir(&self) -> &Path {
         &self.cache_dir
     }
+}
+
+#[tokio::test]
+async fn stalled_language_fetch_releases_refresh_slot() {
+    use tokio::{io::AsyncWriteExt, net::TcpListener, time::{timeout, Duration}};
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let upstream = Arc::new(UpstreamMode::Http {
+        host: "127.0.0.1".into(),
+        port: listener.local_addr().unwrap().port(),
+        auth_header: None,
+    });
+    let cache = std::env::temp_dir().join(format!("figcn-stall-{}", std::process::id()));
+    let engine = Arc::new(RuleEngine::new(
+        cache.clone(), upstream, crate::proxy::build_tls_connector(),
+    ).unwrap());
+    let run = || {
+        let e = engine.clone();
+        tokio::spawn(async move { e.refresh_rule(&e.rules[0]).await })
+    };
+    let task = run();
+    let (_first, _) = timeout(Duration::from_secs(3), listener.accept()).await.unwrap().unwrap();
+    task.abort();
+    let _ = task.await;
+    assert!(engine.refreshing.try_lock().is_ok());
+    let task = run();
+    let (mut second, _) = timeout(Duration::from_secs(3), listener.accept()).await.unwrap().unwrap();
+    // CONNECT succeeds, then the server never completes TLS.
+    second.write_all(b"HTTP/1.1 200 OK\r\n\r\n").await.unwrap();
+    timeout(Duration::from_secs(18), task).await.unwrap().unwrap().unwrap();
+    assert!(engine.refreshing.try_lock().is_ok());
+    assert!(engine.mem_cache.read().await.is_empty());
+    fs::remove_dir_all(cache).unwrap();
 }

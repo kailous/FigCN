@@ -18,20 +18,26 @@
     plugin_sidebar_collapsed: false,
   };
 
+  let acknowledged = {};
+  let baseline;
+  let startupRetry = 1000;
+  const request = (url, options={}) => fetch(url, {cache:'no-store', signal:AbortSignal.timeout(12000), ...options});
+
   async function loadConfigAndState() {
     try {
       const [cfgResp, stateResp] = await Promise.all([
-        fetch(CONFIG_URL, { cache: 'no-store' }),
-        fetch(STATE_URL, { cache: 'no-store' }).catch(() => null),
+        request(CONFIG_URL),
+        request(STATE_URL).catch(() => null),
       ]);
-      if (!cfgResp || !cfgResp.ok) return;
+      if (!cfgResp?.ok) throw Error('Rules unavailable');
       const cfg = await cfgResp.json();
       flags = cfg.flags || flags;
       rules = cfg.rules || null;
 
       if (stateResp && stateResp.ok) {
-        const s = await stateResp.json();
+        const s = await stateResp.json().catch(() => null);
         if (s && typeof s === 'object') {
+          acknowledged = JSON.parse(JSON.stringify(s));
           for (const key of Object.keys(userState)) {
             if (Object.prototype.hasOwnProperty.call(s, key)) {
               userState[key] = s[key];
@@ -39,23 +45,72 @@
           }
         }
       }
+      baseline = JSON.parse(JSON.stringify(userState));
       bootstrap(cfg.revision);
-    } catch (e) {
-      // 静默失败，绝不影响 Figma 原生运行
+    } catch {
+      // Never register duplicate listeners if bootstrap itself failed halfway.
+      if (baseline) return;
+      window.__FIGCN_ENHANCE_LOADED__ = false;
+      setTimeout(() => {
+        if (window.__FIGCN_ENHANCE_LOADED__) return;
+        window.__FIGCN_ENHANCE_LOADED__ = true;
+        loadConfigAndState();
+      }, startupRetry);
+      startupRetry = Math.min(30000, startupRetry * 2);
     }
   }
 
-  let saveTimer = null;
+  let saveTimer, saving = false, saveRetry = 1000;
+  const clone = value => JSON.parse(JSON.stringify(value));
   function persistState() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      fetch(STATE_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(userState),
-      }).catch(() => {});
-    }, 250);
+    saveTimer = setTimeout(flushState, 250);
   }
+
+  async function flushState() {
+    if (saving || !baseline) return;
+    const changes = {}, expected = {};
+    for (const [key, value] of Object.entries(userState)) {
+      if (JSON.stringify(value) === JSON.stringify(baseline[key])) continue;
+      changes[key] = clone(value);
+      expected[key] = acknowledged[key] ?? null;
+    }
+    if (!Object.keys(changes).length) return;
+    saving = true;
+    try {
+      const result = await request('/__figcn__/state-patch.json', {
+        method: 'POST', keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ changes, expected }),
+      });
+      if (result.status === 409) {
+        const res = await request(STATE_URL);
+        if (!res.ok) throw Error();
+        const latest = await res.json();
+        for (const key of Object.keys(changes)) {
+          if (JSON.stringify(latest[key] ?? null) === JSON.stringify(expected[key])) continue;
+          acknowledged[key] = latest[key];
+          if (latest[key] !== undefined) {
+            baseline[key] = clone(latest[key]);
+            if (JSON.stringify(userState[key]) === JSON.stringify(changes[key])) userState[key] = latest[key];
+          }
+        }
+        console.warn('[FigCN] 其他窗口已修改同一偏好，已保留最新保存值。');
+      } else {
+        if (!result.ok) throw Error();
+        Object.assign(acknowledged, changes);
+        Object.assign(baseline, changes);
+      }
+      saveRetry = 1000;
+      persistState();
+    } catch {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(flushState, saveRetry);
+      saveRetry = Math.min(30000, saveRetry * 2);
+    } finally { saving = false; }
+  }
+
+  window.addEventListener('pagehide', flushState);
 
   function injectBaseStyles() {
     if (document.getElementById('figcn-enhance-style')) return;
@@ -1633,7 +1688,7 @@
 
     scheduleScan();
     return async function refreshFonts() {
-      const res = await fetch(CONFIG_URL, { cache: 'no-store' });
+      const res = await request(CONFIG_URL);
       if (!res.ok) throw Error('Font rules unavailable');
       if (!replaceFonts((await res.json()).rules?.fonts)) return;
       hideFontTooltip();
@@ -2546,7 +2601,7 @@
 
     setInterval(() => { if (active !== (inEditor() && byName.size > 0)) reset(); }, 1500);
     return async function refreshPlugins() {
-      const res = await fetch('/__figcn__/plugins.json?v=' + version, {cache:'no-store'});
+      const res = await request('/__figcn__/plugins.json?v=' + version);
       if (res.status === 204) return;
       if (!res.ok) throw Error('Plugin catalog unavailable');
       const file = await res.json();

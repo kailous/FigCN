@@ -184,6 +184,18 @@ fn normalize_title(name: &str) -> String {
         .collect()
 }
 
+struct PendingCall {
+    bridge: String,
+    reply: oneshot::Sender<Result<Value, String>>,
+}
+
+struct CallGuard<'a>(&'a McpState, &'a str);
+impl Drop for CallGuard<'_> {
+    fn drop(&mut self) {
+        self.0.pending_calls.remove(self.1);
+    }
+}
+
 pub struct McpState {
     port: u16,
     next_id: AtomicU64,
@@ -192,7 +204,7 @@ pub struct McpState {
     /// 已连接的 Figma Bridge 插件客户端 (clientId -> tx)
     bridge_clients: RwLock<BTreeMap<String, Bridge>>,
     /// 挂起等待插件结果的调用 (callId -> oneshot)
-    pending_calls: DashMap<String, oneshot::Sender<Result<Value, String>>>,
+    pending_calls: DashMap<String, PendingCall>,
 }
 
 impl McpState {
@@ -204,6 +216,21 @@ impl McpState {
             bridge_clients: RwLock::default(),
             pending_calls: DashMap::new(),
         })
+    }
+
+    fn disconnect(&self, id: &str) {
+        let mut clients = self.bridge_clients.write().unwrap();
+        clients.remove(id);
+        broadcast_active(&clients);
+        drop(clients);
+        let calls: Vec<_> = self.pending_calls.iter()
+            .filter(|call| call.bridge == id)
+            .map(|call| call.key().clone()).collect();
+        for key in calls {
+            if let Some((_, call)) = self.pending_calls.remove(&key) {
+                let _ = call.reply.send(Err("Bridge 已断开，执行结果未知。请重新确认文件并读回改动，勿直接重试写入。".into()));
+            }
+        }
     }
 
     fn gen_id(&self, prefix: &str) -> String {
@@ -428,10 +455,22 @@ impl McpState {
         if !pack.tools.iter().any(|t| t["name"] == tool) {
             return Err("能力包不支持该工具".into());
         }
+        if tool == "figma_batch_set_text" {
+            let updates = args["updates"].as_array().ok_or("updates 必须是数组")?;
+            let mut ids = std::collections::HashSet::new();
+            if updates.is_empty() || updates.iter().any(|item| {
+                let id = item["nodeId"].as_str().unwrap_or("").trim();
+                id.is_empty() || !ids.insert(id) || !item["text"].is_string()
+            }) {
+                return Err("每项必须包含唯一的 nodeId 和字符串 text，清空请显式传空字符串".into());
+            }
+        }
         let target = args
             .as_object_mut()
             .ok_or("工具参数必须为对象")?
             .remove("bridgeId");
+        let call_id = self.gen_id("call");
+        let (tx, rx) = oneshot::channel();
         let (id, sender) = {
             let clients = self.bridge_clients.read().unwrap();
             if tool != "figma_get_status" && !clients.is_empty() {
@@ -471,12 +510,10 @@ impl McpState {
                     pack.version, client.version
                 ));
             }
+            self.pending_calls.insert(call_id.clone(), PendingCall { bridge: id.clone(), reply: tx });
             (id.clone(), client.sender.clone())
         };
-
-        let call_id = self.gen_id("call");
-        let (tx, rx) = oneshot::channel();
-        self.pending_calls.insert(call_id.clone(), tx);
+        let _guard = CallGuard(self, &call_id);
 
         let payload = json!({
             "packVersion": pack.version,
@@ -504,7 +541,6 @@ impl McpState {
                     )))
                     .is_err()
                 {
-                    self.pending_calls.remove(&call_id);
                     return Err("传输中断，请重新连接 Bridge".into());
                 }
                 start = end;
@@ -514,7 +550,6 @@ impl McpState {
         let sse_frame = format!("event: command\ndata: {data}\n\n");
 
         if sender.send(Bytes::from(sse_frame)).is_err() {
-            self.pending_calls.remove(&call_id);
             return Err(
                 "FigCN Bridge 连接已断开，请确认 Figma 中的插件窗口仍处于打开状态。".to_string(),
             );
@@ -534,13 +569,11 @@ impl McpState {
                 data
             }),
             Ok(Err(_)) => {
-                self.pending_calls.remove(&call_id);
                 Err("等待 FigCN Bridge 响应时通道被关闭。".to_string())
             }
             Err(_) => {
-                self.pending_calls.remove(&call_id);
                 Err(format!(
-                    "调用 {tool} 超时（超过 {timeout_secs} 秒）。请确认 Figma 窗口未卡顿且 FigCN Bridge 插件已连接。"
+                    "调用 {tool} 超时（超过 {timeout_secs} 秒）。结果未知，请确认目标文件并读回改动，勿直接重试写入。"
                 ))
             }
         }
@@ -918,9 +951,7 @@ async fn handle_path(
             let body = ChannelBody {
                 rx,
                 on_drop: Some(Box::new(move || {
-                    let mut clients = cleanup_state.bridge_clients.write().unwrap();
-                    clients.remove(&cleanup_id);
-                    broadcast_active(&clients);
+                    cleanup_state.disconnect(&cleanup_id);
                     println!("[FigCN] MCP 桥接插件已断开 ({cleanup_id})");
                 })),
             }
@@ -970,9 +1001,11 @@ async fn handle_path(
                         .error
                         .unwrap_or_else(|| "FigCN Bridge 执行失败".to_string()))
                 };
-                let _ = sender.send(res);
+                if sender.reply.send(res).is_ok() {
+                    return json_response(StatusCode::OK, &json!({ "ok": true }));
+                }
             }
-            json_response(StatusCode::OK, &json!({ "ok": true }))
+            json_response(StatusCode::GONE, &json!({ "error": "调用已结束" }))
         }
 
         _ => json_response(StatusCode::NOT_FOUND, &json!({ "error": "Not Found" })),
@@ -1269,6 +1302,22 @@ mod schema_tests {
             );
             rx
         };
+        let mut test = connect("cancel", &version);
+        for abort in [true, false] {
+            let mc = state.clone();
+            let task = tokio::spawn(async move {
+                mc.invoke_bridge("figma_get_status", json!({"bridgeId":"cancel"}), 10, "").await
+            });
+            test.recv().await.unwrap();
+            if abort {
+                task.abort();
+                assert!(task.await.unwrap_err().is_cancelled());
+            } else {
+                state.disconnect("cancel");
+                assert!(task.await.unwrap().unwrap_err().contains("结果未知"));
+            }
+            assert!(state.pending_calls.is_empty());
+        }
         let mut live = connect("a", &version);
         let mut old = connect("b", "0.0.1");
         let _silent = connect("c", &version);
@@ -1287,7 +1336,7 @@ mod schema_tests {
                 .pending_calls
                 .remove(cmd["callId"].as_str().unwrap())
                 .unwrap();
-            tx.send(Ok(json!({"fileName":"R1","readOnly":true})))
+            tx.reply.send(Ok(json!({"fileName":"R1","readOnly":true})))
                 .unwrap();
         };
         let (result, ()) = tokio::join!(

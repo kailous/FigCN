@@ -168,8 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        if state.phase == .running || state.phase == .starting {
-            state.stopProxy()
-        }
+        do { try state.shutdownProxy() }
+        catch { NSLog("FigCN 恢复代理失败：%@", error.localizedDescription) }
     }
 }

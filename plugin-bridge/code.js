@@ -1,4 +1,4 @@
-const BRIDGE_VERSION = '1.1.0';
+const BRIDGE_VERSION = '1.1.1';
 // FigCN Bridge — 官方 Figma Plugin API 轻量桥接执行器
 const FULL_SIZE = { width: 312, height: 404 };
 const MINI_SIZE = { width: 164, height: 32 };
@@ -1255,7 +1255,9 @@ async function runBatch(args, readOnly) {
     linked(step.args);
     if (step.ref !== undefined) {
       check(typeof step.ref === 'string' && /^[a-zA-Z][\w-]*$/.test(step.ref) && !refs.has(step.ref), '无效或重复引用');
-      refs.set(step.ref, true);
+      const multiple = ['clone_nodes', 'move_nodes', 'align_nodes'].includes(step.action) && step.args.nodeIds.length !== 1;
+      refs.set(step.ref, !multiple && step.action !== 'ungroup_nodes' &&
+        !(step.action === 'edit_style' && step.args.action === 'apply'));
     }
     plans.push({ action:step.action, ref:step.ref, targets:pickFields(step.args,'nodeId nodeIds parentId instanceId styleId variableId collectionId') });
   }
@@ -1829,19 +1831,27 @@ async function executeTool(tool, args, readOnly, inBatch = false) {
     case 'figma_batch_set_text': {
       const updates = Array.isArray(args.updates) ? args.updates : [];
       if (!updates.length) throw new Error('updates 列表不能为空');
+      const ids = new Set();
+      for (const item of updates) {
+        const id = item && typeof item.nodeId === 'string' && item.nodeId.trim();
+        check(id && typeof item.text === 'string', '每项需要 nodeId 和字符串 text，清空请显式传空字符串');
+        check(!ids.has(id), '重复的 nodeId：' + id);
+        ids.add(id);
+      }
       const succeeded = [];
       const failed = [];
       for (const item of updates) {
-        const nodeId = String(item && item.nodeId ? item.nodeId : '').trim();
-        const newText = item && typeof item.text === 'string' ? item.text : '';
+        const nodeId = item.nodeId.trim();
         try {
           const node = await figma.getNodeByIdAsync(nodeId);
           if (!node || node.type !== 'TEXT') {
             failed.push({ nodeId, error: '节点不存在或不是文本图层' });
             continue;
           }
+          const previous = node.characters;
           await loadFontsForTextNode(node);
-          node.characters = newText;
+          check(!node.removed && node.characters === previous, '文字已被其他操作修改，请读回后确认');
+          node.characters = item.text;
           succeeded.push({ nodeId, name: node.name });
         } catch (err) {
           failed.push({ nodeId, error: String(err && err.message ? err.message : err) });

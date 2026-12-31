@@ -102,12 +102,16 @@ pub fn manage(base: &Path, action: &str, file: Option<&Path>) -> Result<String> 
         fs::rename(&backup, &dir)?;
     }
     let old = read(&dir).ok();
+    // A rollback pins only that signed version. Explicit install clears the pin.
+    let pin = base.join("mcp-rollback");
+    let pinned = fs::read_to_string(&pin).ok();
     let builtin = verify(BUILTIN)?;
     let prior = old.as_ref().map(|x| &x.0).unwrap_or(&builtin);
     let data = match action {
         "ensure" => old
             .as_ref()
-            .filter(|x| number(&x.0.version).ok() >= number(&builtin.version).ok())
+            .filter(|x| pinned.as_ref() == Some(&x.0.version)
+                || number(&x.0.version).ok() >= number(&builtin.version).ok())
             .map(|x| x.1.clone())
             .unwrap_or_else(|| BUILTIN.to_vec()),
         "rollback" => read(&backup).context("没有可用的上一版")?.1,
@@ -155,6 +159,18 @@ pub fn manage(base: &Path, action: &str, file: Option<&Path>) -> Result<String> 
             );
         }
     }
+    let icons: [(&str, &[u8]); 2] = [
+        ("icon.png", include_bytes!("../../mcp/plugin-bridge/icon.png")),
+        ("icon.svg", include_bytes!("../../mcp/plugin-bridge/icon.svg")),
+    ];
+    let update_pin = || -> Result<()> {
+        if action == "rollback" {
+            fs::write(&pin, &p.version)?;
+        } else if action == "install" && pin.exists() {
+            fs::remove_file(&pin)?;
+        }
+        Ok(())
+    };
     let files = [
         ("code.js", p.code.as_bytes()),
         ("ui.html", p.ui.as_bytes()),
@@ -165,6 +181,13 @@ pub fn manage(base: &Path, action: &str, file: Option<&Path>) -> Result<String> 
         .iter()
         .all(|(k, v)| fs::read(dir.join(k)).ok().as_deref() == Some(*v))
     {
+        for (name, bytes) in icons {
+            if !dir.join(name).try_exists()? {
+                fs::OpenOptions::new().write(true).create_new(true).open(dir.join(name))
+                    .and_then(|mut file| std::io::Write::write_all(&mut file, bytes))?;
+            }
+        }
+        update_pin()?;
         return Ok(format!(
             "能力包 {} · {} 个工具",
             p.version,
@@ -191,6 +214,11 @@ pub fn manage(base: &Path, action: &str, file: Option<&Path>) -> Result<String> 
                 fs::copy(entry.path(), stage.join(name))?;
             }
         }
+        for (name, bytes) in icons {
+            if !stage.join(name).exists() {
+                fs::write(stage.join(name), bytes)?;
+            }
+        }
         if backup.exists() {
             ensure!(
                 backup.join("manifest.json").is_file() || backup.join("mcp-pack.json").is_file(),
@@ -213,6 +241,7 @@ pub fn manage(base: &Path, action: &str, file: Option<&Path>) -> Result<String> 
         let _ = fs::remove_dir_all(stage);
     }
     result?;
+    update_pin()?;
     Ok(format!(
         "能力包 {} · {} 个工具，请重开 Bridge 并刷新工具列表",
         p.version,
@@ -255,10 +284,20 @@ mod tests {
         let base = std::env::temp_dir().join(format!("figcn-test-pack-{}", std::process::id()));
         manage(&base, "ensure", None).unwrap();
         let dir = base.join("plugin-bridge");
+        assert!(dir.join("icon.svg").is_file());
+        fs::remove_file(dir.join("icon.png")).unwrap();
+        fs::write(dir.join("icon.svg"), "custom").unwrap();
+        manage(&base, "ensure", None).unwrap();
+        assert!(dir.join("icon.png").is_file());
+        assert_eq!(fs::read_to_string(dir.join("icon.svg")).unwrap(), "custom");
         fs::write(dir.join("code.js"), "broken").unwrap();
         manage(&base, "ensure", None).unwrap();
         assert_eq!(fs::read_to_string(dir.join("code.js")).unwrap(), p.code);
         assert!(manage(&base, "rollback", None).is_ok());
+        assert_eq!(fs::read_to_string(base.join("mcp-rollback")).unwrap(), p.version);
+        manage(&base, "ensure", None).unwrap();
+        manage(&base, "install", Some(&dir.join("mcp-pack.json"))).unwrap();
+        assert!(!base.join("mcp-rollback").exists());
         fs::remove_dir_all(base).unwrap();
     }
 }
