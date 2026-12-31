@@ -4,7 +4,7 @@ const SITE = "https://figcn.rainforest.org.cn";
 
 const STATIC_URLS = [
   { loc: `${SITE}/mcp.html`, lastmod: "2026-12-31" },
-  { loc: `${SITE}/plugins.html`, lastmod: "2026-12-26" },
+  { loc: `${SITE}/plugins.html`, lastmod: "2026-12-31" },
   { loc: `${SITE}/guides.html`, lastmod: "2026-12-26" },
   { loc: `${SITE}/figma-chinese-plugin-search.html`, lastmod: "2026-12-27" },
   { loc: `${SITE}/figma-plugin-sidebar.html`, lastmod: "2026-12-25" },
@@ -15,7 +15,7 @@ const STATIC_URLS = [
   { loc: `${SITE}/`, lastmod: "2026-12-31", image: `${SITE}/preview.png` },
   { loc: `${SITE}/compare.html`, lastmod: "2026-12-30" },
   { loc: `${SITE}/help.html`, lastmod: "2026-12-31" },
-  { loc: `${SITE}/community.html`, lastmod: "2026-12-21" },
+  { loc: `${SITE}/community.html`, lastmod: "2026-12-31" },
   { loc: `${SITE}/changelog.html`, lastmod: "2026-12-31" },
   { loc: `${SITE}/figma-slow-fix.html`, lastmod: "2026-12-30" },
   { loc: `${SITE}/figma-chinese-fonts.html`, lastmod: "2026-12-27" },

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigCN 更新日志 — v4.2.4 批量处理素材与设计图层</title>
-  <meta name="description" content="FigCN 4.2.4 内置 Bridge 1.1.0，共 67 个 MCP 工具。新增批量导入和替换本地图片、批量导出、富文本、自动布局、组件变体及静态 HTML 转图层。请完整升级应用，重开 Bridge 并刷新工具列表。" />
+  <title>FigCN 更新日志 — v4.2.5 代理恢复与批量改稿稳定性更新</title>
+  <meta name="description" content="FigCN 4.2.5 改善代理恢复、更新失败回滚和断线提示。Bridge 1.1.1 加强批量文字校验。请完整升级应用并重开 Bridge。曾自定义 MCP 端口的用户请将 AI 客户端改为 18456。" />
   <meta name="keywords" content="FigCN 更新日志,常用插件侧边栏,FigCN MCP,FigCN 下载,Figma 汉化最新版本,Figma 智能加速,Figma 中文搜插件,Figma UI3" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
@@ -24,8 +24,8 @@
   <meta property="og:site_name" content="FigCN" />
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/changelog.html" />
-  <meta property="og:title" content="FigCN 更新日志 — v4.2.4 批量处理素材与设计图层" />
-  <meta property="og:description" content="FigCN 4.2.4 内置 Bridge 1.1.0，共 67 个 MCP 工具。新增批量导入和替换本地图片、批量导出、富文本、自动布局、组件变体及静态 HTML 转图层。请完整升级应用，重开 Bridge 并刷新工具列表。" />
+  <meta property="og:title" content="FigCN 更新日志 — v4.2.5 代理恢复与批量改稿稳定性更新" />
+  <meta property="og:description" content="FigCN 4.2.5 改善代理恢复、更新失败回滚和断线提示。Bridge 1.1.1 加强批量文字校验。请完整升级应用并重开 Bridge。曾自定义 MCP 端口的用户请将 AI 客户端改为 18456。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
   <link rel="stylesheet" href="./style.css" />
@@ -224,11 +224,33 @@
       </div>
 
       <div class="release-list">
-        <article class="release-card latest" id="v4.2.4">
+        <article class="release-card latest" id="v4.2.5">
+          <div class="release-head">
+            <div class="release-ver">
+              <h2>v4.2.5</h2>
+              <span class="badge-latest">最新版</span>
+            </div>
+            <time class="release-date" datetime="2026-12-31">2026-12-31</time>
+          </div>
+          <ul>
+            <li>修复启动中断和端口切换后的代理恢复问题。其他工具已接管时，停止服务会保留其设置。macOS 增加遗留代理恢复入口。</li>
+            <li>应用更新遇到下载停滞时会结束等待，替换文件失败时尝试恢复旧版。Windows 更新失败后可按提示查找备份。</li>
+            <li>Bridge 1.1.1 在批量修改文字前检查缺失内容和重复图层。断线时若结果未知，请先核对画布再继续。AI 接入提示词已同步更新。</li>
+            <li>改善官网社区翻页、回复和下载失败后的重试。编辑器会在资源加载失败后重试，并提示多个窗口的设置冲突。</li>
+            <li>请完整升级 FigCN，重开 Bridge 并刷新工具列表。曾自定义 MCP 端口的用户请把 AI 客户端地址改为 <code>http://127.0.0.1:18456/mcp</code>。</li>
+          </ul>
+          <div class="release-links">
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-mac-arm64.zip" download>下载 macOS 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-win-x64.zip" download>下载 Windows 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-Bridge.zip" download>Bridge 离线备用包</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/tag/v4.2.5" target="_blank" rel="noopener noreferrer">查看 Release 说明 →</a>
+          </div>
+        </article>
+
+        <article class="release-card" id="v4.2.4">
           <div class="release-head">
             <div class="release-ver">
               <h2>v4.2.4</h2>
-              <span class="badge-latest">最新版</span>
             </div>
             <time class="release-date" datetime="2026-12-31">2026-12-31</time>
           </div>

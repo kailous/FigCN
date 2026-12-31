@@ -1,8 +1,8 @@
 {
-  "version": "4.2.4",
+  "version": "4.2.5",
   "download_url": "https://figcn.rainforest.org.cn/",
-  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.2.4",
-  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.4/FigCN-mac-arm64.zip",
-  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.4/FigCN-win-x64.zip",
-  "notes": "FigCN 4.2.4 内置 Bridge 1.1.0，共 67 个 MCP 工具。新增批量导入和替换本地图片、批量导出、富文本、自动布局、组件变体及静态 HTML 转图层。请完整升级应用，重开 Bridge 并刷新工具列表。"
+  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.2.5",
+  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-mac-arm64.zip",
+  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-win-x64.zip",
+  "notes": "FigCN 4.2.5 改善代理恢复、更新失败回滚和断线提示。Bridge 1.1.1 加强批量文字校验。请完整升级应用并重开 Bridge。曾自定义 MCP 端口的用户请将 AI 客户端改为 18456。"
 }

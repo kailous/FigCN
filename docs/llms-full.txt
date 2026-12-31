@@ -2,12 +2,12 @@
 
 > FigCN 是免费开源的 Figma 中文增强助手，适用于官方桌面客户端和网页版。它通过本地代理提供中文界面和智能加速，也可通过 FigCN Bridge 将设计文件连接到支持本地 MCP 的 AI 助手。
 
-- [FigCN 4.2.4 更新说明](https://figcn.rainforest.org.cn/changelog.html#v4.2.4)（2026-12-31）。最新版本和下载地址以 [官网版本信息](https://figcn.rainforest.org.cn/version.json) 为准。
+- [FigCN 4.2.5 更新说明](https://figcn.rainforest.org.cn/changelog.html#v4.2.5)（2026-12-31）。最新版本和下载地址以 [官网版本信息](https://figcn.rainforest.org.cn/version.json) 为准。
 - macOS 13+（Apple Silicon）和 Windows 10/11 x64（需要 .NET 8 Desktop Runtime）。当前两款应用解压后均在 10 MB 以内。
 - [中文插件清单与提交](https://figcn.rainforest.org.cn/plugins.html) 在「设置 → 效率增强」开启「中文搜插件」，在 Figma 的「工具」面板输入「斜切」查找 Skew。已收录的插件会同时显示中文名和英文原名，悬停时可查看中文简介。插件内部界面保持原样。
 - [中文搜索与上下文菜单](https://figcn.rainforest.org.cn/#shortcuts)：用中文或拼音找字体，用中文搜插件，按图层类型显示快捷操作。
 - [常用插件侧边栏](https://figcn.rainforest.org.cn/#bridge-demo)：从工具面板固定插件。只有 FigCN Bridge 收起后继续运行，普通插件正常关闭。
-- [MCP 能力专题](https://figcn.rainforest.org.cn/mcp.html) FigCN 4.2.4 与 Bridge 1.1.0 提供 67 个工具，支持批量素材导入导出、富文本与自动布局、组件变体、设计上下文和静态 HTML 转图层。
+- [MCP 能力专题](https://figcn.rainforest.org.cn/mcp.html) MCP 端口固定为 18456，曾自定义端口的用户请同步调整 AI 客户端。FigCN 4.2.5 与 Bridge 1.1.1 提供 67 个工具，支持批量素材导入导出、富文本与自动布局、组件变体、设计上下文和静态 HTML 转图层。
 - [AI 协作](https://figcn.rainforest.org.cn/#agents)：支持连接本地 MCP 服务的 Agent。FigCN 不限调用次数，外部工具和模型有各自的额度和费用。
 - [连接 AI 助手](https://figcn.rainforest.org.cn/help.html#ai)：在「设置 → AI MCP」复制通用提示词，首次导入 Bridge 后用 figma_get_status 验证。仅查看时请开启只读保护。
 
@@ -96,11 +96,11 @@
 
 在 FigCN 开启 MCP 服务，复制 Bridge 插件的 manifest.json 路径。在 Figma 桌面端的「插件 → 开发」中选择从清单导入插件，首次导入后在目标文件里运行 FigCN Bridge。
 
-在「设置 → AI MCP」复制 AI 接入提示词并发给 AI 助手。也可以手动添加服务，粘贴 FigCN 显示的地址。默认使用 http://127.0.0.1:18456/mcp；仅支持 SSE 的客户端可使用 http://127.0.0.1:18456/sse。修改过端口时以应用显示为准。
+在「设置 → AI MCP」复制 AI 接入提示词并发给 AI 助手。也可以手动添加服务，粘贴 FigCN 显示的地址。默认使用 http://127.0.0.1:18456/mcp；仅支持 SSE 的客户端可使用 http://127.0.0.1:18456/sse。
 
 看到「已连接」后，先开启只读保护，选中一张卡片，试着问「这张卡片用了哪些颜色？」需要改稿时再关闭只读保护。
 
-FigCN 4.2.4 内置 Bridge 1.1.0，提供 [67 个 MCP 工具](https://figcn.rainforest.org.cn/mcp.html)。本地目录导入和批量保存需要配套内核。升级应用后重开各文件中的 Bridge 并刷新工具列表。日常从「设置 → AI MCP → 更新插件」获取签名能力包，无需单独下载 ZIP。提示词可独立更新，重新复制即可使用。
+FigCN 4.2.5 内置 Bridge 1.1.1，提供 [67 个 MCP 工具](https://figcn.rainforest.org.cn/mcp.html)。本地目录导入和批量保存需要配套内核。升级应用后重开各文件中的 Bridge 并刷新工具列表。日常从「设置 → AI MCP → 更新插件」获取签名能力包，无需单独下载 ZIP。提示词可独立更新，重新复制即可使用。
 
 多文件同时打开时，先确认目标文件。读取大型页面可按 nextOffset 继续翻页。导出 PNG 或 SVG 时可指定 output=file，保存到用户主目录的 .figcn/exports/，每个文件最大 16 MiB。带 Origin 的请求只支持内联导出和删除预览。
 
