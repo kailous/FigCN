@@ -233,6 +233,7 @@
             <time class="release-date" datetime="2026-12-31">2026-12-31</time>
           </div>
           <ul>
+            <li>新增 Intel Mac 版，支持 macOS 13 及以上。尚未经过 Intel Mac 实机测试，遇到问题请<a class="inline-link" href="./community.html?cat=bug">反馈</a>。</li>
             <li>修复启动中断和端口切换后的代理恢复问题。其他工具已接管时，停止服务会保留其设置。macOS 增加遗留代理恢复入口。</li>
             <li>应用更新遇到下载停滞时会结束等待，替换文件失败时尝试恢复旧版。Windows 更新失败后可按提示查找备份。</li>
             <li>Bridge 1.1.1 在批量修改文字前检查缺失内容和重复图层。断线时若结果未知，请先核对画布再继续。AI 接入提示词已同步更新。</li>
@@ -240,7 +241,8 @@
             <li>请完整升级 FigCN，重开 Bridge 并刷新工具列表。曾自定义 MCP 端口的用户请把 AI 客户端地址改为 <code>http://127.0.0.1:18456/mcp</code>。</li>
           </ul>
           <div class="release-links">
-            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-mac-arm64.zip" download>下载 macOS 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-mac-arm64.zip" download>下载 Mac 版 · Apple Silicon</a>
+            <a class="inline-link" href="./#intelDownloadBtn">下载 Mac 版 · Intel</a>
             <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-win-x64.zip" download>下载 Windows 版</a>
             <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-Bridge.zip" download>Bridge 离线备用包</a>
             <a class="inline-link" href="https://github.com/kailous/FigCN/releases/tag/v4.2.5" target="_blank" rel="noopener noreferrer">查看 Release 说明 →</a>

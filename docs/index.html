@@ -43,7 +43,7 @@
   <meta name="twitter:image" content="https://figcn.rainforest.org.cn/figma-figcn.png" />
 
   <link rel="preconnect" href="https://api.github.com" crossorigin />
-  <link rel="stylesheet" href="./style.css?v=414" />
+  <link rel="stylesheet" href="./style.css?v=425-intel" />
 
   <!-- Structured Data (JSON-LD) -->
   <script type="application/ld+json">
@@ -79,7 +79,7 @@
         "releaseNotes": "https://figcn.rainforest.org.cn/changelog.html#v4.2.5",
         "featureList": ["Figma 中文界面", "中文字体与插件搜索", "本地 MCP 接入", "设计稿分页读取", "PNG 和 SVG 本地导出"],
         "applicationCategory": "UtilitiesApplication",
-        "operatingSystem": "macOS 13 及以上（Apple Silicon）或 Windows 10/11 x64",
+        "operatingSystem": "macOS 13 及以上（Apple Silicon 或 Intel）或 Windows 10/11 x64",
         "inLanguage": "zh-CN",
         "image": "https://figcn.rainforest.org.cn/favicon-192x192.png",
         "screenshot": "https://figcn.rainforest.org.cn/figma-figcn.png",
@@ -198,16 +198,16 @@
       <div class="hero-content">
         <div class="eyebrow">
           <span class="eyebrow-dot"></span>
-          FigCN 4.1 · 中文汉化 · 智能加速 · AI 协作
+          FigCN 4.2.5 · 中文汉化 · 智能加速 · AI 协作
         </div>
         <h1>不用改客户端，<br />让 Figma 说中文。</h1>
         <p class="hero-sub">
           在熟悉的 Figma 里，用中文找字体、搜插件，把常用工具留在手边。接入 WorkBuddy、DeepSeek Harness 等 AI 助手，FigCN 不限 MCP 调用次数。
         </p>
         <div class="cta-group">
-          <a class="btn btn-white" id="macDownloadBtn" href="https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-mac-arm64.zip" download>下载 macOS 版 <span class="btn-ver" data-ver-badge>v4.2.5</span></a>
+          <a class="btn btn-white" id="macDownloadBtn" href="https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-mac-arm64.zip" download>下载 Mac 版 · Apple Silicon <span class="btn-ver" data-ver-badge>v4.2.5</span></a>
+          <a class="btn" id="intelDownloadBtn" href="https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-mac-x86_64.zip" aria-haspopup="dialog" aria-controls="intelModal" aria-describedby="intelNote" download>下载 Mac 版 · Intel <span class="btn-ver">v4.2.5</span></a>
           <a class="btn" id="winDownloadBtn" href="https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-win-x64.zip" download>下载 Windows 版 <span class="btn-ver" data-ver-badge>v4.2.5</span></a>
-          <a class="btn btn-ghost" href="#usage">三步上手 →</a>
         </div>
         <div class="build-status-card" id="buildStatusCard" role="status" aria-live="polite" hidden>
           <div class="build-status-head">
@@ -224,7 +224,7 @@
             <span class="build-fallback" id="buildFallback" hidden></span>
           </div>
         </div>
-        <p class="platform-note">macOS 13+ · Apple Silicon　/　Windows x64</p>
+        <p class="platform-note">macOS 13+　/　Windows 10/11 x64　<a class="inline-link" href="#usage">三步上手 →</a> <span id="intelNote">Intel 版尚未经过实机测试，遇到问题请<a class="inline-link" href="./community.html?cat=bug">反馈</a>。</span></p>
         <div class="hero-metrics">
           <span><strong>零修改</strong> 官方正版客户端</span>
           <span><strong>双路择优</strong> 免改 hosts 智能加速</span>
@@ -663,6 +663,17 @@
     </span>
   </footer>
 
+  <dialog class="modal-card" id="intelModal" aria-labelledby="intelTitle" aria-describedby="intelDescription">
+    <button type="button" class="modal-close" id="intelClose" aria-label="关闭弹窗" autofocus>×</button>
+    <div class="modal-badge">Intel Mac · macOS 13+</div>
+    <h3 id="intelTitle">Intel 版尚未经过实机测试</h3>
+    <p id="intelDescription">请先在「关于本机」中确认处理器为 Intel。如果遇到问题，请到社区反馈，并附上 Mac 型号、macOS 版本和复现步骤。无需登录。</p>
+    <div class="modal-actions">
+      <a class="modal-btn modal-btn-ghost" href="./community.html?cat=bug">反馈问题</a>
+      <a class="modal-btn modal-btn-primary" id="intelConfirm" href="https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-mac-x86_64.zip" download>继续下载 <span class="btn-ver">v4.2.5</span></a>
+    </div>
+  </dialog>
+
   <div class="modal-backdrop" id="winModal" role="dialog" aria-modal="true" aria-labelledby="winModalTitle" hidden>
     <div class="modal-card">
       <button type="button" class="modal-close" id="winModalClose" aria-label="关闭弹窗">×</button>
@@ -704,6 +715,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=425" defer></script>
+  <script src="./app.js?v=425-intel" defer></script>
 </body>
 </html>

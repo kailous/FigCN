@@ -13,14 +13,14 @@
 
 | 平台 | 最低要求 |
 | --- | --- |
-| macOS | macOS 13.0 (Ventura) 及以上（当前安装包适用于 Apple Silicon） |
+| macOS | macOS 13.0 (Ventura) 及以上（Apple Silicon 或 Intel） |
 | Windows | Windows 10 / 11 x64 测试版（需安装 .NET 8 Desktop Runtime） |
 
 ## 3. 安装与首次使用
 
 ### macOS
 
-1. 从 Release 下载或通过 `bash scripts/build-macos-app.sh` 构建得到 `FigCN.app`，拖入 `/Applications`。
+1. M 系列芯片请选择 Apple Silicon 版，Intel 处理器请选择 [Intel 版](https://figcn.rainforest.org.cn/#intelDownloadBtn)。Intel 版尚未经过实机测试，遇到问题请[反馈](https://figcn.rainforest.org.cn/community.html?cat=bug)。从 Release 下载或通过 `bash scripts/build-macos-app.sh` 构建得到 `FigCN.app`，拖入 `/Applications`。
 2. 首次打开若提示无法验证开发者，可在系统设置「隐私与安全性」中允许运行，或在终端执行：
    ```bash
    xattr -dr com.apple.quarantine /Applications/FigCN.app

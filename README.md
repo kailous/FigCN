@@ -15,6 +15,7 @@ FigCN 是一款免费的开源工具，让 Figma 官方桌面端和网页版显�
 | 系统 | 最新版 | 运行环境 |
 | --- | --- | --- |
 | macOS | [下载 Apple Silicon 版](https://github.com/kailous/FigCN/releases/latest/download/FigCN-mac-arm64.zip) | macOS 13 及以上，菜单栏应用 |
+| macOS | [下载 Intel 版](https://figcn.rainforest.org.cn/#intelDownloadBtn) | macOS 13 及以上，尚未经过实机测试，遇到问题请[反馈](https://figcn.rainforest.org.cn/community.html?cat=bug) |
 | Windows | [下载 x64 版](https://github.com/kailous/FigCN/releases/latest/download/FigCN-win-x64.zip) | Windows 10 / 11，需 .NET 8 桌面运行时 |
 
 Windows 版尚未完成实机测试。请解压整个压缩包，保留主程序旁的 `figcn-core.exe` 和 `plugin-bridge` 文件夹。

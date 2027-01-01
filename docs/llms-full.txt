@@ -3,7 +3,7 @@
 > FigCN 是免费开源的 Figma 中文增强助手，适用于官方桌面客户端和网页版。它通过本地代理提供中文界面和智能加速，也可通过 FigCN Bridge 将设计文件连接到支持本地 MCP 的 AI 助手。
 
 - [FigCN 4.2.5 更新说明](https://figcn.rainforest.org.cn/changelog.html#v4.2.5)（2026-12-31）。最新版本和下载地址以 [官网版本信息](https://figcn.rainforest.org.cn/version.json) 为准。
-- macOS 13+（Apple Silicon）和 Windows 10/11 x64（需要 .NET 8 Desktop Runtime）。当前两款应用解压后均在 10 MB 以内。
+- macOS 13+（Apple Silicon 或 Intel）和 Windows 10/11 x64（需要 .NET 8 Desktop Runtime）。各安装包解压后均在 10 MB 以内。[Intel 版](https://figcn.rainforest.org.cn/#intelDownloadBtn)尚未经过实机测试，遇到问题请[反馈](https://figcn.rainforest.org.cn/community.html?cat=bug)。
 - [中文插件清单与提交](https://figcn.rainforest.org.cn/plugins.html) 在「设置 → 效率增强」开启「中文搜插件」，在 Figma 的「工具」面板输入「斜切」查找 Skew。已收录的插件会同时显示中文名和英文原名，悬停时可查看中文简介。插件内部界面保持原样。
 - [中文搜索与上下文菜单](https://figcn.rainforest.org.cn/#shortcuts)：用中文或拼音找字体，用中文搜插件，按图层类型显示快捷操作。
 - [常用插件侧边栏](https://figcn.rainforest.org.cn/#bridge-demo)：从工具面板固定插件。只有 FigCN Bridge 收起后继续运行，普通插件正常关闭。
@@ -26,14 +26,14 @@
 
 | 平台 | 最低要求 |
 | --- | --- |
-| macOS | macOS 13.0 (Ventura) 及以上（当前安装包适用于 Apple Silicon） |
+| macOS | macOS 13.0 (Ventura) 及以上（Apple Silicon 或 Intel） |
 | Windows | Windows 10 / 11 x64（需安装 .NET 8 Desktop Runtime） |
 
 ## 3. 安装与首次使用
 
 ### macOS
 
-1. 从 Release 下载或通过 `bash scripts/build-macos-app.sh` 构建得到 `FigCN.app`，拖入 `/Applications`。
+1. M 系列芯片请选择 Apple Silicon 版，Intel 处理器请选择 [Intel 版](https://figcn.rainforest.org.cn/#intelDownloadBtn)。Intel 版尚未经过实机测试，遇到问题请[反馈](https://figcn.rainforest.org.cn/community.html?cat=bug)。从 Release 下载或通过 `bash scripts/build-macos-app.sh` 构建得到 `FigCN.app`，拖入 `/Applications`。
 2. 首次打开若提示无法验证开发者，可在系统设置「隐私与安全性」中允许运行，或在终端执行：
    ```bash
    xattr -dr com.apple.quarantine /Applications/FigCN.app

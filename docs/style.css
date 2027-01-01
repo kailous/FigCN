@@ -1433,6 +1433,31 @@ footer a:hover {
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+#intelModal {
+  position: fixed;
+  margin: auto;
+  width: min(440px, calc(100% - 32px));
+  color: var(--text);
+  transform: none;
+}
+#intelModal::backdrop {
+  background: rgba(5, 6, 10, 0.72);
+  backdrop-filter: blur(12px);
+}
+#intelNote { display: inline-block; margin-left: 12px }
+@media (max-width: 820px) {
+  .hero-center .cta-group { flex-direction: column; gap: 10px; margin-bottom: 28px }
+  .hero-center .cta-group .btn:not(.btn-ghost) { width: min(100%, 290px) }
+  #intelNote { display: block; margin: 4px 0 0 }
+}
+@media (max-width: 380px) {
+  .hero-center .eyebrow { padding-inline: 8px; font-size: 11px }
+  .hero-center .cta-group .btn { padding-inline: 10px; font-size: 13px }
+  .hero-center .platform-note { text-wrap: normal }
+  #intelModal { padding: 20px }
+  #intelModal .modal-actions { flex-direction: column-reverse }
+}
+
 .modal-backdrop.open .modal-card {
   transform: translateY(0) scale(1);
 }

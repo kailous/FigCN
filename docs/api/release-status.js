@@ -79,7 +79,7 @@ export default async function handler(req, res) {
   const relRes = await fetchJson(`https://api.github.com/repos/${REPO}/releases/tags/${encodeURIComponent(tag)}`);
   if (relRes.ok && relRes.data) {
     const assets = Array.isArray(relRes.data.assets) ? relRes.data.assets : [];
-    const macAsset = assets.find((a) => /mac.*\.zip$/i.test(a.name || ""));
+    const macAsset = assets.find((a) => a.name === "FigCN-mac-arm64.zip");
     const winAsset = assets.find((a) => /win.*\.zip$/i.test(a.name || ""));
     if (macAsset && winAsset) {
       res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=120");
@@ -113,7 +113,7 @@ export default async function handler(req, res) {
     const ltTag = String(latestRelRes.data.tag_name || "");
     const ltVer = ltTag.replace(/^v/i, "");
     const ltAssets = Array.isArray(latestRelRes.data.assets) ? latestRelRes.data.assets : [];
-    const ltMac = ltAssets.find((a) => /mac.*\.zip$/i.test(a.name || ""));
+    const ltMac = ltAssets.find((a) => a.name === "FigCN-mac-arm64.zip");
     const ltWin = ltAssets.find((a) => /win.*\.zip$/i.test(a.name || ""));
     if (ltVer && ltVer !== rawVer && (ltMac || ltWin)) {
       fallback = {

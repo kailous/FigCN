@@ -9,7 +9,9 @@
 
 ### 升级方式
 
-先停止服务并退出旧版，完整解压对应平台的安装包。macOS 适用于 Apple Silicon，Windows x64 需要 .NET 8 桌面运行时。重新打开 Figma 中的 Bridge，刷新 AI 客户端工具列表，再复制新版接入提示词。离线备用包仅包含 Bridge。
+先停止服务并退出旧版，完整解压对应平台的安装包。macOS 13 及以上请按芯片选择 Apple Silicon 或 Intel 版，Windows x64 需要 .NET 8 桌面运行时。重新打开 Figma 中的 Bridge，刷新 AI 客户端工具列表，再复制新版接入提示词。离线备用包仅包含 Bridge。
+
+**Intel Mac 版尚未经过实机测试。** `FigCN-mac-x86_64.zip` 仅通过 Rosetta 和自动化测试，未做 Apple 公证。请从官网下载对应版本手动更新。遇到问题请[到社区反馈](https://figcn.rainforest.org.cn/community.html?cat=bug)，并附上 Mac 型号、macOS 版本和复现步骤。
 
 **曾自定义 MCP 端口的用户**请将 AI 客户端地址改为 `http://127.0.0.1:18456/mcp`。仅支持 SSE 时使用 `http://127.0.0.1:18456/sse`。默认配置无需更改。
 

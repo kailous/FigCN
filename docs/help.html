@@ -475,7 +475,7 @@
               <tbody>
                 <tr>
                   <td><strong>macOS</strong></td>
-                  <td>macOS 13.0 (Ventura) 及以上（当前安装包适用于 Apple Silicon）</td>
+                  <td>macOS 13.0 (Ventura) 及以上（Apple Silicon 或 Intel）</td>
                 </tr>
                 <tr>
                   <td><strong>Windows</strong></td>
@@ -491,7 +491,7 @@
 
           <h3>macOS 安装步骤</h3>
           <ol>
-            <li>前往 <a class="inline-link" href="./">官网首页</a> 或 <a class="inline-link" href="https://github.com/kailous/FigCN/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a> 下载 <code>FigCN-mac-arm64.zip</code>，解压后将 <code>FigCN.app</code> 拖入「应用程序（<code>/Applications</code>）」文件夹。</li>
+            <li>在「关于本机」中查看芯片或处理器。M 系列芯片请下载 <a class="inline-link" href="./#macDownloadBtn">Apple Silicon 版</a>，Intel 处理器请下载 <a class="inline-link" href="./#intelDownloadBtn">Intel 版</a>。Intel 版尚未经过实机测试，遇到问题请<a class="inline-link" href="./community.html?cat=bug">反馈</a>。解压后将 <code>FigCN.app</code> 拖入「应用程序（<code>/Applications</code>）」文件夹。</li>
             <li>首次打开若提示「已损坏，无法打开」或「无法验证开发者」，打开终端执行下方命令移除系统隔离标记即可：
               <div class="cmd-box">
                 <code>xattr -cr /Applications/FigCN.app</code>

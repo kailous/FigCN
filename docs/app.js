@@ -335,6 +335,19 @@ if (stageFrame) {
 
 updateScrollEffects();
 
+// Intel 安装包独立发布，确认后才记录下载。
+const intelModal = document.getElementById("intelModal");
+const intelConfirm = document.getElementById("intelConfirm");
+if (intelModal?.showModal) {
+  document.getElementById("intelDownloadBtn")?.addEventListener("click", (event) => {
+    event.preventDefault();
+    intelModal.showModal();
+  });
+  document.getElementById("intelClose").addEventListener("click", () => intelModal.close());
+  intelConfirm.addEventListener("click", () => intelModal.close());
+  if (location.hash === "#intelDownloadBtn") intelModal.showModal();
+}
+
 // Windows 版下载提示弹窗
 const winDownloadBtn = document.getElementById("winDownloadBtn");
 const winModal = document.getElementById("winModal");
@@ -484,6 +497,7 @@ document.addEventListener("keydown", (e) => {
   }
 
   document.getElementById("macDownloadBtn")?.addEventListener("click", bumpOnDownload);
+  intelConfirm?.addEventListener("click", bumpOnDownload);
   winModalConfirm?.addEventListener("click", bumpOnDownload);
 })();
 
@@ -597,6 +611,7 @@ document.querySelectorAll(".cmd-copy-btn").forEach((btn) => {
   starToastCta?.addEventListener("click", hideStarToast);
 
   document.getElementById("macDownloadBtn")?.addEventListener("click", showStarToast);
+  intelConfirm?.addEventListener("click", showStarToast);
   document.getElementById("winModalConfirm")?.addEventListener("click", showStarToast);
 })();
 
@@ -879,7 +894,7 @@ document.querySelectorAll(".cmd-copy-btn").forEach((btn) => {
       if (data.fallback && data.fallback.version) {
         const links = [];
         if (data.fallback.macUrl) {
-          links.push(`<a href="${data.fallback.macUrl}" download>macOS</a>`);
+          links.push(`<a href="${data.fallback.macUrl}" download>Mac · Apple Silicon</a>`);
         }
         if (data.fallback.winUrl) {
           links.push(`<a href="${data.fallback.winUrl}" download>Windows</a>`);
@@ -1038,6 +1053,7 @@ document.querySelectorAll(".cmd-copy-btn").forEach((btn) => {
   }
 
   document.getElementById("macDownloadBtn")?.addEventListener("click", () => sendTrack("dl_mac"));
+  intelConfirm?.addEventListener("click", () => sendTrack("dl_mac"));
   document.getElementById("winModalConfirm")?.addEventListener("click", () => sendTrack("dl_win"));
   document.querySelectorAll("[data-open-wechat]").forEach((el) => {
     el.addEventListener("click", () => sendTrack("open_wechat"));

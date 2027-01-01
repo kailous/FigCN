@@ -3,6 +3,7 @@
   "download_url": "https://figcn.rainforest.org.cn/",
   "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.2.5",
   "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-mac-arm64.zip",
+  "mac_x86_64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-mac-x86_64.zip",
   "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-win-x64.zip",
   "notes": "FigCN 4.2.5 改善代理恢复、更新失败回滚和断线提示。Bridge 1.1.1 加强批量文字校验。请完整升级应用并重开 Bridge。曾自定义 MCP 端口的用户请将 AI 客户端改为 18456。"
 }

@@ -68,6 +68,13 @@ function response() {
     {workflow_runs:[{id:42,status:'in_progress',head_branch:'v4.2.40',display_title:'build v4.2.40'}]} : {}});
   const other = await release({query:{version:'4.2.4'}},response());
   assert.equal(other.data.building,false);
+  const manifest = JSON.parse(read('version.json'));
+  const assets = [manifest.mac_x86_64_url, manifest.mac_arm64_url, manifest.win_x64_url]
+    .map(url => ({name: url.split('/').pop(), browser_download_url: url}));
+  globalThis.fetch = async () => ({ok:true,json:async()=>({assets})});
+  const ready = await release({query:{version:manifest.version}},response());
+  assert.equal(ready.data.assets.macUrl,manifest.mac_arm64_url);
+  assert.equal(ready.data.assets.winUrl,manifest.win_x64_url);
   globalThis.fetch = original;
   const w = page('index.html');
   const timers = [];
@@ -76,6 +83,27 @@ function response() {
   let calls=0;
   w.fetch = async () => ++calls===1 ? {ok:true,json:async()=>({version,building:true})} : {ok:false,status:503};
   const js = read('app.js');
+  const modal = w.document.getElementById('intelModal');
+  modal.showModal = () => { modal.open = true; };
+  modal.close = () => { modal.open = false; };
+  w.eval(js.slice(js.indexOf('const intelModal ='),js.indexOf('// Windows 版下载提示弹窗')));
+  const intel = w.document.getElementById('intelDownloadBtn');
+  const confirm = w.document.getElementById('intelConfirm');
+  assert.equal(intel.href,manifest.mac_x86_64_url);
+  assert.equal(confirm.href,intel.href);
+  assert.match(modal.textContent,/尚未经过实机测试/);
+  assert.ok(modal.querySelector('a[href="./community.html?cat=bug"]'));
+  assert.equal(intel.dispatchEvent(new w.MouseEvent('click',{cancelable:true})),false);
+  assert.ok(modal.open);
+  w.document.getElementById('intelClose').click();
+  assert.equal(modal.open,false);
+  intel.click();
+  confirm.addEventListener('click', event => {
+    assert.equal(event.defaultPrevented,false);
+    event.preventDefault(); // jsdom 不执行跨站下载
+  });
+  confirm.click();
+  assert.equal(modal.open,false);
   w.eval(js.slice(js.indexOf('(function initReleaseBuildGuard()'),js.indexOf('// 微信交流群二维码弹窗')));
   await tick();
   const blocked = id => {
