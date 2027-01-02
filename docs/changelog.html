@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigCN 更新日志 — v4.2.6 智能网络适配、汉化自检与豆包接入</title>
-  <meta name="description" content="FigCN 4.2.6 新增智能网络适配、汉化自检与豆包专用提示词。一分钟内两次自动恢复代理后会提醒你保持 FigCN 为系统代理。请按设备架构完整升级，Bridge 仍为 1.1.1。" />
+  <title>FigCN 更新日志 — v4.2.7 豆包接入与端口显示</title>
+  <meta name="description" content="FigCN 4.2.7 将「豆包」移到 AI MCP 快速接入栏，支持预览和复制提示词。Mac 设置侧栏已修正端口显示，实际端口不变。Bridge 仍为 1.1.1。" />
   <meta name="keywords" content="FigCN 更新日志,常用插件侧边栏,FigCN MCP,FigCN 下载,Figma 汉化最新版本,Figma 智能加速,Figma 中文搜插件,Figma UI3" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
@@ -24,8 +24,8 @@
   <meta property="og:site_name" content="FigCN" />
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/changelog.html" />
-  <meta property="og:title" content="FigCN 更新日志 — v4.2.6 智能网络适配、汉化自检与豆包接入" />
-  <meta property="og:description" content="FigCN 4.2.6 新增智能网络适配、汉化自检与豆包专用提示词。一分钟内两次自动恢复代理后会提醒你保持 FigCN 为系统代理。请按设备架构完整升级，Bridge 仍为 1.1.1。" />
+  <meta property="og:title" content="FigCN 更新日志 — v4.2.7 豆包接入与端口显示" />
+  <meta property="og:description" content="FigCN 4.2.7 将「豆包」移到 AI MCP 快速接入栏，支持预览和复制提示词。Mac 设置侧栏已修正端口显示，实际端口不变。Bridge 仍为 1.1.1。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
   <link rel="stylesheet" href="./style.css" />
@@ -224,11 +224,32 @@
       </div>
 
       <div class="release-list">
-        <article class="release-card latest" id="v4.2.6">
+        <article class="release-card latest" id="v4.2.7">
+          <div class="release-head">
+            <div class="release-ver">
+              <h2>v4.2.7</h2>
+              <span class="badge-latest">最新版</span>
+            </div>
+            <time class="release-date" datetime="2027-01-02">2027-01-02</time>
+          </div>
+          <ul>
+            <li>在「设置 → AI MCP → 快速接入 AI 客户端」选择最右侧的<a class="inline-link" href="help.html#doubao">「豆包」</a>，预览并复制专用提示词，再粘贴到豆包本地工作模式验证连接。五个选项放在同一行，「AI 接入提示词」改名为「通用提示词」。</li>
+            <li>修复 Mac 设置侧栏将端口 8080 显示为 8,080 的问题。实际监听地址不变，无需调整代理设置。</li>
+            <li>Bridge 仍为 1.1.1，已使用该版本的用户无需重新导入。4.2.6 可在应用内检查更新。使用 Intel Mac 从 4.2.5 升级时，请手动下载 Intel 版。</li>
+          </ul>
+          <div class="release-links">
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.7/FigCN-mac-arm64.zip" download>下载 Mac 版 · Apple Silicon</a>
+            <a class="inline-link" href="./#intelDownloadBtn">下载 Mac 版 · Intel</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.7/FigCN-win-x64.zip" download>下载 Windows 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.7/FigCN-Bridge.zip" download>Bridge 离线备用包</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/tag/v4.2.7" target="_blank" rel="noopener noreferrer">查看 Release 说明 →</a>
+          </div>
+        </article>
+
+        <article class="release-card" id="v4.2.6">
           <div class="release-head">
             <div class="release-ver">
               <h2>v4.2.6</h2>
-              <span class="badge-latest">最新版</span>
             </div>
             <time class="release-date" datetime="2027-01-02">2027-01-02</time>
           </div>
@@ -241,7 +262,7 @@
           </ul>
           <div class="release-links">
             <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.6/FigCN-mac-arm64.zip" download>下载 Mac 版 · Apple Silicon</a>
-            <a class="inline-link" href="./#intelDownloadBtn">下载 Mac 版 · Intel</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.6/FigCN-mac-x86_64.zip">下载 Mac 版 · Intel</a>
             <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.6/FigCN-win-x64.zip" download>下载 Windows 版</a>
             <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.6/FigCN-Bridge.zip" download>Bridge 离线备用包</a>
             <a class="inline-link" href="https://github.com/kailous/FigCN/releases/tag/v4.2.6" target="_blank" rel="noopener noreferrer">查看 Release 说明 →</a>

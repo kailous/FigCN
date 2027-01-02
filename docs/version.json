@@ -1,9 +1,9 @@
 {
-  "version": "4.2.6",
+  "version": "4.2.7",
   "download_url": "https://figcn.rainforest.org.cn/",
-  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.2.6",
-  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.6/FigCN-mac-arm64.zip",
-  "mac_x86_64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.6/FigCN-mac-x86_64.zip",
-  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.6/FigCN-win-x64.zip",
-  "notes": "Intel Mac 从 4.2.5 升级请到官网手动下载 Intel 版。FigCN 4.2.6 新增智能网络适配、汉化自检与豆包专用提示词。一分钟内两次自动恢复代理后会提醒你保持 FigCN 为系统代理。Bridge 仍为 1.1.1。"
+  "release_url": "https://github.com/kailous/FigCN/releases/tag/v4.2.7",
+  "mac_arm64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.7/FigCN-mac-arm64.zip",
+  "mac_x86_64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.7/FigCN-mac-x86_64.zip",
+  "win_x64_url": "https://github.com/kailous/FigCN/releases/download/v4.2.7/FigCN-win-x64.zip",
+  "notes": "FigCN 4.2.7 将「豆包」移到 AI MCP 快速接入栏，支持预览和复制提示词。Mac 设置侧栏已修正端口显示，实际端口不变。Bridge 仍为 1.1.1。Intel Mac 从 4.2.5 升级请到官网手动下载 Intel 版。"
 }

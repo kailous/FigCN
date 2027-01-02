@@ -2,20 +2,20 @@
 
 > FigCN 是免费开源的 Figma 中文增强助手，适用于官方桌面客户端和网页版。它通过本地代理提供中文界面和智能加速，也可通过 FigCN Bridge 将设计文件连接到支持本地 MCP 的 AI 助手。
 
-- [FigCN 4.2.6 更新说明](https://figcn.rainforest.org.cn/changelog.html#v4.2.6)（2027-01-02）。最新版本和下载地址以 [官网版本信息](https://figcn.rainforest.org.cn/version.json) 为准。
-- macOS 13+（Apple Silicon 或 Intel）和 Windows 10/11 x64（需要 .NET 8 Desktop Runtime）。各安装包解压后均在 10 MB 以内。[Intel 版](https://figcn.rainforest.org.cn/#intelDownloadBtn)请手动升级，尚未经过实机测试，遇到问题请[反馈](https://figcn.rainforest.org.cn/community.html?cat=bug)。
+- [FigCN 4.2.7 更新说明](https://figcn.rainforest.org.cn/changelog.html#v4.2.7)（2027-01-02）。豆包提示词移至快速接入标签，修复 Mac 端口分组显示。最新版本和下载地址以 [官网版本信息](https://figcn.rainforest.org.cn/version.json) 为准。
+- macOS 13+（Apple Silicon 或 Intel）和 Windows 10/11 x64（需要 .NET 8 Desktop Runtime）。各安装包解压后均在 10 MB 以内。[Intel 版](https://figcn.rainforest.org.cn/#intelDownloadBtn)从 4.2.5 升级时请手动下载，尚未经过实机测试，遇到问题请[反馈](https://figcn.rainforest.org.cn/community.html?cat=bug)。
 - [中文插件清单与提交](https://figcn.rainforest.org.cn/plugins.html) 在「设置 → 效率增强」开启「中文搜插件」，在 Figma 的「工具」面板输入「斜切」查找 Skew。已收录的插件会同时显示中文名和英文原名，悬停时可查看中文简介。插件内部界面保持原样。
 - [中文搜索与上下文菜单](https://figcn.rainforest.org.cn/#shortcuts)：用中文或拼音找字体，用中文搜插件，按图层类型显示快捷操作。
 - [常用插件侧边栏](https://figcn.rainforest.org.cn/#bridge-demo)：从工具面板固定插件。只有 FigCN Bridge 收起后继续运行，普通插件正常关闭。
-- [豆包专用提示词](https://figcn.rainforest.org.cn/help.html#doubao) 启用 AI MCP 并开启汉化服务，在目标文件中运行 FigCN Bridge。到「设置 → AI MCP → 快速接入 AI 客户端」复制「豆包专用提示词」，粘贴到支持访问本机的豆包本地工作模式，无需安装正式连接器。让豆包调用 figma_get_status，核对返回的文件名和页面。
-- [MCP 能力专题](https://figcn.rainforest.org.cn/mcp.html) MCP 端口固定为 18456，曾自定义端口的用户请同步调整 AI 客户端。FigCN 4.2.6 与 Bridge 1.1.1 提供 67 个工具，支持批量素材导入导出、富文本与自动布局、组件变体、设计上下文和静态 HTML 转图层。
+- [豆包专用提示词](https://figcn.rainforest.org.cn/help.html#doubao) 启用 AI MCP 并开启汉化服务，在目标文件中运行 FigCN Bridge。到「设置 → AI MCP → 快速接入 AI 客户端」选择「豆包」并复制提示词，粘贴到支持访问本机的豆包本地工作模式，无需安装正式连接器。让豆包调用 figma_get_status，核对返回的文件名和页面。
+- [MCP 能力专题](https://figcn.rainforest.org.cn/mcp.html) MCP 端口固定为 18456，曾自定义端口的用户请同步调整 AI 客户端。FigCN 4.2.7 与 Bridge 1.1.1 提供 67 个工具，支持批量素材导入导出、富文本与自动布局、组件变体、设计上下文和静态 HTML 转图层。
 - [AI 协作](https://figcn.rainforest.org.cn/#agents)：支持连接本地 MCP 服务的 Agent。FigCN 不限调用次数，外部工具和模型有各自的额度和费用。
 - [连接 AI 助手](https://figcn.rainforest.org.cn/help.html#ai)：在「设置 → AI MCP」复制通用提示词，首次导入 Bridge 后用 figma_get_status 验证。仅查看时请开启只读保护。
 
 ## FigCN MCP 如何更新？
 
 - [接入与更新指南](https://figcn.rainforest.org.cn/figma-mcp.html) 提示词可独立更新。点击「更新插件」获取签名能力包，重开 Bridge 并刷新工具列表。正常使用无需单独下载 Bridge ZIP。
-- [应用升级](https://github.com/kailous/FigCN/releases/tag/v4.2.6) 从旧版升级时，目录导入、批量保存和大消息分块传输需要同时更新 FigCN 内核。删除默认预览，客户端传入 dryRun=false 时可直接执行。
+- [应用升级](https://github.com/kailous/FigCN/releases/tag/v4.2.7) 从旧版升级时，目录导入、批量保存和大消息分块传输需要同时更新 FigCN 内核。删除默认预览，客户端传入 dryRun=false 时可直接执行。
 
 ## 核心页面
 
@@ -45,4 +45,4 @@
 - [怎么用 FigCN 给 Figma 接入本地 MCP？](https://figcn.rainforest.org.cn/figma-mcp.html) 启动本机 MCP 服务，在 Figma 运行 Bridge，再把 FigCN 的接入提示词发给 AI 助手。首次连接时，先用只读模式验证选区。
 - [如何用 DeepSeek Harness 核对 Figma 配色？](https://figcn.rainforest.org.cn/figma-deepseek.html) 使用支持本地 MCP 的 DeepSeek Harness，连接 FigCN 后，可以直接核对选中图层的填充色。这个流程需要能调用工具的客户端，单独打开聊天网页无法完成。
 - [Figma 如何用 AI 批量修改按钮文案？](https://figcn.rainforest.org.cn/figma-ai-edit-text.html) 通过 FigCN Bridge 先读取选中文字层，再按节点 ID 提交新文案。用选区限定范围，可以避免把其他页面同名按钮一起改掉。
-- [FigCN 和 Clash、Surge 怎么一起用？](https://figcn.rainforest.org.cn/figma-upstream-proxy.html) 保持原代理工具运行，启动 FigCN 4.2.6。「智能网络适配」会检测当前本机代理并验证能否连接 Figma。旧版可开启「串联本地代理工具」。
+- [FigCN 和 Clash、Surge 怎么一起用？](https://figcn.rainforest.org.cn/figma-upstream-proxy.html) 保持原代理工具运行，启动 FigCN 4.2.7。「智能网络适配」会检测当前本机代理并验证能否连接 Figma。旧版可开启「串联本地代理工具」。

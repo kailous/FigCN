@@ -2,14 +2,14 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FigCN 和 Clash、Surge 怎么一起用？ | FigCN</title>
-<meta name="description" content="保持原代理工具运行，启动 FigCN 4.2.6。「智能网络适配」会检测当前本机代理并验证能否连接 Figma。旧版可开启「串联本地代理工具」。">
+<meta name="description" content="保持原代理工具运行，启动 FigCN 4.2.7。「智能网络适配」会检测当前本机代理并验证能否连接 Figma。旧版可开启「串联本地代理工具」。">
 <link rel="canonical" href="https://figcn.rainforest.org.cn/figma-upstream-proxy.html"><link rel="icon" href="icon.svg">
-<meta property="og:title" content="FigCN 和 Clash、Surge 怎么一起用？"><meta property="og:description" content="保持原代理工具运行，启动 FigCN 4.2.6。「智能网络适配」会检测当前本机代理并验证能否连接 Figma。旧版可开启「串联本地代理工具」。">
+<meta property="og:title" content="FigCN 和 Clash、Surge 怎么一起用？"><meta property="og:description" content="保持原代理工具运行，启动 FigCN 4.2.7。「智能网络适配」会检测当前本机代理并验证能否连接 Figma。旧版可开启「串联本地代理工具」。">
 <meta property="og:url" content="https://figcn.rainforest.org.cn/figma-upstream-proxy.html"><meta property="og:image" content="https://figcn.rainforest.org.cn/upstream-route.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"FigCN 和 Clash、Surge 怎么一起用？","description":"保持原代理工具运行，启动 FigCN 4.2.6。「智能网络适配」会检测当前本机代理并验证能否连接 Figma。旧版可开启「串联本地代理工具」。","url":"https://figcn.rainforest.org.cn/figma-upstream-proxy.html","inLanguage":"zh-CN","image":"https://figcn.rainforest.org.cn/upstream-route.png","author":{"@type":"Organization","name":"FigCN","url":"https://figcn.rainforest.org.cn/"},"dateModified":"2027-01-02"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"FigCN 和 Clash、Surge 怎么一起用？","description":"保持原代理工具运行，启动 FigCN 4.2.7。「智能网络适配」会检测当前本机代理并验证能否连接 Figma。旧版可开启「串联本地代理工具」。","url":"https://figcn.rainforest.org.cn/figma-upstream-proxy.html","inLanguage":"zh-CN","image":"https://figcn.rainforest.org.cn/upstream-route.png","author":{"@type":"Organization","name":"FigCN","url":"https://figcn.rainforest.org.cn/"},"dateModified":"2027-01-02"}</script>
 <link rel="stylesheet" href="guides.css"><script defer src="guide-track.js"></script><script defer src="lightbox.js?v=1"></script></head>
 <body><nav><a href="./"><img src="icon.svg" width="32" alt="">FigCN</a><a href="guides.html">功能指南</a><a href="community.html">社区</a><a href="./#macDownloadBtn">下载</a></nav>
-<main><h1>FigCN 和 Clash、Surge 怎么一起用？</h1><p class="intro">保持原代理工具运行，启动 FigCN 4.2.6。「智能网络适配」会检测当前本机代理并验证能否连接 Figma。旧版可开启「串联本地代理工具」。</p>
+<main><h1>FigCN 和 Clash、Surge 怎么一起用？</h1><p class="intro">保持原代理工具运行，启动 FigCN 4.2.7。「智能网络适配」会检测当前本机代理并验证能否连接 Figma。旧版可开启「串联本地代理工具」。</p>
 <figure><img src="upstream-route.png" alt="走上游时，Figma 请求先经过 FigCN，再交给原有代理工具"></figure><figure><a href="images/guide/mg-upstream-toggle.webp"><img src="images/guide/mg-upstream-toggle.webp" alt="什么情况开启或关闭使用上游代理对照图" loading="lazy"></a><figcaption>一张图分清何时开启上游代理、何时保持关闭</figcaption></figure><figure><a href="images/guide/mg-upstream-pitfalls.webp"><img src="images/guide/mg-upstream-pitfalls.webp" alt="上游代理 4 条必看防踩坑注意事项" loading="lazy"></a><figcaption>配置一次长期稳用：4 条避坑检查清单</figcaption></figure>
 <h2>让 FigCN 跟随系统代理</h2><ol><li>打开 FigCN，查看面板上的网络状态。新版默认自动适配，旧版需开启串联并等待自动侦测。</li>
 <li>开启汉化服务，完全退出 Figma 再打开。FigCN 会在系统代理变化后验证新线路。一分钟内两次自动恢复后，请保持 FigCN 为系统代理，其他工具若弹出接管提示请选择取消。第三次冲突或验证失败时暂停接管。选择「恢复汉化」重试，或「保持当前网络」停止本次提醒。</li>

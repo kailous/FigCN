@@ -10,7 +10,7 @@ FigCN 是一款免费的开源工具，让 Figma 官方桌面端和网页版显�
 
 Intel Mac 从 4.2.5 升级时，请[手动下载 Intel 版](https://figcn.rainforest.org.cn/#intelDownloadBtn)。旧版自动更新可能下载 Apple Silicon 安装包。4.2.6 起会按架构选择更新包。
 
-**[FigCN 4.2.6](https://github.com/kailous/FigCN/releases/tag/v4.2.6)** 内置 Bridge 1.1.1，提供 [67 个 MCP 工具与示例](https://figcn.rainforest.org.cn/mcp.html)。支持批量操作、图片和 SVG 导入、富文本、自动布局、组件变体、原型、设计上下文、静态 HTML 转图层和 FigJam 流程图。动画、着色器和视频工具需要 Figma 宿主支持。升级后请重新运行 Bridge 并刷新 AI 客户端工具列表。
+**[FigCN 4.2.7](https://github.com/kailous/FigCN/releases/tag/v4.2.7)** 内置 Bridge 1.1.1，提供 [67 个 MCP 工具与示例](https://figcn.rainforest.org.cn/mcp.html)。支持批量操作、图片和 SVG 导入、富文本、自动布局、组件变体、原型、设计上下文、静态 HTML 转图层和 FigJam 流程图。动画、着色器和视频工具需要 Figma 宿主支持。升级后请重新运行 Bridge 并刷新 AI 客户端工具列表。
 
 非浏览器客户端可把图片放在用户主目录的 `.figcn/imports/` 下。例如放入 `.figcn/imports/flags/cn.png`，调用 `figma_replace_images` 时传 `folder="flags"`，按文件主名匹配唯一同名图层。使用 `parentId` 限定搜索范围。先在副本上检查结果。
 
@@ -72,7 +72,7 @@ FigCN Bridge 把当前设计文件连接到本机的 MCP 服务。可以使用�
 
 1. 在 FigCN 中开启 **MCP 服务**，复制 Bridge 插件的 `manifest.json` 路径。
 2. 在 Figma **桌面端**选择「插件 → 开发 → 从清单导入插件」，选择该文件。首次导入后，在要操作的设计文件里运行 **FigCN Bridge**。
-3. 在「设置 → AI MCP」复制 **AI 接入提示词**，发给能配置本地 MCP 的 AI 助手。也可以手动添加服务，粘贴 FigCN 显示的地址。桌面端与 Bridge 使用固定端口 18456，旧配置请同步更新 AI 客户端。地址是 `http://127.0.0.1:18456/mcp`。仅支持 SSE 的客户端可使用 `http://127.0.0.1:18456/sse`。
+3. 在「设置 → AI MCP」复制 **通用提示词**，发给能配置本地 MCP 的 AI 助手。也可以手动添加服务，粘贴 FigCN 显示的地址。桌面端与 Bridge 使用固定端口 18456，旧配置请同步更新 AI 客户端。地址是 `http://127.0.0.1:18456/mcp`。仅支持 SSE 的客户端可使用 `http://127.0.0.1:18456/sse`。
 4. 看到「已连接」后，先开启**只读保护**，选中一张卡片，试试下面的提问。
 
 > 列出选中卡片里所有文字的字号、字重和颜色，按标题、正文、辅助信息分组。不要修改画布。
@@ -81,9 +81,9 @@ FigCN Bridge 把当前设计文件连接到本机的 MCP 服务。可以使用�
 
 ### 更新 Bridge 与提示词
 
-**豆包本地工作模式**　启用 AI MCP 并开启汉化服务，在目标文件中运行 FigCN Bridge。到「设置 → AI MCP → 快速接入 AI 客户端」复制「豆包专用提示词」，粘贴到支持访问本机的豆包本地工作模式，无需安装正式连接器。让豆包调用 figma_get_status，核对返回的文件名和页面。
+**豆包本地工作模式**　启用 AI MCP 并开启汉化服务，在目标文件中运行 FigCN Bridge。到「设置 → AI MCP → 快速接入 AI 客户端」选择「豆包」并复制提示词，粘贴到支持访问本机的豆包本地工作模式，无需安装正式连接器。让豆包调用 figma_get_status，核对返回的文件名和页面。
 
-从旧版升级时，请先安装 FigCN 4.2.6，重开各文件的 Bridge 并刷新 AI 客户端工具列表。仅更新插件无法启用本地目录导入、批量保存和大消息分块传输。
+从旧版升级时，请先安装 FigCN 4.2.7，重开各文件的 Bridge 并刷新 AI 客户端工具列表。仅更新插件无法启用本地目录导入、批量保存和大消息分块传输。
 
 - **Bridge 热更新**　在「设置 → AI MCP」点击「更新插件」获取签名能力包，然后重开 Bridge。正常使用无需另下 ZIP，Release 中的独立 Bridge 包仅供离线备用。
 - **提示词更新**　成功验证并安装后，FigCN 在接下来 24 小时内跳过自动检查。检查失败后可重试，也可以手动检查。更新后重新复制即可使用，无需重启。离线时使用本地缓存或内置提示词。

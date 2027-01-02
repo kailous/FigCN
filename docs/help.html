@@ -489,7 +489,7 @@
         <section id="install" class="doc-section">
           <h2>3. 安装与首次使用</h2>
 
-          <p><strong>FigCN 4.2.6 启动自检</strong>会查看系统代理、证书、桌面端运行状态和缓存。「智能网络适配」默认开启，自动适配系统已启用的本机代理。开启汉化后，FigCN 会检查网络和语言包。看到「已提供中文语言包」时，请打开设计文件。检测到中文控件后「汉化」才会亮绿灯。使用中文界面无需配置 AI MCP。</p>
+          <p><strong>FigCN 4.2.7 启动自检</strong>会查看系统代理、证书、桌面端运行状态和缓存。「智能网络适配」默认开启，自动适配系统已启用的本机代理。开启汉化后，FigCN 会检查网络和语言包。看到「已提供中文语言包」时，请打开设计文件。检测到中文控件后「汉化」才会亮绿灯。使用中文界面无需配置 AI MCP。</p>
           <h3>macOS 安装步骤</h3>
           <ol>
             <li>在「关于本机」中查看芯片或处理器。M 系列芯片请下载 <a class="inline-link" href="./#macDownloadBtn">Apple Silicon 版</a>，Intel 处理器请下载 <a class="inline-link" href="./#intelDownloadBtn">Intel 版</a>。从 4.2.5 升级的 Intel 用户请手动下载 Intel 版，旧版自动更新可能下载 Apple Silicon 包。Intel 版尚未经过实机测试，遇到问题请<a class="inline-link" href="./community.html?cat=bug">反馈</a>。解压后将 <code>FigCN.app</code> 拖入「应用程序（<code>/Applications</code>）」文件夹。</li>
@@ -550,6 +550,7 @@
           </ul>
 
           <h3 id="network">4.2 智能网络适配与代理冲突</h3>
+          <p>旧版 Mac 设置侧栏可能把端口 8080 显示为 8,080。4.2.7 已修正显示格式，监听端口不变，无需重新配置代理。AI MCP 仍使用独立端口 18456。</p>
           <ul>
             <li>支持协议：<code>http://</code>、<code>https://</code>、<code>socks5://</code>、<code>socks4://</code>（支持带账号密码的代理地址）。</li>
             <li>新版的 <strong>自动适配</strong> 只跟随系统当前启用的本机 HTTP 或 SOCKS5 代理。开启服务前会复查代理，连接 Figma 成功后再串联。未开启系统代理时沿用系统网络，TUN / VPN 无需填写端口。面板显示「系统隧道已启用」时请保留原设置。切换网络或唤醒后会复检连接，暂时连不上 Figma 时会自动重试，也可以点击「重新检查网络」。</li>
@@ -641,17 +642,17 @@
 
           <h3 id="ai" style="scroll-margin-top:90px">4.7 连接 AI 助手</h3>
           <p>在 FigCN 开启 MCP 服务，复制 Bridge 插件的 manifest.json 路径。在 Figma 桌面端的「插件 → 开发」中选择从清单导入插件，首次导入后在目标文件里运行 FigCN Bridge。</p>
-          <p>在「设置 → AI MCP」复制「AI 接入提示词」并发给 AI 助手。提示词可独立更新，更新后重新复制即可。也可手动添加 MCP 服务，粘贴 FigCN 显示的地址。默认使用 http://127.0.0.1:18456/mcp；仅支持 SSE 的客户端可使用 http://127.0.0.1:18456/sse。Bridge 使用固定端口 18456。曾修改端口的用户请将应用与 AI 客户端同步到该端口。</p>
+          <p>在「设置 → AI MCP」复制「通用提示词」并发给 AI 助手。提示词可独立更新，更新后重新复制即可。也可手动添加 MCP 服务，粘贴 FigCN 显示的地址。默认使用 http://127.0.0.1:18456/mcp；仅支持 SSE 的客户端可使用 http://127.0.0.1:18456/sse。Bridge 使用固定端口 18456。曾修改端口的用户请将应用与 AI 客户端同步到该端口。</p>
           <p>看到「已连接」后，先开启只读保护，选中一张卡片，试着问「这张卡片用了哪些颜色？」需要改稿时再关闭只读保护。</p>
           <h3 id="doubao">用豆包验证 Figma 连接</h3>
           <ol>
             <li>启用 AI MCP 并开启汉化服务，在目标设计文件中运行 FigCN Bridge。首次验证建议开启只读保护。</li>
-            <li>打开「设置 → AI MCP → 快速接入 AI 客户端」，在「豆包专用提示词」旁点击「复制提示词」。</li>
+            <li>打开「设置 → AI MCP → 快速接入 AI 客户端」，选择最右侧的「豆包」，点击预览右上角的复制按钮。4.2.6 用户可直接点击「豆包专用提示词」旁的「复制提示词」。</li>
             <li>粘贴到支持访问本机的豆包本地工作模式，无需安装正式连接器。确认 <code>figma_get_status</code> 返回了当前文件名和页面名。只列出工具还不能确认连接。</li>
           </ol>
           <p>如果豆包无法访问本机，请检查工作模式。如果提示 Bridge 未连接，请在目标文件中重新运行插件。不要将本地端口开放到公网。</p>
           <h3>更新 Bridge</h3>
-          <p>FigCN 4.2.6 内置 Bridge 1.1.1。后续可在「设置 → AI MCP」点击「更新插件」获取签名能力包，重开 Bridge 后刷新工具列表，无需另下 ZIP。使用本地目录导入、批量保存或大消息分块传输时，旧版用户须完整升级 FigCN。非浏览器客户端从用户主目录下的 <code>.figcn/imports/</code> 读取素材，导出到 <code>.figcn/exports/</code>。</p>
+          <p>FigCN 4.2.7 内置 Bridge 1.1.1。后续可在「设置 → AI MCP」点击「更新插件」获取签名能力包，重开 Bridge 后刷新工具列表，无需另下 ZIP。使用本地目录导入、批量保存或大消息分块传输时，旧版用户须完整升级 FigCN。非浏览器客户端从用户主目录下的 <code>.figcn/imports/</code> 读取素材，导出到 <code>.figcn/exports/</code>。</p>
           <p>删除默认只预览。关闭只读保护后，客户端传入 <code>dryRun=false</code> 会直接执行，Bridge 不再弹窗。请先核对父图层包含的子层和变量集合中的全部成员。</p>
           <p>收起后 Bridge 会在后台保持连接。要结束连接，请右键它的图标，选择「停止 FigCN Bridge」。其他插件点 × 仍会正常关闭。</p>
           <p>支持连接本地 MCP 服务的 Agent 都可接入，例如 WorkBuddy、DeepSeek Harness 和 Cursor。FigCN 不限制 MCP 调用次数，外部工具与模型的额度和费用由服务商决定。</p>
@@ -667,7 +668,7 @@
               <a href="./images/guide/mcp-client-tools.webp">
                 <img src="./images/guide/mcp-client-tools.webp" alt="AI 客户端 WorkBuddy 接入 FigCN 本地 MCP （旧版截图）" loading="lazy" />
               </a>
-              <figcaption>步骤 2：在 AI 客户端配置本地 MCP 地址。图中为旧版，FigCN 4.2.6 与 Bridge 1.1.1 提供 <a class="inline-link" href="./mcp.html">67 个工具与示例</a>。升级后请在「AI MCP」中更新插件，重新运行 Bridge 并刷新工具列表。</figcaption>
+              <figcaption>步骤 2：在 AI 客户端配置本地 MCP 地址。图中为旧版，FigCN 4.2.7 与 Bridge 1.1.1 提供 <a class="inline-link" href="./mcp.html">67 个工具与示例</a>。升级后请在「AI MCP」中更新插件，重新运行 Bridge 并刷新工具列表。</figcaption>
             </figure>
           </div>
 

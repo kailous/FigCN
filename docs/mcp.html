@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FigCN MCP 能力指南 · 67 个 Figma 工具与可复制指令</title>
-<meta name="description" content="FigCN 4.2.6 与 Bridge 1.1.1 提供 67 个本地 MCP 工具。查看 Figma 多文件选择、分页读取、PNG 和 SVG 导出、变量编辑、删除预览及只读保护示例。">
-<meta property="og:description" content="FigCN 4.2.6 与 Bridge 1.1.1 提供 67 个本地 MCP 工具。查看 Figma 多文件选择、分页读取、PNG 和 SVG 导出、变量编辑、删除预览及只读保护示例。">
+<meta name="description" content="FigCN 4.2.7 与 Bridge 1.1.1 提供 67 个本地 MCP 工具。查看 Figma 多文件选择、分页读取、PNG 和 SVG 导出、变量编辑、删除预览及只读保护示例。">
+<meta property="og:description" content="FigCN 4.2.7 与 Bridge 1.1.1 提供 67 个本地 MCP 工具。查看 Figma 多文件选择、分页读取、PNG 和 SVG 导出、变量编辑、删除预览及只读保护示例。">
 <link rel="canonical" href="https://figcn.rainforest.org.cn/mcp.html">
 <meta property="og:title" content="FigCN MCP · 用 AI 读写 Figma 画布">
 <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png">
@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="./mcp.css">
 <script defer src="./mcp.js"></script>
 <script defer src="./guide-track.js"></script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "FigCN MCP 能力指南 · 67 个 Figma 工具与可复制指令", "description": "FigCN 4.2.6 与 Bridge 1.1.1 提供 67 个本地 MCP 工具。查看 Figma 多文件选择、分页读取、PNG 和 SVG 导出、变量编辑、删除预览及只读保护示例。", "url": "https://figcn.rainforest.org.cn/mcp.html", "dateModified": "2027-01-02", "inLanguage": "zh-CN", "about": {"@id": "https://figcn.rainforest.org.cn/#software"}, "author": {"@type": "Organization", "name": "FigCN", "url": "https://figcn.rainforest.org.cn/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "FigCN MCP 能力指南 · 67 个 Figma 工具与可复制指令", "description": "FigCN 4.2.7 与 Bridge 1.1.1 提供 67 个本地 MCP 工具。查看 Figma 多文件选择、分页读取、PNG 和 SVG 导出、变量编辑、删除预览及只读保护示例。", "url": "https://figcn.rainforest.org.cn/mcp.html", "dateModified": "2027-01-02", "inLanguage": "zh-CN", "about": {"@id": "https://figcn.rainforest.org.cn/#software"}, "author": {"@type": "Organization", "name": "FigCN", "url": "https://figcn.rainforest.org.cn/"}}</script>
 </head>
 <body>
 <header><div class="container nav">
@@ -120,13 +120,13 @@
 </section>
 <section id="setup"><h2>连接你的 AI 助手</h2>
 <div class="steps">
-<div><h3>01　启动本地服务</h3><p>打开 <a href="./">FigCN</a>，在「设置 → AI MCP」启用服务并启动汉化。复制「AI 接入提示词」发给 AI 助手，或手动添加下方地址。曾自定义端口的用户请同步改为 18456。</p>
+<div><h3>01　启动本地服务</h3><p>打开 <a href="./">FigCN</a>，在「设置 → AI MCP」启用服务并启动汉化。复制「通用提示词」发给 AI 助手，或手动添加下方地址。曾自定义端口的用户请同步改为 18456。</p>
 <div class="prompt"><p>http://127.0.0.1:18456/mcp</p><button class="copy">复制地址</button></div></div>
-<div><h3>02　运行 Bridge</h3><p>使用 FigCN 4.2.6，在 AI MCP 设置中打开目录，从 Figma 桌面端导入其中的 manifest.json。以后点击「更新插件」即可获取签名能力包，更新后重开各文件的 Bridge。多文件时可在对话中选择目标，也可在插件中点击「设为活跃文件」。分享链接只按标题推荐候选，确认后才切换。</p></div>
+<div><h3>02　运行 Bridge</h3><p>使用 FigCN 4.2.7，在 AI MCP 设置中打开目录，从 Figma 桌面端导入其中的 manifest.json。以后点击「更新插件」即可获取签名能力包，更新后重开各文件的 Bridge。多文件时可在对话中选择目标，也可在插件中点击「设为活跃文件」。分享链接只按标题推荐候选，确认后才切换。</p></div>
 <div><h3>03　先用只读保护</h3><p>刷新客户端工具列表，在 Bridge 开启只读保护，先检查连接和选区。写入前核对范围，关闭保护后再执行。删除默认预览。传入 dryRun=false 时直接执行，Bridge 不再弹窗。删除父层或集合还会移除子层或成员。</p><a href="figma-mcp.html">查看图文接入指南 ↗</a></div>
 </div>
-<p class="note"><a href="help.html#doubao">豆包本地工作模式</a>　启用 AI MCP 并开启汉化服务，在目标文件中运行 FigCN Bridge。到「设置 → AI MCP → 快速接入 AI 客户端」复制「豆包专用提示词」，粘贴到支持访问本机的豆包本地工作模式，无需安装正式连接器。让豆包调用 figma_get_status，核对返回的文件名和页面。</p>
+<p class="note"><a href="help.html#doubao">豆包本地工作模式</a>　启用 AI MCP 并开启汉化服务，在目标文件中运行 FigCN Bridge。到「设置 → AI MCP → 快速接入 AI 客户端」选择「豆包」并复制提示词，粘贴到支持访问本机的豆包本地工作模式，无需安装正式连接器。让豆包调用 figma_get_status，核对返回的文件名和页面。</p>
 <p class="note">本页演示不会连接你的文件。支持本地导出的内核会将文件保存到用户主目录的 .figcn/exports/，单文件上限 16 MiB。AI 客户端可能将读取的内容发送给外部模型，请先用无敏感数据的副本测试。团队库资源受文件权限限制，导入远程组件需要已知发布 key。</p>
 </section>
-<footer><a href="./">← FigCN 首页</a><a href="changelog.html#v4.2.6">v4.2.6 更新日志</a><a href="https://github.com/kailous/FigCN">GitHub ↗</a></footer>
+<footer><a href="./">← FigCN 首页</a><a href="changelog.html#v4.2.7">v4.2.7 更新日志</a><a href="https://github.com/kailous/FigCN">GitHub ↗</a></footer>
 </main></body></html>
