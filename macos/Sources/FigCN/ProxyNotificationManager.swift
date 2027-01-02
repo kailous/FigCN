@@ -33,12 +33,12 @@ final class ProxyNotificationManager: NSObject, UNUserNotificationCenterDelegate
 
         let reclaimAction = UNNotificationAction(
             identifier: Self.reclaimActionIdentifier,
-            title: "重新接管",
+            title: "恢复汉化",
             options: []
         )
         let ignoreAction = UNNotificationAction(
             identifier: Self.ignoreActionIdentifier,
-            title: "忽略本次",
+            title: "保持当前网络",
             options: []
         )
         let category = UNNotificationCategory(
@@ -61,6 +61,19 @@ final class ProxyNotificationManager: NSObject, UNUserNotificationCenterDelegate
         center.setNotificationCategories([category, updateCategory])
 
         center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    static let keepTitle = "请保持 FigCN 为系统代理"
+    static let keepBody = "FigCN 已自动恢复两次。其他代理工具保持运行即可，若提示接管系统代理，请选择取消。"
+
+    func sendKeepProxyReminder() {
+        guard isBundledApp else { return }
+        if !isConfigured { configure() }
+        let content = UNMutableNotificationContent()
+        content.title = Self.keepTitle
+        content.body = Self.keepBody
+        let request = UNNotificationRequest(identifier: Self.notificationIdentifier, content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request) { _ in }
     }
 
     func sendProxyHijackedNotification(isReminder: Bool) {

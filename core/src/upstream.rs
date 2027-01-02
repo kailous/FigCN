@@ -272,6 +272,104 @@ impl UpstreamMode {
 mod detection;
 pub use detection::detect_upstream;
 
+// Automatic adaptation must not probe dormant listeners or fall back to direct
+// when the active proxy fails. TLS also rejects listeners that only reply "200".
+fn system_route(raw: Option<&str>, self_port: u16) -> Result<UpstreamMode> {
+    let Some(value) = raw else { return Ok(UpstreamMode::Direct) };
+    let url = Url::parse(value).context("系统代理地址无效")?;
+    if !matches!(url.scheme(), "http" | "socks5")
+        || !matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"))
+        || !url.username().is_empty() || url.password().is_some()
+        || !matches!(url.path(), "" | "/") || url.query().is_some() || url.fragment().is_some()
+        || url.port_or_known_default().is_none_or(|port| port == 0 || port == self_port)
+    {
+        bail!("系统代理不可自动串联");
+    }
+    UpstreamMode::parse(Some(value), "127.0.0.1", self_port)
+}
+
+#[derive(Serialize)]
+pub struct RouteReport {
+    // One-shot IPC only. The UI maps these to active local interfaces then discards them.
+    sources: Vec<std::net::IpAddr>,
+    client: Option<&'static str>,
+}
+
+// With a local proxy, the TCP peer is loopback. Sample OS routing separately,
+// without sending UDP data or resolving the destination outside the proxy.
+// These samples describe the system, not the proxy application's outbound path.
+fn system_sources() -> Vec<std::net::IpAddr> {
+    [("0.0.0.0:0", "1.1.1.1:443"), ("[::]:0", "[2606:4700:4700::1111]:443")]
+        .into_iter()
+        .filter_map(|(bind, peer)| {
+            let socket = std::net::UdpSocket::bind(bind).ok()?;
+            socket.connect(peer).ok()?;
+            Some(socket.local_addr().ok()?.ip())
+        })
+        .collect()
+}
+
+pub async fn check_route(
+    raw: Option<&str>,
+    self_port: u16,
+    details: bool,
+    direct_cache: Option<&std::path::Path>,
+) -> Result<RouteReport> {
+    let mode = system_route(raw, self_port)?;
+    let check = async {
+        let host = "www.figma.com";
+        let tls = crate::proxy::build_tls_connector();
+        // For a direct path, match the editor's accelerated DNS choice. An
+        // explicit proxy must always prove it works without a direct shortcut.
+        let dns = direct_cache.filter(|_| mode.is_direct()).and_then(|cache| {
+            crate::netopt::FastDnsMap::new(
+                cache, true, None, std::sync::Arc::new(mode.clone()), tls.clone(),
+            ).ok()
+        });
+        let tcp = mode.connect_with_dns(host, 443, dns.as_ref()).await?;
+        let local = tcp.local_addr()?.ip();
+        tls.connect(rustls::pki_types::ServerName::try_from(host)?, tcp).await?;
+        Ok::<_, anyhow::Error>(local)
+    };
+    let label = async {
+        if !details { return None; }
+        let port = Url::parse(raw?).ok()?.port_or_known_default()?;
+        tokio::time::timeout(Duration::from_millis(1200), detection::active_client(port))
+            .await.ok().flatten()
+    };
+    let (checked, client) = tokio::join!(tokio::time::timeout(Duration::from_secs(6), check), label);
+    let local = checked.context("连接 Figma 超时")??;
+    let sources = if mode.is_direct() { vec![local] } else if details { system_sources() } else { vec![] };
+    Ok(RouteReport { sources, client })
+}
+
+#[test]
+fn automatic_routes_are_explicit_local_and_never_self() {
+    assert!(system_route(None, 8080).unwrap().is_direct());
+    for raw in ["http://127.0.0.1:7890", "socks5://[::1]:1080", "http://localhost:6152"] {
+        assert!(!system_route(Some(raw), 8080).unwrap().is_direct());
+    }
+    for raw in ["", "http://127.0.0.1:8080", "http://[::1]:8080", "http://localhost:8080",
+                "http://localhost:0", "http://example.invalid:8192", "http://me:p@localhost:88",
+                "http://localhost:88/proxy.pac", "ftp://127.0.0.1:9"] {
+        assert!(system_route(Some(raw), 8080).is_err(), "{raw}");
+    }
+}
+
+#[tokio::test]
+async fn failed_route_does_not_fall_back() {
+    let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", server.local_addr().unwrap());
+    tokio::spawn(async move {
+        let (mut stream, _) = server.accept().await.unwrap();
+        let mut buf = [0; 512];
+        let n = stream.read(&mut buf).await.unwrap();
+        assert!(buf[..n].starts_with(b"CONNECT www.figma.com:443 "));
+        stream.write_all(b"HTTP/1.1 200 OK\r\n\r\n").await.unwrap();
+    });
+    assert!(check_route(Some(&endpoint), 0, true, None).await.is_err());
+}
+
 fn base64_encode(input: &[u8]) -> String {
     const TABLE: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity((input.len() + 2) / 3 * 4);

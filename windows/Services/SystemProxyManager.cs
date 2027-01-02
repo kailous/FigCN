@@ -6,14 +6,6 @@ using Microsoft.Win32;
 
 namespace FigCN.Services;
 
-public record SystemProxyBackup(
-    int ProxyEnable,
-    string? ProxyServer,
-    string? ProxyOverride,
-    string? AutoConfigURL,
-    int? AutoDetect
-);
-
 public static class SystemProxyManager
 {
     private const string InternetSettingsKey = @"Software\Microsoft\Windows\CurrentVersion\Internet Settings";
@@ -35,31 +27,35 @@ public static class SystemProxyManager
 
     public static bool HasBackupFile => File.Exists(BackupFilePath);
 
-    public static bool IsSystemProxyPointingTo(string host, int port)
+    private static SystemProxyBackup Read(RegistryKey key) => new(
+        Convert.ToInt32(key.GetValue("ProxyEnable", 0)),
+        key.GetValue("ProxyServer")?.ToString(),
+        key.GetValue("ProxyOverride")?.ToString(),
+        key.GetValue("AutoConfigURL")?.ToString(),
+        key.GetValue("AutoDetect") is object ad ? Convert.ToInt32(ad) : null);
+
+    internal static SystemProxyBackup? Snapshot()
     {
-        using var key = Registry.CurrentUser.OpenSubKey(InternetSettingsKey, false);
-        if (key == null) return false;
-        var enabled = Convert.ToInt32(key.GetValue("ProxyEnable", 0)) == 1;
-        if (!enabled) return false;
-        var server = key.GetValue("ProxyServer")?.ToString() ?? "";
-        return ProxyRecovery.OwnsEndpoint(server, host, port);
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(InternetSettingsKey, false);
+            return key == null ? null : Read(key);
+        }
+        catch { return null; }
     }
 
-    public static void SetSystemProxy(string host, int port, bool reclaim = false, int? previousPort = null)
+    public static bool IsSystemProxyPointingTo(string host, int port) => Snapshot()?.Owned(host, port) == true;
+
+    public static void SetSystemProxy(string host, int port, SystemProxyBackup expected, bool reclaim = false, int? previousPort = null)
     {
         using var key = Registry.CurrentUser.OpenSubKey(InternetSettingsKey, true)
             ?? throw new InvalidOperationException("无法打开 Windows 代理注册表项。");
 
-        // After another proxy takes ownership, restore its new settings on stop.
-        if (ProxyRecovery.NeedsBackup(HasBackupFile, reclaim, IsSystemProxyPointingTo(host, previousPort ?? port)))
+        var backup = Read(key);
+        if (expected != backup) throw new InvalidOperationException("网络设置已变化，已保留当前代理，请重试");
+        // Reclaim snapshots the new tool, never FigCN's own endpoint.
+        if (ProxyRecovery.NeedsBackup(HasBackupFile, reclaim, backup.Owned(host, previousPort ?? port)))
         {
-            var backup = new SystemProxyBackup(
-                ProxyEnable: Convert.ToInt32(key.GetValue("ProxyEnable", 0)),
-                ProxyServer: key.GetValue("ProxyServer")?.ToString(),
-                ProxyOverride: key.GetValue("ProxyOverride")?.ToString(),
-                AutoConfigURL: key.GetValue("AutoConfigURL")?.ToString(),
-                AutoDetect: key.GetValue("AutoDetect") is object ad ? Convert.ToInt32(ad) : null
-            );
             Directory.CreateDirectory(Path.GetDirectoryName(BackupFilePath)!);
             var temp = BackupFilePath + ".tmp";
             File.WriteAllText(temp, JsonSerializer.Serialize(backup));
@@ -80,18 +76,12 @@ public static class SystemProxyManager
     public static bool ReleaseIfOwned(string host, int port)
     {
         if (!HasBackupFile) return false;
-        if (IsSystemProxyPointingTo(host, port))
-        {
-            RestoreSystemProxy();
-            return true;
-        }
-        // External settings are already active. Retire the stale backup without
-        // replaying it or leaving the next launch in crash-recovery mode.
-        File.Move(BackupFilePath, BackupFilePath + ".previous", overwrite: true);
-        return false;
+        return Restore(host, port);
     }
 
-    public static void RestoreSystemProxy()
+    public static void RestoreSystemProxy() => Restore(null, 0);
+
+    private static bool Restore(string? host, int port)
     {
         if (!HasBackupFile)
         {
@@ -105,6 +95,16 @@ public static class SystemProxyManager
         using var key = Registry.CurrentUser.OpenSubKey(InternetSettingsKey, true)
             ?? throw new InvalidOperationException("无法打开 Windows 代理注册表项。");
 
+        if (host != null)
+        {
+            var restored = Read(key).RestoreOwned(host, port, backup);
+            if (restored == null)
+            {
+                File.Move(BackupFilePath, BackupFilePath + ".previous", overwrite: true);
+                return false;
+            }
+            backup = restored;
+        }
         key.SetValue("ProxyEnable", backup.ProxyEnable, RegistryValueKind.DWord);
         SetOrDeleteString(key, "ProxyServer", backup.ProxyServer);
         SetOrDeleteString(key, "ProxyOverride", backup.ProxyOverride);
@@ -121,6 +121,7 @@ public static class SystemProxyManager
 
         RefreshWinInet();
         try { File.Delete(BackupFilePath); } catch { }
+        return true;
     }
 
     private static void SetOrDeleteString(RegistryKey key, string name, string? value)
@@ -140,10 +141,4 @@ public static class SystemProxyManager
         InternetSetOption(IntPtr.Zero, INTERNET_OPTION_SETTINGS_CHANGED, IntPtr.Zero, 0);
         InternetSetOption(IntPtr.Zero, INTERNET_OPTION_REFRESH, IntPtr.Zero, 0);
     }
-
-    private static string NormalizeHost(string host) => host.Trim().ToLowerInvariant() switch
-    {
-        "localhost" or "127.0.0.1" or "::1" or "0.0.0.0" => "127.0.0.1",
-        var h => h
-    };
 }

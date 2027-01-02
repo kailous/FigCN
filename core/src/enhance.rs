@@ -107,7 +107,7 @@ impl EnhanceEngine {
         self.flags
     }
 
-    pub async fn injection_js(&self) -> Bytes {
+    pub async fn injection_js(&self, session: &str) -> Bytes {
         let guard = self.loaded.read().await;
         let config = &guard.raw_value["injection"];
         let json = if catalog::valid_injection(config) {
@@ -115,7 +115,7 @@ impl EnhanceEngine {
         } else {
             include_str!("../../data/injection.json").to_owned()
         };
-        Bytes::from(format!("{}({json});", include_str!("injection.js")))
+        Bytes::from(format!("{}({json}, \"{session}\");", include_str!("injection.js")))
     }
 
     pub fn enhance_js_bytes(&self) -> Bytes {

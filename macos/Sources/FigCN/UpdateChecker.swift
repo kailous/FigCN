@@ -18,6 +18,7 @@ enum UpdateChecker {
         let download_url: String?
         let release_url: String?
         let mac_arm64_url: String?
+        let mac_x86_64_url: String?
         let notes: String?
     }
 
@@ -31,6 +32,18 @@ enum UpdateChecker {
         let html_url: String?
         let body: String?
         let assets: [GitHubAsset]?
+    }
+
+    #if arch(x86_64)
+    private static let assetName = "FigCN-mac-x86_64.zip"
+    #else
+    private static let assetName = "FigCN-mac-arm64.zip"
+    #endif
+
+    private static func matchingPackage(_ value: String?) -> URL? {
+        guard let value, let url = URL(string: value), url.scheme == "https",
+              url.lastPathComponent == assetName else { return nil }
+        return url
     }
 
     static func checkLatest(currentVersion: String) async throws -> UpdateInfo? {
@@ -60,8 +73,11 @@ enum UpdateChecker {
         let pageURL = payload.download_url.flatMap(URL.init(string:))
             ?? payload.release_url.flatMap(URL.init(string:))
             ?? fallbackDownloadURL
-        let pkgURL = payload.mac_arm64_url.flatMap(URL.init(string:))
-            ?? URL(string: "https://github.com/kailous/FigCN/releases/download/v\(ver)/FigCN-mac-arm64.zip")
+        #if arch(x86_64)
+        let pkgURL = matchingPackage(payload.mac_x86_64_url)
+        #else
+        let pkgURL = matchingPackage(payload.mac_arm64_url)
+        #endif
         let notes = payload.notes?.trimmingCharacters(in: .whitespacesAndNewlines)
         return UpdateInfo(
             version: ver,
@@ -84,8 +100,8 @@ enum UpdateChecker {
         guard !ver.isEmpty else { throw URLError(.cannotParseResponse) }
         let pageURL = payload.html_url.flatMap(URL.init(string:)) ?? fallbackDownloadURL
         let pkgURL = payload.assets?
-            .first(where: { $0.name.lowercased().contains("mac") && $0.name.lowercased().hasSuffix(".zip") })
-            .flatMap { URL(string: $0.browser_download_url) }
+            .first(where: { $0.name == assetName })
+            .flatMap { matchingPackage($0.browser_download_url) }
         let firstLine = payload.body?
             .split(separator: "\n")
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }

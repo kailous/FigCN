@@ -6,9 +6,9 @@ import ProxyPolicy
 final class SystemProxyWatcher {
     private var store: SCDynamicStore?
     private var runLoopSource: CFRunLoopSource?
-    private var onChange: (() -> Void)?
+    private var onChange: ((Bool) -> Void)?
 
-    func start(onChange: @escaping () -> Void) {
+    func start(onChange: @escaping (Bool) -> Void) {
         stop()
         self.onChange = onChange
 
@@ -20,11 +20,12 @@ final class SystemProxyWatcher {
             copyDescription: nil
         )
 
-        let callback: SCDynamicStoreCallBack = { _, _, info in
+        let callback: SCDynamicStoreCallBack = { _, changes, info in
             guard let info else { return }
             let watcher = Unmanaged<SystemProxyWatcher>.fromOpaque(info).takeUnretainedValue()
+            let networkChanged = (changes as? [String] ?? []).contains { !$0.hasSuffix("/Proxies") }
             DispatchQueue.main.async {
-                watcher.onChange?()
+                watcher.onChange?(networkChanged)
             }
         }
 
@@ -37,8 +38,9 @@ final class SystemProxyWatcher {
             return
         }
 
-        let keys = ["State:/Network/Global/Proxies"] as CFArray
-        SCDynamicStoreSetNotificationKeys(dynamicStore, keys, nil)
+        let keys = ["Proxies", "IPv4", "IPv6", "DNS"].map { "State:/Network/Global/" + $0 }
+        let interfaces = ["State:/Network/Interface/[^/]+/(IPv4|IPv6|Link)"]
+        SCDynamicStoreSetNotificationKeys(dynamicStore, keys as CFArray, interfaces as CFArray)
 
         if let source = SCDynamicStoreCreateRunLoopSource(nil, dynamicStore, 0) {
             CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
@@ -116,30 +118,16 @@ enum SystemProxyManager {
     }
 
     static func getCurrentProxy() -> SystemProxySnapshot {
-        var snap = SystemProxySnapshot()
-        guard let output = try? runCommand("/usr/sbin/scutil", ["--proxy"]) else {
-            return snap
-        }
-        var kv: [String: String] = [:]
-        for line in output.split(separator: "\n") {
-            let parts = line.split(separator: ":", maxSplits: 1)
-            if parts.count == 2 {
-                kv[parts[0].trimmingCharacters(in: .whitespaces)] =
-                    parts[1].trimmingCharacters(in: .whitespaces)
-            }
-        }
-        snap.httpEnabled = kv["HTTPEnable"] == "1"
-        snap.httpHost = kv["HTTPProxy"] ?? ""
-        snap.httpPort = kv["HTTPPort"].flatMap(Int.init)
-        snap.httpsEnabled = kv["HTTPSEnable"] == "1"
-        snap.httpsHost = kv["HTTPSProxy"] ?? ""
-        snap.httpsPort = kv["HTTPSPort"].flatMap(Int.init)
-        snap.pacEnabled = kv["ProxyAutoConfigEnable"] == "1"
-        snap.pacURL = kv["ProxyAutoConfigURLString"] ?? ""
-        return snap
+        SystemProxySnapshot(SCDynamicStoreCopyProxies(nil) as? [String: Any])
     }
 
-    static func setSystemProxy(host: String, port: Int) throws {
+    static func setSystemProxy(host: String, port: Int, expected: SystemProxySnapshot) throws {
+        func ensureUnchanged() throws {
+            guard getCurrentProxy() == expected else {
+                throw NSError(domain: "FigCN", code: 5, userInfo: [NSLocalizedDescriptionKey: "网络设置已变化，已保留当前代理，请重试"])
+            }
+        }
+        try ensureUnchanged()
         let services = try listNetworkServices()
         var backupMap: [String: NetworkServiceBackup] = [:]
 
@@ -155,11 +143,13 @@ enum SystemProxyManager {
                 backupMap[svc] = current
             }
         }
+        let helper = ensureHelperInstalled()
+        try ensureUnchanged()
         let backup = ProxyBackupFile(services: backupMap, owned: Endpoint(host: host, port: port))
         try FileManager.default.createDirectory(at: backupFileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONEncoder().encode(backup).write(to: backupFileURL, options: .atomic)
 
-        if ensureHelperInstalled() {
+        if helper {
             _ = try runCommand(installedHelperPath, ["set", host, String(port)])
             return
         }

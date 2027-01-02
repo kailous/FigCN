@@ -9,11 +9,12 @@
     <AssemblyName>FigCN</AssemblyName>
     <RootNamespace>FigCN</RootNamespace>
     <ApplicationIcon>..\icon\icon.ico</ApplicationIcon>
-    <Version>4.2.5</Version>
+    <Version>4.2.6</Version>
     <Product>FigCN(Beta)</Product>
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="../macos/Sources/FigCN/Doubao.md" LogicalName="FigCN.Doubao.md" />
     <EmbeddedResource Include="../macos/Sources/FigCN/AISetup.md" LogicalName="FigCN.AISetup.md" />
     <Resource Include="../icon/icon.iconset/icon_128x128.png" Link="Resources/figcn.png" />
     <Resource Include="..\icon\icon.ico" Link="Resources\icon.ico" />

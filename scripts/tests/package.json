@@ -2,7 +2,7 @@
   "name": "figcn-regression-tests",
   "private": true,
   "scripts": {
-    "test": "node dictionaries.mjs && node plugin-catalog.mjs && node stability.mjs"
+    "test": "node translation.mjs && node dictionaries.mjs && node plugin-catalog.mjs && node stability.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.5.12",

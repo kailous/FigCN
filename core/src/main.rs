@@ -68,6 +68,19 @@ enum Commands {
         #[arg(long)]
         ca_dir: Option<PathBuf>,
     },
+    /// 仅验证系统当前的本地代理，或确认退出代理后可以直连。永不搜索备用端口。
+    CheckRoute {
+        #[arg(long)]
+        upstream: Option<String>,
+        #[arg(long)]
+        self_port: u16,
+        /// 直连时沿用现有优选 IP 缓存
+        #[arg(long)]
+        fast_direct: bool,
+        /// 返回供桌面端识别当前线路的临时信息
+        #[arg(long)]
+        details: bool,
+    },
     /// 自动探测可用上游代理（自动过滤自身监听端口）
     DetectUpstream {
         #[arg(long, default_value = "127.0.0.1")]
@@ -236,6 +249,7 @@ async fn main() -> Result<()> {
                     }
                 }
             });
+            proxy::check_connection(state.clone());
             state.rules.spawn_startup_preload();
             state.enhance.spawn_startup_preload();
             state.fast_dns.spawn_background_tasks();
@@ -252,6 +266,16 @@ async fn main() -> Result<()> {
             let ca_path = ca_dir.unwrap_or_else(|| base.join("ca"));
             let ca = ca::CaAuthority::load_or_create(&ca_path)?;
             println!("{}", ca.cert_path.display());
+        }
+        Commands::CheckRoute { upstream, self_port, details, fast_direct } => {
+            let cache = base.join("cache");
+            let direct_cache = (fast_direct && upstream.is_none() && cache.is_dir()).then_some(cache.as_path());
+            let report = upstream::check_route(upstream.as_deref(), self_port, details, direct_cache).await?;
+            if details {
+                println!("{}", serde_json::to_string(&report)?);
+            } else {
+                println!("OK");
+            }
         }
         Commands::DetectUpstream {
             self_host,

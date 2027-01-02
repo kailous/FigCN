@@ -83,10 +83,11 @@ enum FigmaCacheManager {
         let failedMessages: [String]
     }
 
-    static func clearCache() -> ClearResult {
+    static let defaultRoot = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Application Support/Figma")
+
+    private static func cacheDirectories(in figmaRoot: URL) -> [URL] {
         let fm = FileManager.default
-        let figmaRoot = fm.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Figma")
         let profileRoot = figmaRoot.appendingPathComponent("DesktopProfile")
 
         var searchRoots: [URL] = []
@@ -115,26 +116,35 @@ enum FigmaCacheManager {
             "Service Worker/ScriptCache",
         ]
 
+        return searchRoots.flatMap { root in
+            cacheSubpaths.map { root.appendingPathComponent($0) }
+        }.filter { target in
+            var isDir: ObjCBool = false
+            return fm.fileExists(atPath: target.path, isDirectory: &isDir) && isDir.boolValue &&
+                target.resolvingSymlinksInPath().path == target.standardizedFileURL.path
+        }
+    }
+
+    static func hasCache(in root: URL = defaultRoot) -> Bool {
+        cacheDirectories(in: root).contains { url in
+            FileManager.default.enumerator(at: url, includingPropertiesForKeys: nil,
+                options: [.skipsSubdirectoryDescendants, .skipsHiddenFiles])?.nextObject() != nil
+        }
+    }
+
+    static func clearCache(in root: URL = defaultRoot) -> ClearResult {
+        let fm = FileManager.default
         var cleared = 0
         var failed: [String] = []
-
-        for root in searchRoots {
-            for sub in cacheSubpaths {
-                let target = root.appendingPathComponent(sub)
-                var isDir: ObjCBool = false
-                guard fm.fileExists(atPath: target.path, isDirectory: &isDir), isDir.boolValue else {
-                    continue
-                }
-                do {
-                    try fm.removeItem(at: target)
-                    try fm.createDirectory(at: target, withIntermediateDirectories: true)
-                    cleared += 1
-                } catch {
-                    failed.append("\(target.path): \(error.localizedDescription)")
-                }
+        for target in cacheDirectories(in: root) {
+            do {
+                try fm.removeItem(at: target)
+                try fm.createDirectory(at: target, withIntermediateDirectories: true)
+                cleared += 1
+            } catch {
+                failed.append("\(target.path): \(error.localizedDescription)")
             }
         }
-
         return ClearResult(clearedCount: cleared, failedMessages: failed)
     }
 }

@@ -17,7 +17,7 @@ let package = Package(
             name: "FigCN",
             dependencies: ["ProxyPolicy"],
             path: "Sources/FigCN",
-            resources: [.copy("AISetup.md")],
+            resources: [.copy("AISetup.md"), .copy("Doubao.md")],
             linkerSettings: [
                 .linkedFramework("SystemConfiguration"),
                 .linkedFramework("Security"),

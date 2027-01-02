@@ -46,19 +46,17 @@ public static class CertAndCacheManager
         return "证书已导入当前用户受信任根证书颁发机构。";
     }
 
-    public static (int clearedCount, List<string> errors) ClearFigmaCache()
+    private static IEnumerable<string> CacheDirectories(string? rootPath)
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        var figmaRoot = Path.Combine(appData, "Figma");
+        var figmaRoot = rootPath ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Figma");
+        static bool Regular(string path) => Directory.Exists(path) && !File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint);
         var profileRoot = Path.Combine(figmaRoot, "DesktopProfile");
-        var cleared = 0;
-        var errors = new List<string>();
-
+        if (!Regular(figmaRoot)) yield break;
         var searchRoots = new List<string>();
         if (Directory.Exists(figmaRoot))
             searchRoots.Add(figmaRoot);
-        if (Directory.Exists(profileRoot))
-            searchRoots.AddRange(Directory.GetDirectories(profileRoot));
+        if (Regular(profileRoot))
+            searchRoots.AddRange(Directory.GetDirectories(profileRoot).Where(Regular));
 
         var cacheSubpaths = new[]
         {
@@ -73,18 +71,31 @@ public static class CertAndCacheManager
             foreach (var sub in cacheSubpaths)
             {
                 var target = Path.Combine(root, sub);
-                if (!Directory.Exists(target)) continue;
-                try
-                {
-                    Directory.Delete(target, true);
-                    Directory.CreateDirectory(target);
-                    cleared++;
-                }
-                catch (Exception ex)
-                {
-                    errors.Add($"{target}: {ex.Message}");
-                }
+                if (Regular(target) && Regular(Path.GetDirectoryName(target)!)) yield return target;
             }
+        }
+    }
+
+    public static bool HasFigmaCache(string? rootPath = null)
+    {
+        try { return CacheDirectories(rootPath).Any(dir => Directory.EnumerateFileSystemEntries(dir).Any()); }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    public static (int clearedCount, List<string> errors) ClearFigmaCache(string? rootPath = null)
+    {
+        var cleared = 0;
+        var errors = new List<string>();
+        foreach (var target in CacheDirectories(rootPath))
+        {
+            try
+            {
+                Directory.Delete(target, true);
+                Directory.CreateDirectory(target);
+                cleared++;
+            }
+            catch (Exception ex) { errors.Add($"{target}: {ex.Message}"); }
         }
         return (cleared, errors);
     }

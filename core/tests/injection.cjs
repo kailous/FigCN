@@ -35,3 +35,27 @@ test('first paint uses Chinese relative times without editing comments or other 
   await page.reload();
   assert.equal((await values())[0],'3 hours ago');
 });
+
+test('visible editor controls report only a fixed language signal for the current session', async t => {
+  const browser = await chromium.launch({channel:'chrome'});
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const reports = [];
+  await page.route('**/*', route => {
+    const request = route.request();
+    if (request.url().endsWith('/__figcn__/ui')) {
+      if (request.method() === 'POST') reports.push(request);
+      return route.fulfill({status:204,headers:{'X-FigCN-Session':'test'}});
+    }
+    return route.fulfill({contentType:'text/html',body:
+      '<button aria-label="分享"></button><button hidden>原型</button>' +
+      '<div contenteditable><button>评论</button></div>' +
+      '<div role="tab">设计</div><script>' + script + '({}, "test");</script>'});
+  });
+  await page.goto('https://www.figma.com/design/private');
+  await page.waitForResponse(res => res.request().method() === 'POST', {timeout:5000});
+  assert.equal(reports.length,1);
+  assert.equal(reports[0].headers()['x-figcn-ui'],'zh');
+  assert.equal(reports[0].headers()['referer'],undefined);
+  assert.equal(reports[0].postData(),null);
+});

@@ -34,19 +34,36 @@ jobs:
           node scripts/test-mcp-authoring.mjs
           node scripts/test-mcp-design.mjs
           (cd core && cargo test --locked)
-          bash scripts/build-macos-app.sh
-          cd dist-swift
-          lipo FigCN.app/Contents/MacOS/FigCN -verify_arch arm64
-          lipo FigCN.app/Contents/MacOS/figcn-core -verify_arch arm64
-          diff -qr ../mcp/plugin-bridge FigCN.app/Contents/Resources/plugin-bridge
-          test "$(FigCN.app/Contents/MacOS/figcn-core --version)" = "figcn-core $(plutil -extract CFBundleShortVersionString raw FigCN.app/Contents/Info.plist)"
-          ditto -c -k --keepParent FigCN.app FigCN-mac-arm64.zip
+          swift test --package-path macos
+          swiftc macos/Sources/FigCN/{UpdateChecker,BridgeFiles}.swift macos/Tests/UpdateArchitecture.swift -o "$RUNNER_TEMP/check-arch"
+          "$RUNNER_TEMP/check-arch"
+          rustup target add x86_64-apple-darwin
+          for arch in arm64 x86_64; do
+            export FIGCN_MAC_ARCH="$arch" FIGCN_BUILD_DIR="$PWD/dist-swift/$arch"
+            bash scripts/build-macos-app.sh
+            app="$FIGCN_BUILD_DIR/FigCN.app"
+            for binary in "$app/Contents/MacOS/FigCN" "$app/Contents/MacOS/figcn-core" "$app/Contents/Resources/figcn-proxy-helper"; do
+              lipo "$binary" -verify_arch "$arch"
+            done
+            diff -qr mcp/plugin-bridge "$app/Contents/Resources/plugin-bridge"
+            for prompt in AISetup Doubao; do
+              cmp "macos/Sources/FigCN/$prompt.md" "$app/Contents/Resources/$prompt.md"
+            done
+            codesign --force --sign - "$app/Contents/MacOS/figcn-core"
+            codesign --force --sign - "$app/Contents/Resources/figcn-proxy-helper"
+            codesign --force --sign - "$app"
+            codesign --verify --deep --strict "$app"
+            if [[ "$arch" == arm64 ]]; then
+              test "$("$app/Contents/MacOS/figcn-core" --version)" = "figcn-core $(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
+            fi
+            ditto -c -k --keepParent "$app" "dist-swift/FigCN-mac-$arch.zip"
+          done
 
       - name: 上传 macOS 产物
         uses: actions/upload-artifact@v4
         with:
           name: mac-artifacts
-          path: dist-swift/FigCN-mac-arm64.zip
+          path: dist-swift/FigCN-mac-*.zip
           if-no-files-found: error
 
   build-windows:
@@ -87,6 +104,15 @@ jobs:
           ls -lh dist-win/FigCN-win-x64
           cd dist-win
           powershell -Command "Compress-Archive -Path FigCN-win-x64\* -DestinationPath FigCN-win-x64.zip -Force"
+
+      - name: 检查 Windows 设置页和内置提示词
+        shell: pwsh
+        run: dotnet run --project scripts/windows-preview/Preview.csproj -c Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-preview
+          path: windows-preview/*.png
+          if-no-files-found: error
 
       - name: 上传 Windows 产物
         uses: actions/upload-artifact@v4

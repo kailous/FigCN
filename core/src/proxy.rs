@@ -480,6 +480,41 @@ async fn handle_figma_mitm(
     Ok(())
 }
 
+// Probe the same route as the editor without fetching any file or delaying READY.
+pub fn check_connection(state: Arc<ProxyState>) {
+    tokio::spawn(async move {
+        let probe = async {
+            let tcp = state.upstream.connect_with_dns(TARGET_HOST, 443, Some(&state.fast_dns)).await?;
+            state.tls_connector.connect(ServerName::try_from(TARGET_HOST)?, tcp).await?;
+            Ok::<_, anyhow::Error>(())
+        };
+        if matches!(tokio::time::timeout(Duration::from_secs(6), probe).await, Ok(Ok(()))) {
+            println!("[FigCN] CHECK online");
+        } else {
+            println!("[FigCN] CHECK offline");
+        }
+    });
+}
+
+// One service per process. Ignore delayed UI reports from previous runs.
+fn ui_session() -> &'static str {
+    static ID: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    ID.get_or_init(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default().as_nanos().to_string())
+}
+
+fn ui_report<B>(req: &Request<B>) -> Option<&'static str> {
+    if req.method() != Method::POST || req.headers().get("X-FigCN-Session")?.to_str().ok()? != ui_session() {
+        return None;
+    }
+    match req.headers().get("X-FigCN-UI")?.to_str().ok()? {
+        "zh" => Some("zh"),
+        "en" => Some("en"),
+        "unknown" => Some("unknown"),
+        _ => None,
+    }
+}
+
 async fn handle_figma_https_request(
     mut req: Request<Incoming>,
     state: Arc<ProxyState>,
@@ -491,13 +526,23 @@ async fn handle_figma_https_request(
         .map(|pq| pq.as_str().to_string())
         .unwrap_or_else(|| "/".to_string());
 
+    if req.uri().path() == "/__figcn__/ui" {
+        if let Some(language) = ui_report(&req) {
+            println!("[FigCN] CHECK {language}");
+        }
+        return Ok(Response::builder()
+            .status(StatusCode::NO_CONTENT)
+            .header("X-FigCN-Session", ui_session())
+            .header("Cache-Control", "no-store")
+            .body(empty_body()).unwrap());
+    }
     // 基础汉化独立于可选增强模块。同步加载，避免首屏已创建英文时间格式化器。
     if req.method() == Method::GET && req.uri().path() == "/__figcn__/injection.js" {
         return Ok(Response::builder()
             .status(StatusCode::OK)
             .header("Content-Type", "application/javascript; charset=utf-8")
             .header("Cache-Control", "no-store")
-            .body(full_body(state.enhance.injection_js().await))
+            .body(full_body(state.enhance.injection_js(ui_session()).await))
             .unwrap());
     }
     if state.enhance.flags().needs_html_injection() && path.starts_with("/__figcn__/") {
@@ -506,8 +551,10 @@ async fn handle_figma_https_request(
 
     // 2. 汉化语言包拦截
     if let Some(rule) = state.rules.match_path(&path) {
+        let editor = path.starts_with("/webpack-artifacts/assets/figma_app");
         match state.rules.get_localized_json(rule).await {
             Ok((bytes, source)) => {
+                if editor { println!("[FigCN] CHECK served"); }
                 println!(
                     "[FigCN] 命中({source}): https://{TARGET_HOST}{path} -> {}",
                     state.rules.remote_url(rule)
@@ -523,6 +570,7 @@ async fn handle_figma_https_request(
                 return Ok(resp);
             }
             Err(e) => {
+                if editor { println!("[FigCN] CHECK unavailable"); }
                 let target_url = state.rules.remote_url(rule);
                 eprintln!("[FigCN] 获取本地缓存失败({e:#})，回退 307 重定向 -> {target_url}");
                 let resp = Response::builder()
@@ -536,6 +584,9 @@ async fn handle_figma_https_request(
             }
         }
     } else if path.contains(".en.json") {
+        if path.starts_with("/webpack-artifacts/assets/figma_app") {
+            println!("[FigCN] CHECK unmatched");
+        }
         println!("[FigCN] 未命中规则的英文资源: https://{TARGET_HOST}{path}");
     }
 
@@ -745,6 +796,9 @@ async fn maybe_inject_enhance_script(resp: BoxResp, path: &str, enhance: bool) -
         return Response::from_parts(parts, full_body(bytes));
     };
     let first = html[..end].find("<script").unwrap_or(end);
+    if ["/design/", "/file/", "/board/", "/slides/"].iter().any(|prefix| path.starts_with(prefix)) {
+        println!("[FigCN] CHECK editor");
+    }
     let mut injected = String::with_capacity(html.len() + 256);
     injected.push_str(&html[..first]);
     injected.push_str(&format!(r#"<script{nonce} src="/__figcn__/injection.js"></script>"#));
@@ -988,6 +1042,19 @@ mod tests {
     use super::*;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpStream;
+
+    #[test]
+    fn only_current_fixed_ui_reports_are_accepted() {
+        let report = |id: &str, value: &str| {
+            let request = Request::post("/__figcn__/ui").header("X-FigCN-Session", id)
+                .header("X-FigCN-UI", value).body(()).unwrap();
+            ui_report(&request)
+        };
+        assert_eq!(report(ui_session(), "zh"), Some("zh"));
+        assert_eq!(report(ui_session(), "en"), Some("en"));
+        assert_eq!(report("old", "zh"), None);
+        assert_eq!(report(ui_session(), "arbitrary"), None);
+    }
 
     #[tokio::test]
     async fn injects_translation_before_app_even_without_enhancements() {

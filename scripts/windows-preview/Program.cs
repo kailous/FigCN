@@ -10,6 +10,12 @@ class Preview
     [STAThread]
     static void Main()
     {
+        using var prompt = typeof(MainWindow).Assembly.GetManifestResourceStream("FigCN.Doubao.md")
+            ?? throw new InvalidDataException("Missing Doubao.md");
+        using var reader = new StreamReader(prompt);
+        var text = reader.ReadToEnd().Replace("{{port}}", "18456");
+        if (!text.Contains("http://127.0.0.1:18456/mcp") || !text.Contains("figma_get_status"))
+            throw new InvalidDataException("Invalid Doubao prompt");
         var app = new Application();
         var window = new MainWindow();
         var root = (FrameworkElement)window.Content;
@@ -63,6 +69,12 @@ class Preview
         {
             Click((Button)nav.Children[i]);
             Capture(names[i], 760, 590);
+            if (names[i] == "mcp")
+            {
+                ((ScrollViewer)window.FindName("PageScroll")).ScrollToEnd();
+                root.UpdateLayout();
+                Capture("quick-setup", 760, 590);
+            }
         }
         app.Shutdown();
     }

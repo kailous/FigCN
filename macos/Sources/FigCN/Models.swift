@@ -1,3 +1,4 @@
+import ProxyPolicy
 import Foundation
 
 enum FeedbackTone: Equatable {
@@ -39,6 +40,7 @@ enum ProxyPhase: Equatable {
 struct AppConfig: Codable, Equatable {
     var listenHost: String = "127.0.0.1"
     var port: Int = 8080
+    var proxyMode: ProxyMode = .automatic
     var proxyGuardEnabled = false
     var upstreamAutomatic = false
     var upstreamEnabled: Bool = false
@@ -53,7 +55,7 @@ struct AppConfig: Codable, Equatable {
     var mcpPort: Int = 18456
 
     enum CodingKeys: String, CodingKey {
-        case upstreamAutomatic, proxyGuardEnabled, listenHost, port, upstreamEnabled, upstream, fastDirectEnabled, launchAtLogin
+        case proxyMode, upstreamAutomatic, proxyGuardEnabled, listenHost, port, upstreamEnabled, upstream, fastDirectEnabled, launchAtLogin
         case enhancePluginSearch, enhanceFontPicker, enhanceUi3Toolbar, enhancePluginSidebar
         case mcpEnabled, mcpPort
     }
@@ -94,6 +96,8 @@ struct AppConfig: Codable, Equatable {
         upstreamAutomatic = try c.decodeIfPresent(Bool.self, forKey: .upstreamAutomatic) ?? false
         upstreamEnabled = try c.decodeIfPresent(Bool.self, forKey: .upstreamEnabled) ?? false
         upstream = try c.decodeIfPresent(String.self, forKey: .upstream) ?? ""
+        proxyMode = try c.decodeIfPresent(ProxyMode.self, forKey: .proxyMode)
+            ?? ProxyMode.migrate(enabled: upstreamEnabled, discovered: upstreamAutomatic, address: upstream)
         fastDirectEnabled = try c.decodeIfPresent(Bool.self, forKey: .fastDirectEnabled) ?? true
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
         enhancePluginSearch = try c.decodeIfPresent(Bool.self, forKey: .enhancePluginSearch) ?? true
@@ -225,23 +229,6 @@ struct SpeedtestSummary: Codable {
     let upstream_count: Int
     let total_domains: Int
     let elapsed_ms: Int
-}
-
-struct SystemProxySnapshot {
-    var httpEnabled: Bool = false
-    var httpHost: String = ""
-    var httpPort: Int?
-    var httpsEnabled: Bool = false
-    var httpsHost: String = ""
-    var httpsPort: Int?
-    var pacEnabled: Bool = false
-    var pacURL: String = ""
-
-    func isPointingTo(host: String, port: Int) -> Bool {
-        let hitHTTP = httpEnabled && httpPort == port && LoopbackHelper.isSameHost(httpHost, host)
-        let hitHTTPS = httpsEnabled && httpsPort == port && LoopbackHelper.isSameHost(httpsHost, host)
-        return hitHTTP && hitHTTPS && !pacEnabled
-    }
 }
 
 enum LoopbackHelper {

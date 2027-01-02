@@ -8,20 +8,33 @@ APP_BUNDLE="$BUILD_DIR/$APP_NAME.app"
 
 echo "1. 编译 Rust 极简代理内核 (figcn-core)..."
 cd "$ROOT_DIR/core"
-cargo build --release
+if [[ "${FIGCN_MAC_ARCH:-}" == "x86_64" ]]; then
+  export MACOSX_DEPLOYMENT_TARGET=13.0
+  cargo build --release --locked --target x86_64-apple-darwin
+  CORE_BIN="$ROOT_DIR/core/target/x86_64-apple-darwin/release/figcn-core"
+else
+  cargo build --release --locked
+  CORE_BIN="$ROOT_DIR/core/target/release/figcn-core"
+fi
 
 echo "2. 编译 macOS SwiftUI 应用..."
 cd "$ROOT_DIR/macos"
-swift build -c release --disable-sandbox
-
-SWIFT_BIN="$ROOT_DIR/macos/.build/release/FigCN"
-HELPER_BIN="$ROOT_DIR/macos/.build/release/figcn-proxy-helper"
-CORE_BIN="$ROOT_DIR/core/target/release/figcn-core"
+if [[ "${FIGCN_MAC_ARCH:-}" == "x86_64" ]]; then
+  swift_args=(--triple x86_64-apple-macosx13.0 --scratch-path "$ROOT_DIR/macos/.build/intel")
+  swift build -c release --disable-sandbox "${swift_args[@]}"
+  SWIFT_DIR="$(swift build -c release --disable-sandbox "${swift_args[@]}" --show-bin-path)"
+else
+  swift build -c release --disable-sandbox
+  SWIFT_DIR="$ROOT_DIR/macos/.build/release"
+fi
+SWIFT_BIN="$SWIFT_DIR/FigCN"
+HELPER_BIN="$SWIFT_DIR/figcn-proxy-helper"
 
 echo "3. 组装 $APP_NAME.app..."
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 
+cp "$ROOT_DIR/macos/Sources/FigCN/Doubao.md" "$APP_BUNDLE/Contents/Resources/Doubao.md"
 cp "$ROOT_DIR/macos/Sources/FigCN/AISetup.md" "$APP_BUNDLE/Contents/Resources/AISetup.md"
 cp "$SWIFT_BIN" "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
 cp "$CORE_BIN" "$APP_BUNDLE/Contents/MacOS/figcn-core"
@@ -62,9 +75,9 @@ cat > "$APP_BUNDLE/Contents/Info.plist" << 'EOF'
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>4.2.5</string>
+  <string>4.2.6</string>
   <key>CFBundleVersion</key>
-  <string>27</string>
+  <string>28</string>
   <key>LSMinimumSystemVersion</key>
   <string>13.0</string>
   <key>LSUIElement</key>

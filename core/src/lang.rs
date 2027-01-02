@@ -80,6 +80,7 @@ impl RuleEngine {
                 let disk_bytes = fs::read(&local_path).ok().filter(|d| Self::is_valid_json(d));
                 let has_valid_cache = disk_bytes.is_some();
                 if let Some(d) = disk_bytes {
+                    println!("[FigCN] CHECK ready");
                     engine
                         .mem_cache
                         .write()
@@ -94,6 +95,7 @@ impl RuleEngine {
                             .write()
                             .await
                             .insert(rule.cache_file.to_string(), bytes.clone());
+                        println!("[FigCN] CHECK ready");
                         if Self::store_language(&local_path, &bytes).is_ok() {
                             if has_valid_cache {
                                 println!(
@@ -114,6 +116,7 @@ impl RuleEngine {
                         if has_valid_cache {
                             println!("[FigCN] 后台检查语言包更新跳过({e})，继续使用本地缓存");
                         } else {
+                            println!("[FigCN] CHECK unavailable");
                             eprintln!("[FigCN] 预下载语言包失败({e})，命中时将回退在线/307");
                         }
                     }
@@ -218,7 +221,13 @@ impl RuleEngine {
     }
 
     fn is_valid_json(data: &[u8]) -> bool {
-        !data.is_empty() && serde_json::from_slice::<serde_json::Value>(data).is_ok()
+        // Reject empty dictionaries and JSON error responses before replacing a good cache.
+        serde_json::from_slice::<serde_json::Value>(data).is_ok_and(|json| {
+            json.as_object().is_some_and(|entries| entries.values().any(|entry| {
+                entry.get("string").and_then(|value| value.as_str())
+                    .is_some_and(|text| text.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c)))
+            }))
+        })
     }
 
     async fn fetch_valid_json(&self, remote_file: &str) -> Result<Bytes> {
@@ -288,6 +297,14 @@ impl RuleEngine {
     pub fn cache_dir(&self) -> &Path {
         &self.cache_dir
     }
+}
+
+#[test]
+fn rejects_empty_and_error_payloads() {
+    for input in ["{}", "[]", "null", r#"{"error":"网络错误"}"#, r#"{"a":{"string":"Share"}}"#] {
+        assert!(!RuleEngine::is_valid_json(input.as_bytes()));
+    }
+    assert!(RuleEngine::is_valid_json(r#"{"a":{"string":"分享"}}"#.as_bytes()));
 }
 
 #[tokio::test]

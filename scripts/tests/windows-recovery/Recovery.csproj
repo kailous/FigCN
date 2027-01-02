@@ -6,6 +6,10 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../../windows/Services/SmartProxy.cs" Link="SmartProxy.cs"/>
+    <Compile Include="../../../windows/Services/NetworkRoute.cs" Link="NetworkRoute.cs"/>
+    <Compile Include="../../../windows/Services/TranslationCheck.cs" Link="TranslationCheck.cs"/>
+    <Compile Include="../../../windows/Services/CertAndCacheManager.cs" Link="CertAndCacheManager.cs"/>
     <Compile Include="../../../windows/Services/ProxyRecovery.cs" Link="ProxyRecovery.cs"/>
     <Compile Include="../../../windows/Services/UpdateInstaller.cs" Link="UpdateInstaller.cs"/>
   </ItemGroup>

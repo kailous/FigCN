@@ -163,6 +163,33 @@ async fn environment() -> (Vec<String>, Vec<Listener>) {
     (vec![], vec![])
 }
 
+// Optional label only. Inspect the selected port; never choose a route by process name.
+#[cfg(target_os = "macos")]
+pub(super) async fn active_client(port: u16) -> Option<&'static str> {
+    let mut cmd = Command::new("/usr/sbin/lsof");
+    cmd.args(["-nP", "+c", "0", "-a", &format!("-iTCP:{port}"), "-sTCP:LISTEN", "-Fc"]);
+    let text = output(cmd).await;
+    unique_client(text.lines().filter_map(|line| line.strip_prefix('c')))
+}
+
+#[cfg(target_os = "windows")]
+pub(super) async fn active_client(port: u16) -> Option<&'static str> {
+    let mut cmd = Command::new("powershell.exe");
+    cmd.creation_flags(0x08000000).args([
+        "-NoProfile", "-NonInteractive", "-Command",
+        &format!("Get-NetTCPConnection -State Listen -LocalPort {port} -ErrorAction SilentlyContinue | ForEach-Object {{ (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName }}"),
+    ]);
+    unique_client(output(cmd).await.lines())
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+pub(super) async fn active_client(_: u16) -> Option<&'static str> { None }
+
+fn unique_client<'a>(mut names: impl Iterator<Item = &'a str>) -> Option<&'static str> {
+    let first = client(names.next()?)?;
+    names.all(|name| client(name) == Some(first)).then_some(first)
+}
+
 pub async fn detect_upstream(
     self_host: &str,
     self_port: u16,
@@ -277,6 +304,14 @@ async fn select(
 mod tests {
     use super::*;
     use tokio::net::TcpListener;
+
+    #[test]
+    fn label_requires_unambiguous_known_listener() {
+        assert_eq!(unique_client(["Surge", "Surge-Mac"].into_iter()), Some("Surge"));
+        assert_eq!(unique_client(["Surge", "other"].into_iter()), None);
+        assert_eq!(unique_client(["other"].into_iter()), None);
+        assert_eq!(unique_client(["Clash", "Mihomo"].into_iter()), None);
+    }
 
     #[test]
     fn reads_both_system_formats_and_known_processes() {

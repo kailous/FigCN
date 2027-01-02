@@ -21,6 +21,21 @@ precondition(monitor.record(line, now: 15) == .suppress)
 precondition(monitor.record("unrelated", now: 16) == .log)
 precondition(monitor.record(line, now: 74) == .summary(2))
 print("Certificate rejection and log aggregation checks passed")
+let fm = FileManager.default
+let fixture = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString).resolvingSymlinksInPath()
+let root = fixture.appendingPathComponent("Figma")
+let cache = root.appendingPathComponent("DesktopProfile/one/Cache")
+try fm.createDirectory(at: cache, withIntermediateDirectories: true)
+defer { try? fm.removeItem(at: fixture) }
+let document = root.appendingPathComponent("saved.fig")
+try Data("fixture".utf8).write(to: document)
+precondition(!FigmaCacheManager.hasCache(in: root))
+try Data("fixture".utf8).write(to: cache.appendingPathComponent("old"))
+try fm.createSymbolicLink(at: root.appendingPathComponent("Code Cache"), withDestinationURL: fixture)
+precondition(FigmaCacheManager.hasCache(in: root))
+precondition(FigmaCacheManager.clearCache(in: root).clearedCount == 1)
+precondition(!FigmaCacheManager.hasCache(in: root) && fm.fileExists(atPath: document.path))
+print("Isolated desktop cache and symlink checks passed")
 SWIFT
 swiftc Sources/FigCN/{CertAndCacheManager,CertificateFailureMonitor}.swift "$work/main.swift" -o "$work/check"
 "$work/check" "$work/other.pem" "$work/main.swift" "$work/missing"

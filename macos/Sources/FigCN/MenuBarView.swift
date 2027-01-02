@@ -23,14 +23,14 @@ struct MenuBarView: View {
                 .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
             }
 
-            if state.certificateWarning {
+            if !state.caInstalled || state.certificateWarning {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.shield.fill").foregroundStyle(.orange)
-                    Text("证书被拒绝，请重新安装后重启 Figma")
+                    Text(state.certificateWarning ? "证书被拒绝，请重新安装后重启 Figma" : "请先安装并信任本地证书")
                         .font(.caption)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer()
-                    Button(state.isInstallingCA ? "安装中…" : "重新安装") { state.installCA() }
+                    Button(state.isInstallingCA ? "安装中…" : (state.caInstalled ? "重新安装" : "安装证书")) { state.installCA() }
                         .controlSize(.small)
                         .disabled(state.isInstallingCA)
                 }
@@ -46,48 +46,30 @@ struct MenuBarView: View {
                 hijackBanner
             }
 
-            if let fb = state.actionFeedback {
+            if state.showProxyReminder && !state.proxyHijacked {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack {
+                        Text(ProxyNotificationManager.keepTitle).font(.system(size: 12, weight: .semibold))
+                        Spacer()
+                        Button("知道了") { state.showProxyReminder = false }
+                            .controlSize(.small)
+                    }
+                    Text(ProxyNotificationManager.keepBody)
+                        .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(10)
+                .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+            }
+
+            if let fb = state.actionFeedback, !state.showProxyReminder || fb.tone != .success {
                 feedbackPill(fb)
             }
 
             Divider()
                 .opacity(0.45)
 
-            VStack(spacing: 2) {
-                upstreamQuickToggle
-                HStack(spacing: 10) {
-                    Image(systemName: "shield.checkered")
-                        .font(.system(size: 13.5, weight: .medium))
-                        .foregroundStyle(state.config.proxyGuardEnabled ? Color.accentColor : .secondary)
-                        .frame(width: 18)
-                    VStack(alignment: .leading, spacing: 1.5) {
-                        Text("代理守护").font(.system(size: 12.5, weight: .medium))
-                        Text(state.guardPaused ? "已暂停，重启汉化服务后恢复" : "系统代理被改写时自动重新接管")
-                            .font(.system(size: 10.5)).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 6)
-                    Toggle("代理守护", isOn: $state.config.proxyGuardEnabled)
-                        .labelsHidden().toggleStyle(.switch).controlSize(.small)
-                        .disabled(state.phase == .running || state.phase.isBusy)
-                        .onChange(of: state.config.proxyGuardEnabled) { _ in state.saveConfig() }
-                }
-                .padding(.horizontal, 10)
-                .padding(.top, 5)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("请勿在其他工具中反复点击「接管系统代理」")
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(.secondary)
-                    if state.config.proxyGuardEnabled {
-                        ProxyPortHelp()
-                    }
-                }
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, 38)
-                    .padding(.trailing, 10)
-                    .padding(.bottom, 5)
-            }
+            upstreamQuickToggle
 
             Divider()
                 .opacity(0.45)
@@ -101,6 +83,7 @@ struct MenuBarView: View {
         }
         .padding(14)
         .frame(width: 312)
+        .onAppear { state.inspectStartup() }
     }
 
     // MARK: - 顶部状态卡片（对标高精 macOS 原生卡片视觉）
@@ -108,13 +91,16 @@ struct MenuBarView: View {
     private var statusHeroCard: some View {
         let isRunning = state.phase == .running
         let isHijacked = state.proxyHijacked
-        let tintColor: Color = isHijacked ? .orange : (isRunning ? .green : .secondary)
+        let trusted = state.caInstalled && !state.certificateWarning
+        let connected = isRunning && !isHijacked && !state.reclaiming && trusted && !state.networkUnavailable
+        let confirmed = connected && state.translation.stage == .chinese
+        let tintColor: Color = confirmed ? .green : (isRunning ? .orange : .secondary)
 
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Image(systemName: isHijacked ? "exclamationmark.triangle.fill" : (isRunning ? "checkmark.circle.fill" : "pause.circle.fill"))
+                Image(systemName: confirmed ? "checkmark.circle.fill" : (isRunning ? "info.circle.fill" : "pause.circle.fill"))
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(isHijacked ? .orange : (isRunning ? Color(red: 0.35, green: 0.88, blue: 0.48) : .secondary))
+                    .foregroundStyle(tintColor)
 
                 Text(heroTitle)
                     .font(.system(size: 14, weight: .semibold))
@@ -133,31 +119,29 @@ struct MenuBarView: View {
                     )
             }
 
-            HStack(spacing: 5) {
-                Image(systemName: "clock")
-                    .font(.system(size: 11))
-                Text(heroSubtitle)
-                    .font(.system(size: 11.5))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-            }
-            .foregroundStyle(.secondary)
+            Text(heroSubtitle)
+                .font(.system(size: 11.5))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
-            // 4 节点状态条（证书 — 代理 — 汉化 — MCP）
             HStack(spacing: 0) {
-                stepNode(label: "证书", active: state.caInstalled)
-                stepLine(active: state.caInstalled && isRunning)
-                stepNode(label: "代理", active: isRunning && !isHijacked)
-                stepLine(active: isRunning && !isHijacked)
-                stepNode(label: "汉化", active: isRunning)
-                stepLine(active: isRunning && state.config.mcpEnabled && state.mcpServerOnline)
-                stepNode(
-                    label: "MCP",
-                    active: isRunning && state.config.mcpEnabled && (state.mcpBridgeConnected || state.mcpServerOnline),
-                    muted: !state.config.mcpEnabled
-                )
+                stepNode(label: "证书", active: trusted)
+                stepLine(active: connected)
+                stepNode(label: "代理", active: isRunning && !isHijacked && !state.reclaiming)
+                stepLine(active: confirmed)
+                stepNode(label: "汉化", active: confirmed)
             }
-            .padding(.top, 2)
+            if state.networkUnavailable && !isHijacked {
+                Button(state.checkingNetwork ? "正在检查…" : "重新检查网络") { state.scheduleNetworkCheck(after: 0) }
+                    .controlSize(.small)
+                    .disabled(state.checkingNetwork)
+            } else if connected && state.translation.allowsRepair {
+                Button(state.repairing ? "正在处理…" : "仍是英文？修复桌面端…") {
+                    state.repairFigma(reopen: true)
+                }
+                .controlSize(.small)
+                .disabled(state.repairing)
+            }
         }
         .padding(14)
         .background(
@@ -171,9 +155,11 @@ struct MenuBarView: View {
     }
 
     private var heroTitle: String {
+        if state.reclaiming { return "正在适配新网络" }
         if state.proxyHijacked { return "系统代理已被接管" }
+        if state.networkUnavailable { return "暂时连不上 Figma" }
         switch state.phase {
-        case .running: return "运行中 · 已就绪"
+        case .running: return !state.caInstalled || state.certificateWarning ? "请检查本地证书" : state.translation.title
         case .starting: return "正在启动…"
         case .stopping: return "正在停止…"
         case .idle: return "未启动 · 待机中"
@@ -184,34 +170,33 @@ struct MenuBarView: View {
     private var heroSubtitle: String {
         if case .error(let msg) = state.phase { return msg }
         if state.phase == .running {
-            var parts = ["127.0.0.1:\(state.config.port)"]
-            if state.config.upstreamEnabled, !state.config.upstream.isEmpty {
-                parts.append("已串联上游")
+            if state.reclaiming { return "正在确认 Figma 连接，验证通过后再恢复汉化。" }
+            if state.proxyHijacked { return "已保留当前网络，汉化可能暂时失效。" }
+            if state.networkUnavailable { return "请检查网络或代理。连接恢复后会自动继续汉化。" }
+            if state.certificateWarning || !state.caInstalled { return "安装后请完全退出 Figma 再打开。" }
+            if state.translation.stage == .chinese {
+                return "\(state.config.listenHost):\(state.config.port) · " + (state.config.fastDirectEnabled ? "智能加速" : "标准连接")
             }
-            if state.config.fastDirectEnabled { parts.append("智能加速") }
-            if state.config.mcpEnabled {
-                parts.append(state.mcpBridgeConnected ? "MCP 已连 Figma" : (state.mcpServerOnline ? "MCP 就绪" : "MCP 等待响应"))
-            }
-            return parts.joined(separator: " · ")
+            return state.translation.hint(wasOpen: state.figmaWasOpen)
         }
-        if let speed = state.lastSpeedtestLabel, !speed.isEmpty {
-            return speed
-        }
-        return "点击下方「开启汉化服务」即可使用"
+        if state.phase.isBusy { return "正在处理系统代理，请稍候…" }
+        if !state.caInstalled { return "安装证书后即可开启汉化服务。" }
+        if state.figmaWasOpen { return "Figma 已打开。开启服务后请按 ⌘Q 退出再打开。" }
+        return state.hasFigmaCache ? "检测到桌面缓存。开启服务后若仍是英文，可在此修复。" : "开启汉化服务，再打开 Figma 或刷新网页。"
     }
 
-    private func stepNode(label: String, active: Bool, muted: Bool = false) -> some View {
+    private func stepNode(label: String, active: Bool) -> some View {
         VStack(spacing: 4) {
             Image(systemName: active ? "checkmark.circle.fill" : "circle")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(
                     active
                         ? Color(red: 0.35, green: 0.88, blue: 0.48)
-                        : (muted ? Color.secondary.opacity(0.35) : Color.secondary.opacity(0.6))
+                        : Color.secondary.opacity(0.6)
                 )
             Text(label)
                 .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(active ? .primary : (muted ? .tertiary : .secondary))
+                .foregroundStyle(active ? .primary : .secondary)
         }
         .frame(width: 34)
     }
@@ -223,37 +208,38 @@ struct MenuBarView: View {
             .padding(.bottom, 16)
     }
 
-    // MARK: - 快捷串联代理开关（兼容 Surge 增强模式 / Clash TUN 等不写系统代理的场景）
+    // MARK: - 智能网络适配
 
     private var upstreamQuickToggle: some View {
         let locked = state.phase == .running || state.phase.isBusy || state.isDetectingUpstream
         return HStack(spacing: 10) {
             Image(systemName: "network")
                 .font(.system(size: 13.5, weight: .medium))
-                .foregroundStyle(state.config.upstreamEnabled ? Color.accentColor : .secondary)
+                .foregroundStyle(state.config.proxyMode == .automatic ? Color.accentColor : .secondary)
                 .frame(width: 18, alignment: .center)
 
             VStack(alignment: .leading, spacing: 1.5) {
-                Text("串联本地代理工具")
+                Text("智能网络适配")
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(.primary)
                 Text(state.upstreamSubtitle)
                     .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Spacer(minLength: 6)
 
-            Toggle("", isOn: Binding(
-                get: { state.config.upstreamEnabled },
-                set: { state.toggleUpstream($0) }
-            ))
-            .labelsHidden()
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .disabled(locked)
+            if state.phase != .running {
+                Toggle("智能网络适配", isOn: Binding(
+                    get: { state.config.proxyMode == .automatic },
+                    set: { state.selectProxyMode($0 ? .automatic : .direct) }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .disabled(locked)
+            }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
@@ -266,7 +252,7 @@ struct MenuBarView: View {
             MenuActionRow(
                 icon: state.phase == .running ? "stop.circle" : "play.circle",
                 title: state.phase == .running ? "停止汉化服务" : (state.phase.isBusy ? state.phase.label : "开启汉化服务"),
-                disabled: state.phase.isBusy || state.isDetectingUpstream || state.isRestoringProxy
+                disabled: state.phase.isBusy || state.isDetectingUpstream || state.isRestoringProxy || state.repairing || (state.phase != .running && !state.caInstalled)
             ) {
                 if state.phase == .running {
                     state.stopProxy()
@@ -293,10 +279,10 @@ struct MenuBarView: View {
 
             MenuActionRow(
                 icon: "trash",
-                title: "清理 Figma 缓存",
-                disabled: false
+                title: "清理 Figma 缓存…",
+                disabled: state.repairing || state.phase.isBusy || state.isDetectingUpstream
             ) {
-                state.clearFigmaCache()
+                state.repairFigma(reopen: false)
             }
 
             if state.config.mcpEnabled {
@@ -381,13 +367,13 @@ struct MenuBarView: View {
 
     private var hijackBanner: some View {
         HStack(spacing: 8) {
-            Text("其他代理工具修改了系统代理")
-                .font(.caption)
-            Spacer()
-            Button("重新接管") { state.reclaimSystemProxy() }
+            Button("恢复汉化") { state.reclaimSystemProxy() }
                 .buttonStyle(.borderedProminent)
-                .controlSize(.mini)
+            Spacer()
+            Button("保持当前网络") { state.ignoreCurrentHijack() }
         }
+        .disabled(state.reclaiming)
+        .controlSize(.small)
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .background(
@@ -444,18 +430,5 @@ private struct MenuActionRow: View {
         .buttonStyle(.plain)
         .disabled(disabled)
         .onHover { hovered = $0 }
-    }
-}
-
-struct ProxyPortHelp: View {
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        Text("网页打不开？请查看代理工具的端口号，再到 FigCN 设置中核对「上游代理」的端口号。两边应一致，也可以点「重新侦测」自动匹配。")
-            .font(.system(size: 11))
-            .foregroundStyle(scheme == .dark
-                ? Color(red: 1, green: 0.84, blue: 0.51)
-                : Color(red: 0.51, green: 0.33, blue: 0.02))
-            .fixedSize(horizontal: false, vertical: true)
     }
 }

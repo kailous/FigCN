@@ -1,3 +1,4 @@
+import ProxyPolicy
 import AppKit
 import SwiftUI
 
@@ -34,6 +35,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     @ObservedObject var state: AppState
     @State private var selectedMcpPreset: McpClientPreset = .aiPrompt
+    @State private var doubaoNote = ""
     @State private var copiedConfigRecently: Bool = false
     @State private var portText: String = ""
 
@@ -234,18 +236,18 @@ struct SettingsView: View {
                 }
             }
 
-            settingsSection(title: "上游代理（可选）") {
-                settingToggleRow(
-                    title: "串联上游代理",
-                    desc: "开启时自动侦测。手填地址只验证，点击「重新侦测」可替换。",
-                    isOn: Binding(
-                        get: { state.config.upstreamEnabled },
-                        set: { state.toggleUpstream($0) }
-                    ),
-                    disabled: state.phase == .running || state.phase.isBusy || state.isDetectingUpstream
-                )
-
-                if state.config.upstreamEnabled {
+            settingsSection(title: "智能网络适配") {
+                Picker("连接方式", selection: Binding(
+                    get: { state.config.proxyMode },
+                    set: { state.selectProxyMode($0) }
+                )) {
+                    Text("自动适配").tag(ProxyMode.automatic)
+                    Text("强制直连").tag(ProxyMode.direct)
+                    Text("手动指定").tag(ProxyMode.manual)
+                }
+                .pickerStyle(.segmented)
+                .disabled(state.phase == .running || state.phase.isBusy || state.isDetectingUpstream)
+                if state.config.proxyMode == .manual {
                     HStack(spacing: 8) {
                         TextField("http://127.0.0.1:7890", text: Binding(get: { state.config.upstream }, set: { state.editUpstream($0) }))
                             .textFieldStyle(.roundedBorder)
@@ -259,18 +261,12 @@ struct SettingsView: View {
                             state.detectUpstream(replace: true)
                         }
                     }
-                    Text(state.upstreamSubtitle).font(.caption).foregroundStyle(.secondary)
                 }
-
-                settingToggleRow(
-                    title: "代理守护",
-                    desc: "系统代理被改写时自动重新接管，每分钟最多 3 次。失败或超限后暂停，重启汉化服务后恢复。\n开启后，请勿在其他代理工具中反复点击「接管系统代理」。",
-                    isOn: $state.config.proxyGuardEnabled,
-                    disabled: state.phase == .running || state.phase.isBusy || state.isDetectingUpstream
-                ) { state.saveConfig() }
-                if state.config.proxyGuardEnabled {
-                    ProxyPortHelp()
-                }
+                Text(state.networkDetails).font(.caption).foregroundStyle(.secondary)
+                Text(state.config.proxyMode == .automatic
+                    ? "自动使用当前网络或本机代理，TUN / VPN 无需额外配置。切网和唤醒后自动检查连接。"
+                    : "固定连接方式，不自动接管。停止汉化服务后可切换模式。")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
 
             settingsSection(title: "证书与网络维护") {
@@ -437,7 +433,30 @@ struct SettingsView: View {
             }
 
             settingsSection(title: "快速接入 AI 客户端") {
-                // 简洁 SaaS 胶囊分段按钮（强制单行等高）
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("豆包专用提示词").font(.system(size: 12, weight: .medium))
+                        Text(doubaoNote.isEmpty ? "粘贴到豆包的本地工作模式，验证 Figma 连接，无需安装连接器。" : doubaoNote)
+                            .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer()
+                    Button("复制提示词") {
+                        let bundle = Bundle.main.bundleURL.pathExtension == "app" ? Bundle.main : Bundle.module
+                        guard let url = bundle.url(forResource: "Doubao", withExtension: "md"),
+                              let raw = try? String(contentsOf: url, encoding: .utf8), !raw.isEmpty else {
+                            doubaoNote = "找不到豆包提示词，请重新安装完整的 FigCN。"
+                            return
+                        }
+                        let text = raw.replacingOccurrences(of: "{{port}}", with: String(state.config.mcpPort))
+                        NSPasteboard.general.clearContents()
+                        doubaoNote = NSPasteboard.general.setString(text, forType: .string)
+                            ? "已复制，请粘贴到豆包的本地工作模式。" : "复制失败，请重试。"
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { doubaoNote = "" }
+                    }
+                    .controlSize(.small)
+                }
+                Divider()
                 HStack(spacing: 6) {
                     ForEach(McpClientPreset.allCases) { preset in
                         let active = selectedMcpPreset == preset

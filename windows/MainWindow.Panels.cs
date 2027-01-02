@@ -95,15 +95,19 @@ public partial class MainWindow
     private void RefreshStatus()
     {
         if (!_isRunning || !_config.McpEnabled) _online = _connected = false;
-        var proxy = _isRunning && !_proxyHijacked;
+        var proxy = _isRunning && !_proxyHijacked && !_recovering;
         var green = Brushes.LightGreen;
         CertStep.Fill = _warningAt.HasValue ? Brushes.Orange : _trusted ? green : Brushes.Gray;
         ProxyStep.Fill = proxy ? green : Brushes.Gray;
-        LangStep.Fill = proxy && _trusted && !_warningAt.HasValue ? green : Brushes.Gray;
-        McpStep.Fill = _online ? green : Brushes.Gray;
-        Endpoint.Text = $"{_config.ListenHost}:{_config.Port}  ·  " + (_config.FastDirectEnabled ? "智能加速" : "标准连接");
-        QuickHint.Text = !_config.UpstreamEnabled ? "使用 Clash / Surge 时请开启" :
-            _upstreamHint ?? UpstreamLabel(null);
+        RefreshTranslation(proxy && _trusted && !_warningAt.HasValue);
+        if (!_isRunning || _proxyHijacked) KeepProxyBanner.Visibility = Visibility.Collapsed;
+        QuickHint.Text = RouteHint();
+        NetworkDetails.Text = QuickHint.Text;
+        if (Mode == ProxyMode.Automatic && _detectedUpstream.Length > 0 && _networkRoute != null &&
+            !_proxyHijacked && _upstreamHint == null && !_checkingNetwork && !_recovering)
+            NetworkDetails.Text += " · " + UpstreamLabel("上游");
+        SmartToggle.Visibility = _isRunning ? Visibility.Collapsed : Visibility.Visible;
+        NetworkTitle.Visibility = _isRunning ? Visibility.Visible : Visibility.Collapsed;
         CertState.Text = !_trusted ? "尚未信任本地根证书" : "本地根证书已信任";
         CertMessage.Text = _warningAt.HasValue ? "证书被拒绝，请重新安装并重启 Figma" : "根证书尚未受信任";
         CertBanner.Visibility = !_trusted || _warningAt.HasValue ? Visibility.Visible : Visibility.Collapsed;
@@ -134,6 +138,22 @@ public partial class MainWindow
         finally { _polling = false; RefreshStatus(); }
     }
 
+    private void OnCopyDoubaoClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            using var stream = typeof(MainWindow).Assembly.GetManifestResourceStream("FigCN.Doubao.md");
+            if (stream == null) throw new InvalidDataException();
+            using var reader = new StreamReader(stream);
+            var raw = reader.ReadToEnd();
+            if (string.IsNullOrWhiteSpace(raw)) throw new InvalidDataException();
+            System.Windows.Clipboard.SetText(raw.Replace("{{port}}", McpPort.ToString()));
+            ShowFeedback(FeedbackTone.Success, "已复制，请粘贴到豆包的本地工作模式。");
+        }
+        catch (InvalidDataException) { ShowFeedback(FeedbackTone.Error, "找不到豆包提示词，请重新安装完整的 FigCN。"); }
+        catch (Exception) { ShowFeedback(FeedbackTone.Error, "复制失败，请重试。"); }
+    }
+
     private void OnPresetChanged(object sender, SelectionChangedEventArgs e) => RenderSnippet();
 
     private void RenderSnippet()
@@ -161,15 +181,22 @@ public partial class MainWindow
 
     private void HandleCoreLog(string line)
     {
+        if (line.StartsWith("[FigCN] CHECK ", StringComparison.Ordinal))
+        {
+            _translation.Record(line);
+            if (line == "[FigCN] CHECK offline") ScheduleNetworkCheck();
+            RefreshStatus();
+        }
         if (ProxyRecovery.IsConnectFailure(line))
         {
             var result = _recovery.Observe(Environment.TickCount64);
             if (result.suppressed > 0) AppendLog($"[上游] 已合并 {result.suppressed} 条重复连接错误");
             if (result.log) AppendLog(line);
-            if (result.check && _isRunning && _config.UpstreamEnabled)
+            if (result.check && _isRunning && EffectiveUpstream.Length > 0)
             {
                 AppendLog("[上游] 连接连续失败，正在复检代理");
-                _ = RecoverAsync(false, true);
+                if (Mode == ProxyMode.Automatic) ScheduleNetworkCheck(0);
+                else _ = RecoverAsync(false, true);
             }
             return;
         }
