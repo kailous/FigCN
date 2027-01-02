@@ -11,15 +11,17 @@ namespace FigCN;
 
 public partial class MainWindow
 {
-    private static readonly string PromptTemplate = LoadPromptTemplate();
+    private static readonly string PromptTemplate = LoadPromptTemplate("AISetup")
+        ?? "请帮我接入本地 FigCN MCP 服务 figcn（Streamable HTTP http://127.0.0.1:{{port}}/mcp），并调用 figma_get_status 验证连接。";
+    private static readonly string? DoubaoTemplate = LoadPromptTemplate("Doubao");
 
-    private static string LoadPromptTemplate()
+    private static string? LoadPromptTemplate(string name)
     {
-        using var stream = typeof(MainWindow).Assembly.GetManifestResourceStream("FigCN.AISetup.md");
-        if (stream is null)
-            return "请帮我接入本地 FigCN MCP 服务 figcn（Streamable HTTP http://127.0.0.1:{{port}}/mcp），并调用 figma_get_status 验证连接。";
+        using var stream = typeof(MainWindow).Assembly.GetManifestResourceStream($"FigCN.{name}.md");
+        if (stream is null) return null;
         using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
+        var text = reader.ReadToEnd();
+        return string.IsNullOrWhiteSpace(text) ? null : text;
     }
 
     private readonly string[] _subtitles =
@@ -138,38 +140,33 @@ public partial class MainWindow
         finally { _polling = false; RefreshStatus(); }
     }
 
-    private void OnCopyDoubaoClick(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            using var stream = typeof(MainWindow).Assembly.GetManifestResourceStream("FigCN.Doubao.md");
-            if (stream == null) throw new InvalidDataException();
-            using var reader = new StreamReader(stream);
-            var raw = reader.ReadToEnd();
-            if (string.IsNullOrWhiteSpace(raw)) throw new InvalidDataException();
-            System.Windows.Clipboard.SetText(raw.Replace("{{port}}", McpPort.ToString()));
-            ShowFeedback(FeedbackTone.Success, "已复制，请粘贴到豆包的本地工作模式。");
-        }
-        catch (InvalidDataException) { ShowFeedback(FeedbackTone.Error, "找不到豆包提示词，请重新安装完整的 FigCN。"); }
-        catch (Exception) { ShowFeedback(FeedbackTone.Error, "复制失败，请重试。"); }
-    }
-
     private void OnPresetChanged(object sender, SelectionChangedEventArgs e) => RenderSnippet();
 
     private void RenderSnippet()
     {
-        PromptBar.Visibility = Preset.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
-        var url = $"http://127.0.0.1:{McpPort}";
         var index = Preset.SelectedIndex;
-        var entry = new Dictionary<string, string>();
-        if (index != 3) entry["type"] = index == 1 ? "streamable-http" : "sse";
-        entry["url"] = url + (index == 1 ? "/mcp" : "/sse");
-        Snippet.Text = index == 0
-            ? (_prompt?.template ?? PromptTemplate).Replace("{{port}}", McpPort.ToString())
+        var doubao = Preset.SelectedItem == DoubaoPreset;
+        var isPrompt = index == 0 || doubao;
+        PromptBar.Visibility = index == 0 ? Visibility.Visible : Visibility.Collapsed;
+        DoubaoHint.Visibility = doubao ? Visibility.Visible : Visibility.Collapsed;
+        CopyMcpConfigButton.Content = isPrompt ? "复制提示词" : "复制配置";
+        CopyMcpConfigButton.IsEnabled = !doubao || DoubaoTemplate != null;
+        if (isPrompt)
+        {
+            var template = doubao ? DoubaoTemplate : _prompt?.template ?? PromptTemplate;
+            Snippet.Text = template?.Replace("{{port}}", McpPort.ToString())
                 .Replace("{{svg}}", Path.Combine(BridgeDirectory, "icon.svg"))
                 .Replace("{{png}}", Path.Combine(BridgeDirectory, "icon.png"))
-            : JsonSerializer.Serialize(new { mcpServers = new { figcn = entry } }, new JsonSerializerOptions { WriteIndented = true });
-        CopyMcpConfigButton.Content = index == 0 ? "复制提示词" : "复制配置";
+                ?? "找不到豆包提示词，请重新安装完整的 FigCN。";
+        }
+        else
+        {
+            var entry = new Dictionary<string, string>();
+            if (index != 3) entry["type"] = index == 1 ? "streamable-http" : "sse";
+            entry["url"] = $"http://127.0.0.1:{McpPort}" + (index == 1 ? "/mcp" : "/sse");
+            Snippet.Text = JsonSerializer.Serialize(new { mcpServers = new { figcn = entry } }, new JsonSerializerOptions { WriteIndented = true });
+        }
+        Snippet.ScrollToHome();
     }
 
     private void ResetFailures()

@@ -110,32 +110,41 @@ struct AppConfig: Codable, Equatable {
 }
 
 enum McpClientPreset: String, CaseIterable, Identifiable {
-    case aiPrompt = "AI 接入提示词"
-    case deepseekCursor = "DeepSeek / Cursor"
+    case aiPrompt = "通用提示词"
+    case deepseekCursor = "DeepSeek/Cursor"
     case cherryStudio = "Cherry Studio"
-    case trae = "Trae / 通义灵码"
+    case trae = "Trae/通义灵码"
+    case doubao = "豆包"
 
     var id: String { rawValue }
 
+    var isPrompt: Bool { self == .aiPrompt || self == .doubao }
+
     var transportBadge: String {
         switch self {
+        case .doubao: return "粘贴到豆包的本地工作模式，验证 Figma 连接，无需安装连接器。"
         case .aiPrompt: return "直接发给任意 AI Agent，让它自动帮你完成 MCP 接入"
         case .deepseekCursor: return "Streamable HTTP · 适配 DeepSeek Harness / Cursor / Claude / Antigravity"
         case .cherryStudio, .trae: return "HTTP + SSE · 适配 Cherry Studio / Trae / 通义灵码 / Cline"
         }
     }
 
-    private static let promptTemplate: String = {
+    private static func bundledPrompt(_ name: String) -> String? {
         let bundle = Bundle.main.bundleURL.pathExtension == "app" ? Bundle.main : Bundle.module
-        guard let url = bundle.url(forResource: "AISetup", withExtension: "md"),
-              let text = try? String(contentsOf: url, encoding: .utf8), !text.isEmpty else {
-            return "请帮我接入本地 FigCN MCP 服务 figcn（Streamable HTTP http://127.0.0.1:{{port}}/mcp），并调用 figma_get_status 验证连接。"
-        }
+        guard let url = bundle.url(forResource: name, withExtension: "md"),
+              let text = try? String(contentsOf: url, encoding: .utf8),
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return text
-    }()
+    }
 
-    func configSnippet(port: Int, template: String? = nil) -> String {
+    private static let promptTemplate = bundledPrompt("AISetup")
+        ?? "请帮我接入本地 FigCN MCP 服务 figcn（Streamable HTTP http://127.0.0.1:{{port}}/mcp），并调用 figma_get_status 验证连接。"
+    private static let doubaoTemplate = bundledPrompt("Doubao")
+
+    func configSnippet(port: Int, template: String? = nil) -> String? {
         switch self {
+        case .doubao:
+            return Self.doubaoTemplate?.replacingOccurrences(of: "{{port}}", with: String(port))
         case .aiPrompt:
             let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".figcn/plugin-bridge")
             return (template ?? Self.promptTemplate)

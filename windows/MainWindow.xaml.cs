@@ -136,7 +136,7 @@ public partial class MainWindow : Window
     private string? _availableUpdateVersion;
     private string _availableUpdateUrl = "https://figcn.rainforest.org.cn/";
     private string? _availablePackageUrl;
-    private string _currentVersion = "4.2.6";
+    private string _currentVersion = "4.2.7";
     private bool _guardPaused;
     private bool _proxyHijacked;
     private bool _hijackMutedForCurrentSession;
@@ -1294,7 +1294,8 @@ public partial class MainWindow : Window
         try
         {
             System.Windows.Clipboard.SetText(Snippet.Text);
-            ShowFeedback(FeedbackTone.Success, "已复制到剪贴板");
+            ShowFeedback(FeedbackTone.Success, Preset.SelectedItem == DoubaoPreset
+                ? "已复制，请粘贴到豆包的本地工作模式。" : "已复制到剪贴板");
         }
         catch (Exception ex) { ShowFeedback(FeedbackTone.Error, ex.Message); }
     }

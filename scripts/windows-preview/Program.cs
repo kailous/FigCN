@@ -74,6 +74,24 @@ class Preview
                 ((ScrollViewer)window.FindName("PageScroll")).ScrollToEnd();
                 root.UpdateLayout();
                 Capture("quick-setup", 760, 590);
+                var presets = (ListBox)window.FindName("Preset");
+                var snippet = (TextBox)window.FindName("Snippet");
+                var copy = (Button)window.FindName("CopyMcpConfigButton");
+                var promptBar = (DockPanel)window.FindName("PromptBar");
+                if (presets.Items.Count != 5 || presets.SelectedIndex != 0)
+                    throw new InvalidDataException("Unexpected MCP presets");
+                var general = snippet.Text;
+                presets.SelectedIndex = 4;
+                if (snippet.Text.ReplaceLineEndings() != text.ReplaceLineEndings() || !copy.IsEnabled || (string)copy.Content != "复制提示词" ||
+                    promptBar.Visibility != Visibility.Collapsed)
+                    throw new InvalidDataException("Doubao preview does not match the bundled prompt");
+                Capture("doubao", 760, 590);
+                presets.SelectedIndex = 1;
+                if (!snippet.Text.Contains("18456/mcp") || (string)copy.Content != "复制配置")
+                    throw new InvalidDataException("Unexpected HTTP configuration");
+                presets.SelectedIndex = 0;
+                if (snippet.Text != general || promptBar.Visibility != Visibility.Visible)
+                    throw new InvalidDataException("General prompt did not recover after switching");
             }
         }
         app.Shutdown();

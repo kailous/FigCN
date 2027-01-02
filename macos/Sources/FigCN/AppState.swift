@@ -56,7 +56,7 @@ final class AppState: ObservableObject {
     @Published var isUpdatingBridgePlugin: Bool = false
 
     var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.2.6"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "4.2.7"
     }
 
     private let coreManager = CoreProcessManager()
@@ -1375,11 +1375,14 @@ final class AppState: ObservableObject {
         }
     }
 
-    func copyMcpConfig(for preset: McpClientPreset) {
-        let text = preset.configSnippet(port: config.mcpPort, template: prompt?.template)
+    func copyMcpConfig(_ text: String, for preset: McpClientPreset) -> Bool {
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-        showFeedback(.success, "已复制 \(preset.rawValue) 配置")
+        guard NSPasteboard.general.setString(text, forType: .string) else {
+            showFeedback(.error, "复制失败，请重试。")
+            return false
+        }
+        showFeedback(.success, preset == .doubao ? "已复制，请粘贴到豆包的本地工作模式。" : "已复制到剪贴板")
+        return true
     }
 
     var bridgePluginInstallDir: URL {

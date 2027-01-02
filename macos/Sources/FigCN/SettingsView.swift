@@ -35,7 +35,6 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     @ObservedObject var state: AppState
     @State private var selectedMcpPreset: McpClientPreset = .aiPrompt
-    @State private var doubaoNote = ""
     @State private var copiedConfigRecently: Bool = false
     @State private var portText: String = ""
 
@@ -98,7 +97,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(state.phase == .running ? "代理运行中" : "代理未启动")
                         .font(.system(size: 11.5, weight: .medium))
-                    Text(state.phase == .running ? "127.0.0.1:\(state.config.port)" : "在菜单栏一键开启")
+                    Text(verbatim: state.phase == .running ? "\(state.config.listenHost):\(state.config.port)" : "在菜单栏一键开启")
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundStyle(.secondary)
                 }
@@ -433,41 +432,19 @@ struct SettingsView: View {
             }
 
             settingsSection(title: "快速接入 AI 客户端") {
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("豆包专用提示词").font(.system(size: 12, weight: .medium))
-                        Text(doubaoNote.isEmpty ? "粘贴到豆包的本地工作模式，验证 Figma 连接，无需安装连接器。" : doubaoNote)
-                            .font(.caption).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer()
-                    Button("复制提示词") {
-                        let bundle = Bundle.main.bundleURL.pathExtension == "app" ? Bundle.main : Bundle.module
-                        guard let url = bundle.url(forResource: "Doubao", withExtension: "md"),
-                              let raw = try? String(contentsOf: url, encoding: .utf8), !raw.isEmpty else {
-                            doubaoNote = "找不到豆包提示词，请重新安装完整的 FigCN。"
-                            return
-                        }
-                        let text = raw.replacingOccurrences(of: "{{port}}", with: String(state.config.mcpPort))
-                        NSPasteboard.general.clearContents()
-                        doubaoNote = NSPasteboard.general.setString(text, forType: .string)
-                            ? "已复制，请粘贴到豆包的本地工作模式。" : "复制失败，请重试。"
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { doubaoNote = "" }
-                    }
-                    .controlSize(.small)
-                }
-                Divider()
+                let content = selectedMcpPreset.configSnippet(port: state.config.mcpPort, template: state.prompt?.template)
                 HStack(spacing: 6) {
                     ForEach(McpClientPreset.allCases) { preset in
                         let active = selectedMcpPreset == preset
                         Button {
+                            copiedConfigRecently = false
                             selectedMcpPreset = preset
                         } label: {
                             Text(preset.rawValue)
                                 .font(.system(size: 11.5, weight: active ? .semibold : .regular))
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
-                                .padding(.horizontal, 12)
+                                .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
                                 .background(
                                     Capsule(style: .continuous)
@@ -495,14 +472,15 @@ struct SettingsView: View {
                         CircleIconButton(
                             icon: copiedConfigRecently ? "checkmark" : "doc.on.doc",
                             tint: copiedConfigRecently ? .green : .primary,
-                            tooltip: copiedConfigRecently ? "已复制" : "复制 \(selectedMcpPreset.rawValue)"
+                            tooltip: copiedConfigRecently ? "已复制" : (selectedMcpPreset.isPrompt ? "复制提示词" : "复制配置")
                         ) {
-                            state.copyMcpConfig(for: selectedMcpPreset)
-                            copiedConfigRecently = true
+                            guard let content else { return }
+                            copiedConfigRecently = state.copyMcpConfig(content, for: selectedMcpPreset)
                             DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
                                 copiedConfigRecently = false
                             }
                         }
+                        .disabled(content == nil)
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
@@ -510,13 +488,17 @@ struct SettingsView: View {
 
                     Divider().opacity(0.4)
 
-                    let snippet = Text(selectedMcpPreset.configSnippet(port: state.config.mcpPort, template: state.prompt?.template))
+                    let snippet = Text(verbatim: content ?? "找不到豆包提示词，请重新安装完整的 FigCN。")
                         .font(.system(size: 11.5, design: .monospaced))
                         .textSelection(.enabled)
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    if selectedMcpPreset.isPrompt {
+                        ScrollView { snippet }.frame(height: 220).id(selectedMcpPreset)
+                    } else {
+                        snippet
+                    }
                     if selectedMcpPreset == .aiPrompt {
-                        ScrollView { snippet }.frame(height: 220)
                         Divider()
                         HStack {
                             Text("提示词 v\(state.prompt?.version ?? "1.0.1") · \(state.promptNote)")
@@ -534,8 +516,6 @@ struct SettingsView: View {
                         .disabled(state.promptBusy)
                         .padding(10)
                         .onAppear { state.refreshPrompt() }
-                    } else {
-                        snippet
                     }
                 }
                 .background(
@@ -547,7 +527,9 @@ struct SettingsView: View {
                         .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
                 )
 
-                Text("支持搜索图层、检查样式、编辑组件实例和绑定变量。批量改色与重命名默认先预览。")
+                Text(selectedMcpPreset == .doubao
+                     ? "先启用 AI MCP 和汉化服务，再在目标设计文件中运行 FigCN Bridge。"
+                     : "支持搜索图层、检查样式、编辑组件实例和绑定变量。批量改色与重命名默认先预览。")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
