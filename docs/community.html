@@ -214,6 +214,20 @@
       gap: 16px;
     }
 
+    .release-notice {
+      padding: 16px 18px;
+      margin-bottom: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+    .release-notice p { margin: 4px 0 10px; color: var(--muted); }
+    .release-notice nav { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+    .release-notice a { color: var(--accent, #a5b4fc); }
+    .release-notice a:hover { text-decoration: underline; }
+
     .forum-toolbar {
       display: flex;
       flex-wrap: wrap;
@@ -933,7 +947,7 @@
 
           <div class="side-tip">
             <strong>发帖小贴士</strong>
-            发 Bug 反馈或求助帖时，请尽量按模板写明 FigCN 版本、系统版本与是否开启上游代理，方便作者第一时间定位修复。
+            请写明 FigCN 和系统版本、网络模式及面板提示。截图和日志请遮住账号、代理地址和文件链接。
           </div>
         </aside>
 
@@ -941,6 +955,17 @@
         <div class="forum-main">
           <!-- List View -->
           <div id="listView">
+            <aside class="release-notice" aria-label="版本公告">
+              <strong>FigCN 4.2.6 已发布</strong>
+              <p>打开设计文件，检测到中文控件后「汉化」才会亮绿灯。若其他工具反复提示接管，请保持 FigCN 为系统代理。</p>
+              <nav aria-label="新版使用指南">
+                <a href="./#macDownloadBtn">下载新版</a>
+                <a href="help.html#faq">仍是英文？</a>
+                <a href="help.html#network">代理冲突</a>
+                <a href="help.html#doubao">接入豆包</a>
+                <a href="changelog.html#v4.2.6">更新详情 →</a>
+              </nav>
+            </aside>
             <div class="forum-toolbar" style="margin-bottom:14px;">
               <div class="search-wrap">
                 <span class="search-ico" aria-hidden="true">⌕</span>
@@ -1087,7 +1112,7 @@
     </span>
   </footer>
 
-  <script src="./community.js?v=425" defer></script>
+  <script src="./community.js?v=426" defer></script>
   <script src="./lightbox.js?v=1" defer></script>
 </body>
 </html>

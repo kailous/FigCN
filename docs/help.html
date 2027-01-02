@@ -66,7 +66,7 @@
         "description": "新版原生 FigCN（Figma 汉化代理助手）的功能说明、macOS/Windows 安装步骤、上游代理配置与常见问题排查。",
         "url": "https://figcn.rainforest.org.cn/help.html",
         "inLanguage": "zh-CN",
-        "dateModified": "2026-12-31",
+        "dateModified": "2027-01-02",
         "author": {
           "@type": "Person",
           "name": "kailous",
@@ -86,7 +86,7 @@
             "name": "启动代理后 Figma 还是英文怎么办？",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "先完全退出 Figma（macOS 按 Cmd+Q，Windows 从托盘彻底退出），在 FigCN 点击「清理 Figma 缓存」，启动代理后再重新打开 Figma 即可。"
+              "text": "先检查网络和证书提示。网页版请刷新。桌面端先保存并同步工作，点「仍是英文？修复桌面端…」，先选「仅重启」，仍是英文再选「清理并打开」。"
             }
           },
           {
@@ -489,9 +489,10 @@
         <section id="install" class="doc-section">
           <h2>3. 安装与首次使用</h2>
 
+          <p><strong>FigCN 4.2.6 启动自检</strong>会查看系统代理、证书、桌面端运行状态和缓存。「智能网络适配」默认开启，自动适配系统已启用的本机代理。开启汉化后，FigCN 会检查网络和语言包。看到「已提供中文语言包」时，请打开设计文件。检测到中文控件后「汉化」才会亮绿灯。使用中文界面无需配置 AI MCP。</p>
           <h3>macOS 安装步骤</h3>
           <ol>
-            <li>在「关于本机」中查看芯片或处理器。M 系列芯片请下载 <a class="inline-link" href="./#macDownloadBtn">Apple Silicon 版</a>，Intel 处理器请下载 <a class="inline-link" href="./#intelDownloadBtn">Intel 版</a>。Intel 版尚未经过实机测试，遇到问题请<a class="inline-link" href="./community.html?cat=bug">反馈</a>。解压后将 <code>FigCN.app</code> 拖入「应用程序（<code>/Applications</code>）」文件夹。</li>
+            <li>在「关于本机」中查看芯片或处理器。M 系列芯片请下载 <a class="inline-link" href="./#macDownloadBtn">Apple Silicon 版</a>，Intel 处理器请下载 <a class="inline-link" href="./#intelDownloadBtn">Intel 版</a>。从 4.2.5 升级的 Intel 用户请手动下载 Intel 版，旧版自动更新可能下载 Apple Silicon 包。Intel 版尚未经过实机测试，遇到问题请<a class="inline-link" href="./community.html?cat=bug">反馈</a>。解压后将 <code>FigCN.app</code> 拖入「应用程序（<code>/Applications</code>）」文件夹。</li>
             <li>首次打开若提示「已损坏，无法打开」或「无法验证开发者」，打开终端执行下方命令移除系统隔离标记即可：
               <div class="cmd-box">
                 <code>xattr -cr /Applications/FigCN.app</code>
@@ -502,7 +503,7 @@
             <li>点击顶部菜单栏 FigCN 图标打开控制面板：
               <ul>
                 <li>若顶部提示根证书未受信任，先点击 <strong>安装证书</strong>（会写入系统钥匙串并设为始终信任）。</li>
-                <li>如果本机正在使用代理工具（如 Clash、Surge、Mihomo 等），开启 <strong>串联本地代理工具</strong>，等待自动侦测。</li>
+                <li>新版保持 <strong>智能网络适配</strong> 开启。旧版如需使用 Clash、Surge 等工具，请开启「串联本地代理工具」并等待侦测。</li>
                 <li>点击 <strong>开启汉化服务</strong>：首次启动会弹出一次管理员密码授权，用于安装白名单系统代理辅助工具（<code>/Library/Application Support/FigCN/figcn-proxy-helper</code>），之后启停代理与恢复网络均免密。</li>
               </ul>
             </li>
@@ -517,9 +518,9 @@
             </figure>
             <figure class="doc-figure">
               <a href="./images/guide/figcn-panel-ready.webp">
-                <img src="./images/guide/figcn-panel-ready.webp" alt="FigCN 一键安装本地根证书与菜单栏四项绿灯就绪状态" loading="lazy" />
+                <img src="./images/guide/figcn-panel-ready.webp" alt="旧版 FigCN 的本地证书安装入口和运行面板" loading="lazy" />
               </a>
-              <figcaption>首次点「一键安装」信任本地根证书，启动后顶部菜单栏四项全绿「运行中 · 已就绪」。</figcaption>
+              <figcaption>旧版的「运行中 · 已就绪」表示代理已启动。请重新打开 Figma 设计文件，查看工具栏是否显示中文。</figcaption>
             </figure>
           </div>
 
@@ -527,7 +528,7 @@
           <ol>
             <li>下载并解压 Windows 版压缩包 <code>FigCN-win-x64.zip</code>，运行 <code>FigCN.exe</code>。</li>
             <li>首次使用点击 <strong>安装证书</strong>，程序会通过系统 <code>X509Store</code> 将 <code>figcn-ca.cer</code> 导入当前用户的「受信任的根证书颁发机构」（通常无需 UAC 提权）。</li>
-            <li>如有使用其他代理工具，开启 <strong>串联本地代理工具</strong>，等待自动侦测，随后点击 <strong>开启汉化服务</strong>。</li>
+            <li>新版保持 <strong>智能网络适配</strong> 开启。旧版如需串联代理，请先开启「串联本地代理工具」。侦测完成后点击 <strong>开启汉化服务</strong>。</li>
           </ol>
 
           <figure class="doc-figure">
@@ -544,15 +545,16 @@
           <h3>4.1 代理控制与状态恢复</h3>
           <ul>
             <li><strong>开启汉化服务</strong>：启动 <code>figcn-core</code> 并等待端口就绪（<code>[FigCN] READY</code>）后，自动备份当前系统代理并切换至本地监听地址（默认 <code>127.0.0.1:8080</code>）。启动时遇到代理端口被占用，FigCN 会自动切换到可用端口并记住新端口。</li>
-            <li><strong>停止汉化服务</strong>：停止代理内核，并按此前备份精确还原系统代理设置（包括原有 HTTP/HTTPS 代理或 PAC）。</li>
+            <li>点击 <strong>停止汉化服务</strong> 后，FigCN 会恢复接管前的代理设置。新版自动适配新线路后会更新备份，停止时保留其他工具已接管的网络。</li>
             <li><strong>异常退出恢复</strong>：若软件意外崩溃或被强杀，下次打开检测到遗留备份时，顶部会弹出提醒横幅，点击 <strong>立即恢复</strong> 即可一键还原网络。</li>
           </ul>
 
-          <h3>4.2 上游代理与冲突防护</h3>
+          <h3 id="network">4.2 智能网络适配与代理冲突</h3>
           <ul>
             <li>支持协议：<code>http://</code>、<code>https://</code>、<code>socks5://</code>、<code>socks4://</code>（支持带账号密码的代理地址）。</li>
-            <li><strong>自动侦测</strong>：优先读取系统代理设置，其次并发探测常见本地代理端口（<code>7890</code>、<code>7897</code>、<code>8889</code>、<code>1080</code>、<code>8001</code>），并自动过滤自身监听端口（含 <code>127.0.0.1</code>、<code>localhost</code>、<code>::1</code>），防止循环代理死循环。</li>
-            <li><strong>被其他工具接管提示（macOS）</strong>：运行期间若检测到 Clash/Surge 等工具改写了系统代理，状态栏会提示「系统代理已被其他工具接管」，点击 <strong>重新接管</strong> 即可一键切回。</li>
+            <li>新版的 <strong>自动适配</strong> 只跟随系统当前启用的本机 HTTP 或 SOCKS5 代理。开启服务前会复查代理，连接 Figma 成功后再串联。未开启系统代理时沿用系统网络，TUN / VPN 无需填写端口。面板显示「系统隧道已启用」时请保留原设置。切换网络或唤醒后会复检连接，暂时连不上 Figma 时会自动重试，也可以点击「重新检查网络」。</li>
+            <li>系统使用 PAC、网络自动发现、远程代理或不同的 HTTP 与 HTTPS 地址时，请先确认网络要求。停止服务后在「设置 → 通用与代理」选择 <strong>手动指定</strong>，填写地址或点击「重新侦测」。手填地址只在重新侦测成功后被替换。需要固定直连时选择 <strong>强制直连</strong>。</li>
+            <li>运行中若代理工具更改了系统代理，自动模式会等变化稳定后验证线路。更换线路会短暂重启内核，完成后请刷新设计文件，必要时重连 Bridge。一分钟内两次自动恢复后，FigCN 会提醒你保持 FigCN 为系统代理。请让其他工具保持运行，若弹出接管提示请选择取消。第三次冲突或验证失败时暂停接管。点击 <strong>恢复汉化</strong> 重试，或点击 <strong>保持当前网络</strong> 停止本次提醒。两种固定模式都不会自动接管。</li>
           </ul>
 
           <figure class="doc-figure">
@@ -567,7 +569,7 @@
               <a href="./images/guide/mg-upstream-toggle.webp">
                 <img src="./images/guide/mg-upstream-toggle.webp" alt="什么情况开启或关闭使用上游代理对照图" loading="lazy" />
               </a>
-              <figcaption>开关判断标准：有本地 HTTP/SOCKS 端口的工具时开启；纯直连或仅开无端口 TUN 时保持关闭。</figcaption>
+              <figcaption>旧版需要按网络环境选择是否串联。新版默认自动适配。</figcaption>
             </figure>
             <figure class="doc-figure">
               <a href="./images/guide/mg-upstream-pitfalls.webp">
@@ -587,7 +589,7 @@
           <h3>4.4 证书与 Figma 缓存清理</h3>
           <ul>
             <li><strong>安装 / 重装证书</strong>：调用 <code>figcn-core init-ca</code> 生成 <code>~/.figcn/ca/figcn-ca.cer</code> 并导入系统信任库。</li>
-            <li><strong>清理 Figma 缓存</strong>：一键清理 Figma 桌面端 <code>DesktopProfile</code> 下的 <code>Cache</code> 与 <code>Code Cache</code> 目录，避免旧的英文缓存阻挡汉化生效。</li>
+            <li><strong>清理 Figma 缓存</strong>：请先保存并同步工作。清理范围包括 Figma 桌面端及其个人配置目录中的 <code>Cache</code>、<code>Code Cache</code> 和 Service Worker 缓存。正常使用也会生成缓存，无需每次启动都清理。</li>
           </ul>
           <h3>4.5 中文搜索与上下文菜单</h3>
           <p>在字体选择器里输入「思源」或 pingfang，用方向键选中候选项，回车确认。点星号收藏常用字体。搜索只帮助定位字体，不会安装缺失的字体。</p>
@@ -641,7 +643,15 @@
           <p>在 FigCN 开启 MCP 服务，复制 Bridge 插件的 manifest.json 路径。在 Figma 桌面端的「插件 → 开发」中选择从清单导入插件，首次导入后在目标文件里运行 FigCN Bridge。</p>
           <p>在「设置 → AI MCP」复制「AI 接入提示词」并发给 AI 助手。提示词可独立更新，更新后重新复制即可。也可手动添加 MCP 服务，粘贴 FigCN 显示的地址。默认使用 http://127.0.0.1:18456/mcp；仅支持 SSE 的客户端可使用 http://127.0.0.1:18456/sse。Bridge 使用固定端口 18456。曾修改端口的用户请将应用与 AI 客户端同步到该端口。</p>
           <p>看到「已连接」后，先开启只读保护，选中一张卡片，试着问「这张卡片用了哪些颜色？」需要改稿时再关闭只读保护。</p>
-          <p>FigCN 4.2.5 内置 Bridge 1.1.1。后续可在「设置 → AI MCP」点击「更新插件」获取签名能力包，重开 Bridge 后刷新工具列表，无需另下 ZIP。使用本地目录导入、批量保存或大消息分块传输时，旧版用户须完整升级 FigCN。非浏览器客户端从用户主目录下的 <code>.figcn/imports/</code> 读取素材，导出到 <code>.figcn/exports/</code>。</p>
+          <h3 id="doubao">用豆包验证 Figma 连接</h3>
+          <ol>
+            <li>启用 AI MCP 并开启汉化服务，在目标设计文件中运行 FigCN Bridge。首次验证建议开启只读保护。</li>
+            <li>打开「设置 → AI MCP → 快速接入 AI 客户端」，在「豆包专用提示词」旁点击「复制提示词」。</li>
+            <li>粘贴到支持访问本机的豆包本地工作模式，无需安装正式连接器。确认 <code>figma_get_status</code> 返回了当前文件名和页面名。只列出工具还不能确认连接。</li>
+          </ol>
+          <p>如果豆包无法访问本机，请检查工作模式。如果提示 Bridge 未连接，请在目标文件中重新运行插件。不要将本地端口开放到公网。</p>
+          <h3>更新 Bridge</h3>
+          <p>FigCN 4.2.6 内置 Bridge 1.1.1。后续可在「设置 → AI MCP」点击「更新插件」获取签名能力包，重开 Bridge 后刷新工具列表，无需另下 ZIP。使用本地目录导入、批量保存或大消息分块传输时，旧版用户须完整升级 FigCN。非浏览器客户端从用户主目录下的 <code>.figcn/imports/</code> 读取素材，导出到 <code>.figcn/exports/</code>。</p>
           <p>删除默认只预览。关闭只读保护后，客户端传入 <code>dryRun=false</code> 会直接执行，Bridge 不再弹窗。请先核对父图层包含的子层和变量集合中的全部成员。</p>
           <p>收起后 Bridge 会在后台保持连接。要结束连接，请右键它的图标，选择「停止 FigCN Bridge」。其他插件点 × 仍会正常关闭。</p>
           <p>支持连接本地 MCP 服务的 Agent 都可接入，例如 WorkBuddy、DeepSeek Harness 和 Cursor。FigCN 不限制 MCP 调用次数，外部工具与模型的额度和费用由服务商决定。</p>
@@ -657,7 +667,7 @@
               <a href="./images/guide/mcp-client-tools.webp">
                 <img src="./images/guide/mcp-client-tools.webp" alt="AI 客户端 WorkBuddy 接入 FigCN 本地 MCP （旧版截图）" loading="lazy" />
               </a>
-              <figcaption>步骤 2：在 AI 客户端配置本地 MCP 地址。图中为旧版，FigCN 4.2.5 与 Bridge 1.1.1 提供 <a class="inline-link" href="./mcp.html">67 个工具与示例</a>。升级后请在「AI MCP」中更新插件，重新运行 Bridge 并刷新工具列表。</figcaption>
+              <figcaption>步骤 2：在 AI 客户端配置本地 MCP 地址。图中为旧版，FigCN 4.2.6 与 Bridge 1.1.1 提供 <a class="inline-link" href="./mcp.html">67 个工具与示例</a>。升级后请在「AI MCP」中更新插件，重新运行 Bridge 并刷新工具列表。</figcaption>
             </figure>
           </div>
 
@@ -682,10 +692,13 @@
           <div class="faq-clean">
             <details open>
               <summary>Q1：启动代理后 Figma 还是英文怎么办？</summary>
-              <p>1. 先<strong>完全退出 Figma</strong>（macOS 按 <code>Cmd + Q</code>，Windows 从系统托盘彻底退出）。<br />
-                 2. 在 FigCN 面板中点击 <strong>清理 Figma 缓存</strong>。<br />
-                 3. 打开 FigCN 的 <strong>设置 → 运行日志</strong>，启动代理后重新打开 Figma，观察是否出现 <code>[FigCN] 命中(cache/remote): ...</code>。<br />
-                 4. 若日志出现 <code>[FigCN] 未命中规则的英文资源: ...</code>，说明 Figma 更新了资源路径，欢迎将该日志提交到 <a class="inline-link" href="https://github.com/kailous/FigCN/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>。</p>
+              <p>网页版请刷新页面。桌面端先保存并同步工作，保持 FigCN 汉化服务开启。</p>
+              <ol>
+                <li>如果面板提示证书、网络、代理或语言包异常，请先按提示处理。</li>
+                <li>新版可点「仍是英文？修复桌面端…」，先选「仅重启」，仍是英文再选「清理并打开」。如果 Figma 没有退出，FigCN 会停止清理。</li>
+                <li>也可以手动完全退出 Figma（Mac 按 <code>⌘Q</code>，Windows 从托盘退出），点击「清理 Figma 缓存」，再打开设计文件。</li>
+                <li>如果显示「未能确认界面语言」，但界面已经是中文，无需操作。仍无法解决时，请打开「设置 → 运行日志」，隐去文件链接等私人信息后<a class="inline-link" href="./community.html?cat=bug">反馈问题</a>。</li>
+              </ol>
             </details>
             <details>
               <summary>Q2：打开 Figma 提示「您的连接不是私密连接」怎么办？</summary>
@@ -693,7 +706,7 @@
             </details>
             <details>
               <summary>Q3：退出 FigCN 后上不了网怎么办？</summary>
-              <p>重新打开 FigCN，点击 <strong>恢复系统代理</strong>（或顶部遗留恢复横幅中的 <strong>立即恢复</strong>），系统网络设置会立即还原为启动 FigCN 前的状态。</p>
+              <p>重新打开 FigCN，点击 <strong>恢复系统代理</strong>（或遗留备份提示中的 <strong>立即恢复</strong>）。如果期间更换了网络，请核对备份是否仍适合当前网络。</p>
             </details>
             <details>
               <summary>Q4：macOS 首次打开提示「已损坏，无法打开」怎么办？</summary>
@@ -748,7 +761,7 @@
     </span>
   </footer>
 
-  <script src="./app.js?v=425" defer></script>
+  <script src="./app.js?v=426" defer></script>
   <script src="./lightbox.js?v=1" defer></script>
 </body>
 </html>

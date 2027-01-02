@@ -22,7 +22,7 @@ const guides=[
 '在测试文件中运行 FigCN Bridge，开启只读保护。将「设置 → AI MCP」中的接入提示词发给助手，请它调用 figma_get_status，核对文件名和页面。',
 '在画布选中一张卡片，让助手调用 figma_get_selection。换选另一个图层，核对返回的节点 ID 是否改变。'],
 '有工具列表却读不到图层？','检查目标文件中的 Bridge 是否运行。多文件连接时先选择目标，再读取选区。若版本不匹配，点击「更新插件」，重开 Bridge 并刷新工具列表。提示词更新只影响下次复制的内容。',
-'<aside><a href="mcp.html">浏览 67 个 MCP 工具与可复制指令 →</a><br>在「设置 → AI MCP」复制接入提示词并发给 AI 助手，也可手动配置。默认 Streamable HTTP 地址<code>http://127.0.0.1:18456/mcp</code>仅支持 SSE 时使用<code>http://127.0.0.1:18456/sse</code>Bridge 使用固定端口 18456。曾修改端口的用户请将应用与 AI 客户端同步到该端口。</aside><figure><a href="images/guide/mcp-import-bridge.webp"><img src="images/guide/mcp-import-bridge.webp" alt="在 Figma 桌面端导入 FigCN Bridge manifest.json 清单" loading="lazy"></a><figcaption>首次使用：在 Figma「插件 → 开发」导入 ~/.figcn/plugin-bridge/manifest.json</figcaption></figure><figure><a href="images/guide/mcp-client-tools.webp"><img src="images/guide/mcp-client-tools.webp" alt="AI 客户端成功接入 FigCN 本地 MCP （旧版截图）" loading="lazy"></a><figcaption>图中为旧版。FigCN 4.2.5 与 Bridge 1.1.1 提供 67 个工具。升级 FigCN 后，在「设置 → AI MCP」点击「更新插件」，重新运行 Bridge 并刷新客户端工具列表。</figcaption></figure>',3,'images/guide/mcp-client-tools.webp'],
+'<aside><a href="mcp.html">浏览 67 个 MCP 工具与可复制指令 →</a><br>使用豆包时，在「设置 → AI MCP → 快速接入 AI 客户端」复制<a href="help.html#doubao">豆包专用提示词</a>，粘贴到本地工作模式即可验证。其他助手可使用通用提示词或手动配置。默认 Streamable HTTP 地址<code>http://127.0.0.1:18456/mcp</code>仅支持 SSE 时使用<code>http://127.0.0.1:18456/sse</code>Bridge 使用固定端口 18456。曾修改端口的用户请将应用与 AI 客户端同步到该端口。</aside><figure><a href="images/guide/mcp-import-bridge.webp"><img src="images/guide/mcp-import-bridge.webp" alt="在 Figma 桌面端导入 FigCN Bridge manifest.json 清单" loading="lazy"></a><figcaption>首次使用：在 Figma「插件 → 开发」导入 ~/.figcn/plugin-bridge/manifest.json</figcaption></figure><figure><a href="images/guide/mcp-client-tools.webp"><img src="images/guide/mcp-client-tools.webp" alt="AI 客户端成功接入 FigCN 本地 MCP （旧版截图）" loading="lazy"></a><figcaption>图中为旧版。FigCN 4.2.6 与 Bridge 1.1.1 提供 67 个工具。升级 FigCN 后，在「设置 → AI MCP」点击「更新插件」，重新运行 Bridge 并刷新客户端工具列表。</figcaption></figure>',3,'images/guide/mcp-client-tools.webp'],
 ['deepseek','DeepSeek Harness','如何用 DeepSeek Harness 核对 Figma 配色？','使用支持本地 MCP 的 DeepSeek Harness，连接 FigCN 后，可以直接核对选中图层的填充色。这个流程需要能调用工具的客户端，单独打开聊天网页无法完成。','用两个色块验证读取范围',[
 '先按 <a href="figma-mcp.html">MCP 接入指南</a> 启动 Bridge。把 FigCN 接入提示词发给 DeepSeek Harness，或手动添加本地 MCP 地址。保持只读。',
 '新建两个纯色矩形，分别设置为 #2563EB 和 #16A34A。只选蓝色矩形，发送下面的指令。',
@@ -35,11 +35,11 @@ const guides=[
 '核对两行清单后再关闭只读。让助手复核选区与原文，仅对确认的 ID 调用 figma_batch_set_text。完成后恢复只读，检查第三个按钮和窄屏换行。'],
 '如何判断改稿成功？','前两个按钮应变为「保存修改」「放弃修改」，第三个仍为「确定」。逐个检查字号、截断和组件实例。发现误改请立即撤销并核对清单。',
 '<blockquote>用 figma_get_selection 读取选区。把「确定」拟改为「保存修改」，把「取消」拟改为「放弃修改」。先给对照表，不要写入。选中内容不是两个文字层就停止。</blockquote><figure><a href="images/guide/ai-edit-text-flow.webp"><img src="images/guide/ai-edit-text-flow.webp" alt="Figma AI 批量修改按钮文案：三个按钮只改选中的前两个，先只读对照再调用 figma_batch_set_text" loading="lazy"></a><figcaption>三个按钮只选前两个：先只读核对 ID 对照表，再用 figma_batch_set_text 精准替换，第三个「确定」零误改</figcaption></figure><figure><a href="images/guide/bridge-keep-alive.webp"><img src="images/guide/bridge-keep-alive.webp" alt="FigCN Bridge 面板中的只读保护开关" loading="lazy"></a><figcaption>核对对照表阶段保持「只读保护」开启，写入完成后立刻恢复只读</figcaption></figure>',2,'images/guide/ai-edit-text-flow.webp'],
-['upstream-proxy','上游代理','FigCN 和 Clash、Surge 怎么一起用？','如果代理工具提供本地代理端口，让 FigCN 接管系统代理，再把工具的本地地址填到 FigCN 的上游代理。这样经过上游的请求先到 FigCN，再由原来的工具转发。','按端口配置上游',[
-'先停止 FigCN 汉化代理。保持原来的工具运行，找到 HTTP 或混合端口，关闭会抢回系统代理的自动接管功能。',
-'开启「串联本地代理工具」，等待自动侦测。假设工具的 HTTP 端口为 7890，可填 http://127.0.0.1:7890。按实际端口替换，别填 FigCN 自己的端口。',
-'启动汉化，完全退出 Figma 再打开。若工具提示「本地代理仍在运行」，无需让它再次接管。误点后可回到 FigCN 重新接管。'],
-'只有 TUN 模式，也需要填端口吗？','没有本地代理端口时，先不勾选上游，保持连接并测试汉化。智能加速可能为部分域名选择直连。出现重复弹窗可看<a href="/post/22">社区排查图解</a>。',
+['upstream-proxy','上游代理','FigCN 和 Clash、Surge 怎么一起用？','保持原代理工具运行，启动 FigCN 4.2.6。「智能网络适配」会检测当前本机代理并验证能否连接 Figma。旧版可开启「串联本地代理工具」。','让 FigCN 跟随系统代理',[
+'打开 FigCN，查看面板上的网络状态。新版默认自动适配，旧版需开启串联并等待自动侦测。',
+'开启汉化服务，完全退出 Figma 再打开。FigCN 会在系统代理变化后验证新线路。一分钟内两次自动恢复后，请保持 FigCN 为系统代理，其他工具若弹出接管提示请选择取消。第三次冲突或验证失败时暂停接管。选择「恢复汉化」重试，或「保持当前网络」停止本次提醒。',
+'需要固定端口时，先停止汉化，在设置中选择「手动指定」。例如工具的 HTTP 端口为 7890，可填 http://127.0.0.1:7890。请勿填写 FigCN 自己的监听端口。'],
+'只有 TUN 模式，也需要填端口吗？','不需要。未启用系统代理时，FigCN 沿用系统网络。切换网络或唤醒后会自动复检，也可以在连接失败时点击「重新检查网络」。旧版可关闭串联。智能加速可能为部分域名选择直连。出现重复弹窗可看<a href="/post/22">社区排查图解</a>。',
 '<figure><img src="upstream-route.png" alt="走上游时，Figma 请求先经过 FigCN，再交给原有代理工具"></figure><figure><a href="images/guide/mg-upstream-toggle.webp"><img src="images/guide/mg-upstream-toggle.webp" alt="什么情况开启或关闭使用上游代理对照图" loading="lazy"></a><figcaption>一张图分清何时开启上游代理、何时保持关闭</figcaption></figure><figure><a href="images/guide/mg-upstream-pitfalls.webp"><img src="images/guide/mg-upstream-pitfalls.webp" alt="上游代理 4 条必看防踩坑注意事项" loading="lazy"></a><figcaption>配置一次长期稳用：4 条避坑检查清单</figcaption></figure>',2,'upstream-route.png']
 ]
 const file=i=>'figma-'+guides[i][0]+'.html'
@@ -47,8 +47,9 @@ const link=i=>'<a href="'+file(i)+'">'+guides[i][2]+'</a>'
 function page(name,title,desc,body,image='figma-figcn.png'){
 const url=site+name
 const schema={'@context':'https://schema.org','@type':name==='guides.html'?'CollectionPage':'TechArticle',headline:title,description:desc,url,inLanguage:'zh-CN',image:site+image,author:{'@type':'Organization',name:'FigCN',url:site}}
-if (name === 'figma-mcp.html') schema.dateModified='2026-12-31'
-else if (['figma-deepseek.html','figma-upstream-proxy.html'].includes(name)) schema.dateModified='2026-12-30'
+if (name === 'figma-mcp.html') schema.dateModified='2027-01-02'
+else if (name === 'figma-upstream-proxy.html') schema.dateModified='2027-01-02'
+else if (name === 'figma-deepseek.html') schema.dateModified='2026-12-30'
 fs.writeFileSync(name,`<!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

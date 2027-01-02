@@ -80,6 +80,7 @@ export default async function handler(req, res) {
   if (relRes.ok && relRes.data) {
     const assets = Array.isArray(relRes.data.assets) ? relRes.data.assets : [];
     const macAsset = assets.find((a) => a.name === "FigCN-mac-arm64.zip");
+    const intelAsset = assets.find((a) => a.name === "FigCN-mac-x86_64.zip");
     const winAsset = assets.find((a) => /win.*\.zip$/i.test(a.name || ""));
     if (macAsset && winAsset) {
       res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=120");
@@ -93,6 +94,8 @@ export default async function handler(req, res) {
         assets: {
           mac: true,
           win: true,
+          intel: Boolean(intelAsset),
+          intelUrl: intelAsset?.browser_download_url || null,
           macUrl: macAsset.browser_download_url,
           winUrl: winAsset.browser_download_url,
         },
@@ -114,10 +117,12 @@ export default async function handler(req, res) {
     const ltVer = ltTag.replace(/^v/i, "");
     const ltAssets = Array.isArray(latestRelRes.data.assets) ? latestRelRes.data.assets : [];
     const ltMac = ltAssets.find((a) => a.name === "FigCN-mac-arm64.zip");
+    const ltIntel = ltAssets.find((a) => a.name === "FigCN-mac-x86_64.zip");
     const ltWin = ltAssets.find((a) => /win.*\.zip$/i.test(a.name || ""));
     if (ltVer && ltVer !== rawVer && (ltMac || ltWin)) {
       fallback = {
         version: ltVer,
+        intelUrl: ltIntel?.browser_download_url || null,
         macUrl: ltMac?.browser_download_url || null,
         winUrl: ltWin?.browser_download_url || null,
       };

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FigCN 更新日志 — v4.2.5 代理恢复与批量改稿稳定性更新</title>
-  <meta name="description" content="FigCN 4.2.5 改善代理恢复、更新失败回滚和断线提示。Bridge 1.1.1 加强批量文字校验。请完整升级应用并重开 Bridge。曾自定义 MCP 端口的用户请将 AI 客户端改为 18456。" />
+  <title>FigCN 更新日志 — v4.2.6 智能网络适配、汉化自检与豆包接入</title>
+  <meta name="description" content="FigCN 4.2.6 新增智能网络适配、汉化自检与豆包专用提示词。一分钟内两次自动恢复代理后会提醒你保持 FigCN 为系统代理。请按设备架构完整升级，Bridge 仍为 1.1.1。" />
   <meta name="keywords" content="FigCN 更新日志,常用插件侧边栏,FigCN MCP,FigCN 下载,Figma 汉化最新版本,Figma 智能加速,Figma 中文搜插件,Figma UI3" />
   <meta name="author" content="kailous" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
@@ -24,8 +24,8 @@
   <meta property="og:site_name" content="FigCN" />
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:url" content="https://figcn.rainforest.org.cn/changelog.html" />
-  <meta property="og:title" content="FigCN 更新日志 — v4.2.5 代理恢复与批量改稿稳定性更新" />
-  <meta property="og:description" content="FigCN 4.2.5 改善代理恢复、更新失败回滚和断线提示。Bridge 1.1.1 加强批量文字校验。请完整升级应用并重开 Bridge。曾自定义 MCP 端口的用户请将 AI 客户端改为 18456。" />
+  <meta property="og:title" content="FigCN 更新日志 — v4.2.6 智能网络适配、汉化自检与豆包接入" />
+  <meta property="og:description" content="FigCN 4.2.6 新增智能网络适配、汉化自检与豆包专用提示词。一分钟内两次自动恢复代理后会提醒你保持 FigCN 为系统代理。请按设备架构完整升级，Bridge 仍为 1.1.1。" />
   <meta property="og:image" content="https://figcn.rainforest.org.cn/preview.png" />
 
   <link rel="stylesheet" href="./style.css" />
@@ -224,11 +224,34 @@
       </div>
 
       <div class="release-list">
-        <article class="release-card latest" id="v4.2.5">
+        <article class="release-card latest" id="v4.2.6">
+          <div class="release-head">
+            <div class="release-ver">
+              <h2>v4.2.6</h2>
+              <span class="badge-latest">最新版</span>
+            </div>
+            <time class="release-date" datetime="2027-01-02">2027-01-02</time>
+          </div>
+          <ul>
+            <li>智能网络适配默认开启。启动时检查系统代理，验证通过后自动串联。纯 TUN 或 VPN 沿用系统网络，切换网络和唤醒后自动复检。旧版手动配置会保留。</li>
+            <li>一分钟内两次自动恢复后会提醒你保持 FigCN 为系统代理。第三次冲突或验证失败时暂停接管。<a class="inline-link" href="help.html#network">如何处理代理冲突</a></li>
+            <li>启动时检查证书和 Figma 桌面缓存。打开设计文件并检测到中文控件后，「汉化」才亮绿灯。<a class="inline-link" href="help.html#faq">仍是英文？</a> 请先保存工作，再按提示重启或清理缓存。</li>
+            <li>在「设置 → AI MCP → 快速接入 AI 客户端」一键复制<a class="inline-link" href="help.html#doubao">豆包专用提示词</a>，通过本地工作模式验证连接。已使用 Bridge 1.1.1 的用户无需重新导入。</li>
+            <li>Mac 更新器按芯片选择安装包。Intel 用户从旧版升级时请手动下载 Intel 包，该版本尚未经过 Intel 真机测试。Mac 安装包使用临时签名，未经 Apple 公证。</li>
+          </ul>
+          <div class="release-links">
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.6/FigCN-mac-arm64.zip" download>下载 Mac 版 · Apple Silicon</a>
+            <a class="inline-link" href="./#intelDownloadBtn">下载 Mac 版 · Intel</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.6/FigCN-win-x64.zip" download>下载 Windows 版</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.6/FigCN-Bridge.zip" download>Bridge 离线备用包</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/tag/v4.2.6" target="_blank" rel="noopener noreferrer">查看 Release 说明 →</a>
+          </div>
+        </article>
+
+        <article class="release-card" id="v4.2.5">
           <div class="release-head">
             <div class="release-ver">
               <h2>v4.2.5</h2>
-              <span class="badge-latest">最新版</span>
             </div>
             <time class="release-date" datetime="2026-12-31">2026-12-31</time>
           </div>
@@ -242,7 +265,7 @@
           </ul>
           <div class="release-links">
             <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-mac-arm64.zip" download>下载 Mac 版 · Apple Silicon</a>
-            <a class="inline-link" href="./#intelDownloadBtn">下载 Mac 版 · Intel</a>
+            <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-mac-x86_64.zip">下载 Mac 版 · Intel</a>
             <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-win-x64.zip" download>下载 Windows 版</a>
             <a class="inline-link" href="https://github.com/kailous/FigCN/releases/download/v4.2.5/FigCN-Bridge.zip" download>Bridge 离线备用包</a>
             <a class="inline-link" href="https://github.com/kailous/FigCN/releases/tag/v4.2.5" target="_blank" rel="noopener noreferrer">查看 Release 说明 →</a>

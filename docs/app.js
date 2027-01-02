@@ -28,13 +28,20 @@ function showMockToast(text) {
 }
 
 function syncMockPopoverUI() {
+  if (mockUpstreamSwitch && mockUpstreamSub) {
+    mockUpstreamSwitch.disabled = running;
+    mockUpstreamSwitch.parentElement.style.display = running ? "none" : "";
+    mockUpstreamSub.textContent = mockUpstreamSwitch.checked
+      ? (running ? "已串联本机代理 · 127.0.0.1:6152" : "自动检测系统代理和网络变化")
+      : "强制直连 · 不自动接管";
+  }
   mockHero?.classList.toggle("idle", !running);
   if (mockHeroIcon) mockHeroIcon.textContent = running ? "✓" : "⏸";
-  if (mockStatusText) mockStatusText.textContent = running ? "运行中 · 已就绪" : "未启动 · 待机中";
+  if (mockStatusText) mockStatusText.textContent = running ? "已检测到中文界面" : "未启动 · 待机中";
   if (mockHeroSub) {
     const up = mockUpstreamSwitch?.checked ? " · 已串联上游" : "";
     mockHeroSub.textContent = running
-      ? `127.0.0.1:8080${up} · 智能加速 · MCP 已连 Figma`
+      ? `127.0.0.1:8080${up} · 智能加速`
       : "点击下方「开启汉化服务」即可使用";
   }
   if (mockToggleIc) mockToggleIc.textContent = running ? "⏹" : "▶";
@@ -48,20 +55,17 @@ function syncMockPopoverUI() {
   }
 }
 
+syncMockPopoverUI();
+
 mockBtn?.addEventListener("click", () => {
   running = !running;
   syncMockPopoverUI();
-  showMockToast(running ? "✓ 已就绪，正在汉化 Figma 并开放本地 MCP" : "已停止代理并自动恢复系统网络");
+  showMockToast(running ? "演示 · 已在设计文件中识别到中文控件" : "演示 · 已停止服务，可调整智能网络适配");
 });
 
 mockUpstreamSwitch?.addEventListener("change", () => {
-  if (mockUpstreamSub) {
-    mockUpstreamSub.textContent = mockUpstreamSwitch.checked
-      ? "已自动识别 127.0.0.1:6152"
-      : "使用 Clash / Surge 时请开启";
-  }
   syncMockPopoverUI();
-  showMockToast(mockUpstreamSwitch.checked ? "✓ 已自动探测并串联本地代理工具" : "已切换为智能加速直连模式");
+  showMockToast(mockUpstreamSwitch.checked ? "演示 · 将自动适配系统网络" : "演示 · 已选择强制直连");
 });
 
 document.querySelectorAll(".pop-v4-demo-act").forEach((btn) => {
@@ -834,6 +838,8 @@ document.querySelectorAll(".cmd-copy-btn").forEach((btn) => {
   const macBtn = document.getElementById("macDownloadBtn");
   const winBtn = document.getElementById("winDownloadBtn");
   const winConfirmBtn = document.getElementById("winModalConfirm");
+  const intelBtn = document.getElementById("intelDownloadBtn");
+  const intelConfirmBtn = document.getElementById("intelConfirm");
 
   if (!card || !macBtn) return;
 
@@ -896,6 +902,9 @@ document.querySelectorAll(".cmd-copy-btn").forEach((btn) => {
         if (data.fallback.macUrl) {
           links.push(`<a href="${data.fallback.macUrl}" download>Mac · Apple Silicon</a>`);
         }
+        if (data.fallback.intelUrl) {
+          links.push(`<a href="${data.fallback.intelUrl}" download>Mac · Intel</a>`);
+        }
         if (data.fallback.winUrl) {
           links.push(`<a href="${data.fallback.winUrl}" download>Windows</a>`);
         }
@@ -912,12 +921,14 @@ document.querySelectorAll(".cmd-copy-btn").forEach((btn) => {
 
     macBtn.classList.add("is-building");
     winBtn?.classList.add("is-building");
+    intelBtn?.classList.add("is-building");
   }
 
   function renderReadyState(data) {
     isReady = true;
     macBtn.classList.remove("is-building");
     winBtn?.classList.remove("is-building");
+    intelBtn?.classList.remove("is-building");
     if (pollTimer) {
       clearTimeout(pollTimer);
       pollTimer = null;
@@ -972,6 +983,7 @@ document.querySelectorAll(".cmd-copy-btn").forEach((btn) => {
     isReady = true;
     macBtn.classList.remove("is-building");
     winBtn?.classList.remove("is-building");
+    intelBtn?.classList.remove("is-building");
     if (++failures <= 5) {
       pollTimer = setTimeout(checkStatus, Math.min(60000, 12000 * 2 ** (failures - 1)));
     }
@@ -987,6 +999,8 @@ document.querySelectorAll(".cmd-copy-btn").forEach((btn) => {
   macBtn.addEventListener("click", guardDownloadClick, { capture: true });
   winBtn?.addEventListener("click", guardDownloadClick, { capture: true });
   winConfirmBtn?.addEventListener("click", guardDownloadClick, { capture: true });
+  intelBtn?.addEventListener("click", guardDownloadClick, { capture: true });
+  intelConfirmBtn?.addEventListener("click", guardDownloadClick, { capture: true });
 
   checkStatus();
 })();

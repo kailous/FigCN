@@ -152,7 +152,7 @@
         <p><strong>FigCN</strong> 在本地 Rust 代理内核的虚拟路由层内置了智能加速模块，在顺手完成官方原版 Figma 汉化的同时，自动解决国内加载慢问题：</p>
         <ol>
           <li><strong>多源 DoH 自动发现节点并并发测速</strong>：启动时自动探测 Figma 核心域名的可用边缘节点，选出延迟最低的一组，完全不写入系统 <code>hosts</code> 文件。</li>
-          <li><strong>直连 vs 上游代理双路择优</strong>：如果你本机同时开着 Clash、Surge 等代理工具，勾选「串联本地代理工具」后，FigCN 会自动对比「优选直连」和「上游代理」的速度——<strong>按域名哪边快走哪边，单侧失败自动无缝回退</strong>。</li>
+          <li><strong>直连 vs 上游代理双路择优</strong>：如果你本机同时开着 Clash、Surge 等代理工具，保持「智能网络适配」开启，验证系统本机代理后，FigCN 会自动对比「优选直连」和「上游代理」的速度——<strong>按域名哪边快走哪边，单侧失败自动无缝回退</strong>。</li>
           <li><strong>只服务 Figma，退出即恢复</strong>：其余所有网站与软件的流量全部直连透传，关闭 FigCN 自动还原系统原有网络设置。</li>
         </ol>
       </section>

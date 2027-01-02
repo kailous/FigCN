@@ -74,6 +74,7 @@ function response() {
   globalThis.fetch = async () => ({ok:true,json:async()=>({assets})});
   const ready = await release({query:{version:manifest.version}},response());
   assert.equal(ready.data.assets.macUrl,manifest.mac_arm64_url);
+  assert.equal(ready.data.assets.intelUrl,manifest.mac_x86_64_url);
   assert.equal(ready.data.assets.winUrl,manifest.win_x64_url);
   globalThis.fetch = original;
   const w = page('index.html');
@@ -112,7 +113,14 @@ function response() {
     return e.defaultPrevented;
   };
   assert.ok(blocked('macDownloadBtn'));
+  assert.ok(blocked('intelDownloadBtn'));
+  assert.ok(blocked('intelConfirm'));
+  assert.equal(modal.open,false);
   await timers.shift()();
+  intel.click();
+  assert.ok(modal.open);
+  confirm.click();
+  assert.equal(modal.open,false);
   for(const id of ['macDownloadBtn','winDownloadBtn','winModalConfirm']) assert.equal(blocked(id),false);
   assert.equal(timers.length,1);
   w.close();
